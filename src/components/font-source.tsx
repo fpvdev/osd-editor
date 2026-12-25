@@ -3,18 +3,6 @@ import { FileDrop } from '@/components/file-drop'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-const HDZERO = 'https://github.com/hd-zero/hdzero-goggle/blob/main/mkapp/app/resource/OSD/FC'
-const ARDUPILOT =
-  'https://github.com/ArduPilot/ardupilot/blob/master/libraries/AP_OSD/fonts/HDFonts/WalkSnail/userfont'
-const WTFOS = 'https://github.com/fpv-wtf/msp-osd/blob/main/fonts'
-
-const EXAMPLES = [
-  { label: 'Betaflight', source: 'HDZero', url: `${HDZERO}/BTFL_000.bmp` },
-  { label: 'INAV', source: 'HDZero', url: `${HDZERO}/INAV_000.bmp` },
-  { label: 'ArduPilot', source: 'Walksnail', url: `${ARDUPILOT}/WS_APC_Europa_24.png` },
-  { label: 'Betaflight', source: 'wtfos', url: `${WTFOS}/font_btfl_hd.png` },
-]
-
 interface FontSourceProps {
   disabled: boolean
   onFiles: (files: File[]) => void
@@ -60,24 +48,6 @@ export function FontSource({ disabled, onFiles, onUrl }: FontSourceProps) {
           </Button>
         </div>
       </form>
-
-      <div className="space-y-2">
-        <h2 className="text-sm font-medium">Official fonts</h2>
-        <div className="flex flex-wrap gap-2">
-          {EXAMPLES.map((example) => (
-            <Button
-              key={example.url}
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => onUrl(example.url)}
-            >
-              {example.label}
-              <span className="text-muted-foreground">{example.source}</span>
-            </Button>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }
