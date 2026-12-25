@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { FirmwareSelect } from '@/components/firmware-select'
+import { FontChoiceDialog } from '@/components/font-choice-dialog'
 import { FontSource } from '@/components/font-source'
 import { GlyphGrid } from '@/components/glyph-grid'
 import { OsdPreview } from '@/components/osd-preview'
@@ -16,9 +17,11 @@ import { CheckField } from '@/components/fields'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCompact } from '@/hooks/use-compact'
+import { useFontChoice } from '@/hooks/use-font-choice'
 import { copyGlyphs, GLYPH_GROUPS, matchGlyphs, type GlyphGroup } from '@/lib/edit/copy'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
+import { loadRecent, saveRecent } from '@/lib/font/recent'
 import { FontError, GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
 import { glyphTitle, guessFirmware, pageLabel, type Firmware } from '@/lib/symbols'
@@ -44,12 +47,16 @@ export function CopyDialog(props: CopyDialogProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const load = async (promise: Promise<LoadedFont>) => {
+  const { choose, fonts, answer } = useFontChoice()
+
+  const load = async (promise: Promise<LoadedFont | null>) => {
     setIsLoading(true)
     setError(null)
     try {
       const loaded = await promise
-      const guess = guessFirmware(loaded.name, loaded.font)
+      if (!loaded) return setIsLoading(false)
+      void saveRecent(loaded)
+      const guess = loaded.firmware ?? guessFirmware(loaded.name, loaded.font)
       setSource(loaded)
       setSourceFirmware(guess)
       if (guess === firmware && selected < loaded.font.glyphs.length) {
@@ -99,9 +106,11 @@ export function CopyDialog(props: CopyDialogProps) {
           <>
             <FontSource
               disabled={isLoading}
-              onFiles={(files) => files.length > 0 && load(loadFiles(files))}
-              onUrl={(url) => load(loadUrl(url))}
+              onFiles={(files) => files.length > 0 && load(loadFiles(files, choose))}
+              onUrl={(url) => load(loadUrl(url, choose))}
+              onRecent={(id) => load(loadRecent(id))}
             />
+            <FontChoiceDialog fonts={fonts} onAnswer={answer} />
             {isLoading && <Spinner aria-label="Loading font" />}
           </>
         ) : (

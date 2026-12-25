@@ -9,6 +9,7 @@ interface OpenFontProps {
   disabled: boolean
   onFiles: (files: File[]) => void
   onUrl: (url: string) => void
+  onRecent: (id: string) => void
   onCreate: (font: LoadedFont) => void
 }
 

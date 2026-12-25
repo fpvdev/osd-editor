@@ -6,7 +6,8 @@ A browser app for HD FPV OSD fonts. It works with Walksnail Avatar, HDZero and w
 
 ## Features
 
-- **Open** a font from a file, by drag and drop, or from a link
+- **Open** a font from a file or a ZIP archive, by drag and drop, or from a link
+- **Reopen** recent fonts, which are kept in your browser
 - **Preview** it on animated OSD screens that cover every symbol of each firmware
 - **Replace any icon** with your own PNG or SVG, or with an icon from the built-in library
 - **Change the typeface** of all characters and of the words in icons, such as units and captions, with a search over 2,300 open-source typefaces from [Fontsource](https://fontsource.org) or your own TTF, OTF or WOFF

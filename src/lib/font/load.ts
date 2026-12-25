@@ -1,22 +1,51 @@
+import { firmwareInName, guessFirmware, type Firmware } from '../symbols'
+import { findFonts, isZip, unzipFonts, type ArchivedFont, type FontFile } from './archive'
 import { joinPages, parseFont } from './parse'
-import type { Firmware } from '../symbols'
 import { FontError, type OsdFont } from './types'
 
 export interface LoadedFont {
   name: string
   font: OsdFont
-  /** Known only for fonts created here. */
+  /** Guessed from the name when missing. */
   firmware?: Firmware
 }
 
-export async function loadFiles(files: File[]): Promise<LoadedFont> {
+/** Asks which font of an archive to open. Returns null when the user changes their mind. */
+export type ChooseFont = (fonts: ArchivedFont[]) => Promise<ArchivedFont | null>
+
+async function open(files: FontFile[], choose: ChooseFont): Promise<LoadedFont | null> {
+  if (!files.some(({ bytes }) => isZip(bytes))) {
+    return {
+      name: files[0].path,
+      font: joinPages(files.map(({ bytes }) => parseFont(bytes))),
+    }
+  }
+  const fonts = findFonts(
+    files.flatMap((file) => (isZip(file.bytes) ? unzipFonts(file.bytes, file.path) : file)),
+  )
+  if (fonts.length === 0) throw new FontError('There are no OSD fonts in this archive.')
+  const chosen = fonts.length === 1 ? fonts[0] : await choose(fonts)
+  if (!chosen) return null
+
+  const { name, archive, files: pages } = chosen
+  const font = joinPages(pages.map(parseFont))
+  if (!archive) return { name, font }
+  return {
+    name: fonts.length === 1 ? archive : `${archive.replace(/\.zip$/i, '')} / ${name}`,
+    font,
+    firmware: firmwareInName(name) ?? guessFirmware(archive, font),
+  }
+}
+
+export async function loadFiles(files: File[], choose: ChooseFont) {
   const sorted = files.toSorted(
     (a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name),
   )
-  const fonts = await Promise.all(
-    sorted.map(async (file) => parseFont(new Uint8Array(await file.arrayBuffer()))),
-  )
-  return { name: sorted[0].name, font: joinPages(fonts) }
+  const contents = sorted.map(async (file) => ({
+    path: file.name,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  }))
+  return open(await Promise.all(contents), choose)
 }
 
 /** GitHub page links have no CORS headers, so they are pointed at the raw file host. */
@@ -35,7 +64,7 @@ export function toRawUrl(input: string): URL {
   return github ? new URL(`https://raw.githubusercontent.com/${github[1]}/${github[2]}`) : url
 }
 
-export async function loadUrl(input: string, signal?: AbortSignal): Promise<LoadedFont> {
+export async function loadUrl(input: string, choose: ChooseFont, signal?: AbortSignal) {
   const url = toRawUrl(input)
   let response: Response
   try {
@@ -49,6 +78,6 @@ export async function loadUrl(input: string, signal?: AbortSignal): Promise<Load
   if (!response.ok) throw new FontError(`The server responded with ${response.status}.`)
 
   const bytes = new Uint8Array(await response.arrayBuffer())
-  const name = decodeURIComponent(url.pathname.split('/').pop() || url.hostname)
-  return { name, font: parseFont(bytes) }
+  const path = decodeURIComponent(url.pathname.split('/').pop() || url.hostname)
+  return open([{ path, bytes }], choose)
 }

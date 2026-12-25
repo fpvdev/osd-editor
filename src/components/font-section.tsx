@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { CircleAlertIcon, ExternalLinkIcon } from 'lucide-react'
 import { Redirect, useLocation } from 'wouter'
 import { AppHeader } from '@/components/app-header'
+import { FontChoiceDialog } from '@/components/font-choice-dialog'
 import { FontEditor } from '@/components/font-editor'
 import { GitHubIcon } from '@/components/github-icon'
 import { OpenFont } from '@/components/open-font'
@@ -19,8 +20,10 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { useFontChoice } from '@/hooks/use-font-choice'
 import { isDialogOpen } from '@/hooks/use-font-history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
+import { loadRecent, saveRecent } from '@/lib/font/recent'
 import { FontError } from '@/lib/font/types'
 import { SECTIONS } from '@/lib/sections'
 
@@ -36,6 +39,7 @@ interface OpenedFont {
   id: number
   font: LoadedFont
   url: string | null
+  recentId: string | null
 }
 
 export function FontSection() {
@@ -50,20 +54,28 @@ export function FontSection() {
   const [leave, setLeave] = useState<{ proceed: () => void } | null>(null)
   const nextId = useRef(0)
   const request = useRef<AbortController>(null)
+  const { choose, fonts, answer } = useFontChoice()
+
+  const remember = useCallback(async (id: number, font: LoadedFont, replacedId?: string | null) => {
+    const recentId = await saveRecent(font, replacedId)
+    if (recentId) setOpened((current) => (current?.id === id ? { ...current, recentId } : current))
+  }, [])
 
   const show = useCallback(
     (font: LoadedFont, url: string | null, { replace = false } = {}) => {
+      const id = nextId.current++
       // The editor address redirects to the start page while there is no font.
       flushSync(() => {
         setHasUnsavedChanges(false)
-        setOpened({ id: nextId.current++, font, url })
+        setOpened({ id, font, url, recentId: null })
       })
       navigate(editorAddress(url), {
         replace,
         state: replace ? window.history.state : { isFromStart: true },
       })
+      void remember(id, font)
     },
-    [navigate],
+    [navigate, remember],
   )
 
   const goToStart = useCallback(() => {
@@ -87,7 +99,7 @@ export function FontSection() {
 
   const load = useCallback(
     async (
-      source: (signal: AbortSignal) => Promise<LoadedFont>,
+      source: (signal: AbortSignal) => Promise<LoadedFont | null>,
       url: string | null,
       isShared = false,
     ) => {
@@ -99,6 +111,7 @@ export function FontSection() {
       try {
         const font = await source(controller.signal)
         if (controller.signal.aborted) return
+        if (!font) return setLoading(false)
         const isEditorOpen = window.location.hash === `#${EDITOR_PATH}`
         show(font, url, { replace: isShared || isEditorOpen })
       } catch (cause) {
@@ -112,14 +125,17 @@ export function FontSection() {
 
   const openFiles = useCallback(
     (files: File[]) => {
-      if (files.length > 0) load(() => loadFiles(files), null)
+      if (files.length > 0) load(() => loadFiles(files, choose), null)
     },
-    [load],
+    [load, choose],
   )
   const openUrl = useCallback(
-    (url: string, isShared = false) => load((signal) => loadUrl(url, signal), url.trim(), isShared),
-    [load],
+    (url: string, isShared = false) =>
+      load((signal) => loadUrl(url, choose, signal), url.trim(), isShared),
+    [load, choose],
   )
+
+  const openRecent = useCallback((id: string) => load(() => loadRecent(id), null), [load])
 
   useEffect(() => {
     if (sharedUrl !== null) openUrl(sharedUrl, true)
@@ -162,6 +178,8 @@ export function FontSection() {
         <FontEditor
           key={opened.id}
           {...opened.font}
+          isStored={opened.recentId !== null}
+          onExport={(font) => remember(opened.id, font, opened.recentId)}
           onHome={() => confirmLeave(goToStart)}
           onUnsavedChange={setHasUnsavedChanges}
         >
@@ -196,11 +214,14 @@ export function FontSection() {
               disabled={loading}
               onFiles={openFiles}
               onUrl={openUrl}
+              onRecent={openRecent}
               onCreate={(font) => show(font, null)}
             />
           </main>
         </>
       )}
+
+      <FontChoiceDialog fonts={fonts} onAnswer={answer} />
 
       <AlertDialog open={leave !== null} onOpenChange={(open) => !open && setLeave(null)}>
         <AlertDialogContent>

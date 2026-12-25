@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { FileDrop } from '@/components/file-drop'
+import { RecentFonts } from '@/components/recent-fonts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -7,9 +8,10 @@ interface FontSourceProps {
   disabled: boolean
   onFiles: (files: File[]) => void
   onUrl: (url: string) => void
+  onRecent: (id: string) => void
 }
 
-export function FontSource({ disabled, onFiles, onUrl }: FontSourceProps) {
+export function FontSource({ disabled, onFiles, onUrl, onRecent }: FontSourceProps) {
   const [url, setUrl] = useState('')
 
   const submit = (event: FormEvent) => {
@@ -22,8 +24,8 @@ export function FontSource({ disabled, onFiles, onUrl }: FontSourceProps) {
       <FileDrop
         multiple
         disabled={disabled}
-        accept=".png,.bmp,.bin"
-        hint="PNG, BMP or BIN"
+        accept=".png,.bmp,.bin,.zip"
+        hint="PNG, BMP, BIN or ZIP"
         className="py-12"
         onFiles={onFiles}
       >
@@ -48,6 +50,8 @@ export function FontSource({ disabled, onFiles, onUrl }: FontSourceProps) {
           </Button>
         </div>
       </form>
+
+      <RecentFonts disabled={disabled} onOpen={onRecent} />
     </div>
   )
 }

@@ -112,10 +112,16 @@ export function pageLabel(firmware: Firmware, page: number, pages: number): stri
   return hasColorPages(firmware, pages) ? BETAFLIGHT_PAGES[page] : `Page ${page + 1}`
 }
 
-export function guessFirmware(name: string, font: OsdFont): Firmware {
+export function firmwareInName(name: string): Firmware | null {
   if (/inav/i.test(name)) return 'inav'
   if (/ardu|apc|(^|[^a-z])ap([^a-z]|$)/i.test(name)) return 'ardupilot'
   if (/btfl|betaflight|bf/i.test(name)) return 'betaflight'
+  return null
+}
+
+export function guessFirmware(name: string, font: OsdFont): Firmware {
+  const known = firmwareInName(name)
+  if (known) return known
   const isTwoPageAvatar = font.format !== 'hdzero' && font.glyphs.length === 2 * GLYPHS_PER_PAGE
   return isTwoPageAvatar ? 'inav' : 'betaflight'
 }

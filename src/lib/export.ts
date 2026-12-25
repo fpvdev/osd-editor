@@ -12,9 +12,13 @@ const FLIGHT_CONTROLLER_IDS: Record<Firmware, string> = {
   ardupilot: 'ARDU',
 }
 
+/** What the export adds to a name, and the number browsers add to repeated downloads. */
+const EXPORT_SUFFIX = /_(walksnail|hdzero|wtfos)( ?\(\d+\))?(?=\.zip$)/i
+
 /** Keeps names safe for the SD card and for the section titles of font_update.ini. */
 export const cleanName = (name: string) =>
   name
+    .replace(EXPORT_SUFFIX, '')
     .replace(/\.[a-z]+$/i, '')
     .replace(/[^a-z0-9_-]+/gi, '_')
     .replace(/^_+|_+$/g, '')

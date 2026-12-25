@@ -29,7 +29,7 @@ interface ExportDialogProps {
   name: string
   font: OsdFont
   firmware: Firmware
-  onExported: () => void
+  onExported: (title: string) => void
   onClose: () => void
 }
 
@@ -69,7 +69,7 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
           fileName,
           'application/zip',
         )
-        onExported()
+        onExported(cleanName(title))
       } catch {
         setError('Could not build the files. Try again or reload the page.')
       }

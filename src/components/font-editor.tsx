@@ -101,14 +101,17 @@ function HeaderButton({ label, icon, variant = 'outline', onClick }: HeaderButto
 interface FontEditorProps extends LoadedFont {
   /** Shown above the editor. */
   children?: ReactNode
+  /** A created font has no file, so until it is stored in the browser it can be lost. */
+  isStored: boolean
+  onExport: (font: LoadedFont) => void
   onHome: () => void
   onUnsavedChange: (hasUnsavedChanges: boolean) => void
 }
 
 export function FontEditor(props: FontEditorProps) {
-  const { name, font: original, children, onHome, onUnsavedChange } = props
+  const { name, font: original, children, isStored, onExport, onHome, onUnsavedChange } = props
   const { font, canUndo, canRedo, dispatch } = useFontHistory(original)
-  const [exported, setExported] = useState(original.format === 'new' ? null : original)
+  const [exported, setExported] = useState(original)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const isCompact = useCompact()
   const [firmware, setFirmware] = useState<Firmware>(
@@ -139,7 +142,7 @@ export function FontEditor(props: FontEditorProps) {
     return () => observer.disconnect()
   }, [])
 
-  const hasUnsavedChanges = font !== exported
+  const hasUnsavedChanges = font !== exported || (original.format === 'new' && !isStored)
   useEffect(() => {
     onUnsavedChange(hasUnsavedChanges)
     if (!hasUnsavedChanges) return
@@ -414,7 +417,14 @@ export function FontEditor(props: FontEditorProps) {
           />
         )}
         {dialog === 'export' && (
-          <ExportDialog {...dialogProps} name={name} onExported={() => setExported(font)} />
+          <ExportDialog
+            {...dialogProps}
+            name={name}
+            onExported={(title) => {
+              setExported(font)
+              onExport({ name: font.format === 'new' ? title : name, font, firmware })
+            }}
+          />
         )}
       </main>
     </>
