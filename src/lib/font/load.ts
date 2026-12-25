@@ -1,3 +1,4 @@
+import type { History } from '../edit/history'
 import { firmwareInName, guessFirmware, type Firmware } from '../symbols'
 import { findFonts, isZip, unzipFonts, type ArchivedFont, type FontFile } from './archive'
 import { joinPages, parseFont } from './parse'
@@ -8,6 +9,8 @@ export interface LoadedFont {
   font: OsdFont
   /** Guessed from the name when missing. */
   firmware?: Firmware
+  /** Set when the font was kept in the browser. */
+  recent?: { id: string; history: History }
 }
 
 /** Asks which font of an archive to open. Returns null when the user changes their mind. */

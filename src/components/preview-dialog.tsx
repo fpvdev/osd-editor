@@ -24,6 +24,10 @@ const SIZE =
 const COMPACT =
   'max-sm:gap-2 max-sm:**:data-[slot=dialog-description]:sr-only short:**:data-[slot=dialog-description]:sr-only'
 
+/** The settings spread out while they fit the height. --rest is what the dialog takes without gaps. */
+const SETTINGS_GAP =
+  'gap-[clamp(0.5rem,(100svh-var(--rest))/6,1.5rem)] [--rest:42.5rem] max-sm:gap-4 low:[--rest:41rem] short:[--rest:32.5rem] stacked:gap-x-6 stacked:gap-y-4'
+
 export function PreviewDialogContent({ children }: { children: ReactNode }) {
   return <DialogContent className={cn(SIZE, COMPACT)}>{children}</DialogContent>
 }
@@ -63,7 +67,12 @@ export function PreviewColumns({ preview, isUpdating, children }: PreviewColumns
           )}
         </div>
       </div>
-      <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 max-sm:gap-1.5 max-sm:pb-2 low:gap-2 beside:-m-1 beside:p-1 stacked:grid-flow-dense stacked:grid-cols-2 stacked:gap-x-6">
+      <div
+        className={cn(
+          '-mx-4 -mb-4 grid min-h-0 grid-cols-1 content-start overflow-y-auto overscroll-contain px-4 pt-1 pb-4 max-sm:pb-2 beside:-m-1 beside:p-1 stacked:grid-flow-dense stacked:grid-cols-2',
+          SETTINGS_GAP,
+        )}
+      >
         {children}
       </div>
     </div>

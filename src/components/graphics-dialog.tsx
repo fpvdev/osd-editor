@@ -21,6 +21,7 @@ import { usePreviewScreen } from '@/hooks/use-preview-screen'
 import { useSteps } from '@/hooks/use-steps'
 import type { CompassId } from '@/lib/edit/compasses'
 import type { CrosshairId } from '@/lib/edit/crosshairs'
+import type { Drawing, FontDesign, GraphicsDesign } from '@/lib/edit/design'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import type { HorizonId } from '@/lib/edit/horizons'
 import type { IconPackId } from '@/lib/edit/icon-packs'
@@ -37,21 +38,25 @@ import { hasColorPages, type Firmware } from '@/lib/symbols'
 interface GraphicsDialogProps {
   font: OsdFont
   firmware: Firmware
-  onApply: (changes: GlyphChanges) => void
+  onApply: (changes: GlyphChanges, design: FontDesign) => void
   onClose: () => void
 }
 
-interface Section<Id> {
-  id: Id
+interface Section<Id> extends Drawing<Id> {
   isOn: boolean
-  color: string
+  /** What the font has now, if it is known. */
+  saved?: Drawing<Id>
 }
 
-const section = <Id,>(id: Id): Section<Id> => ({
-  id,
+const section = <Id,>(id: Id, saved?: Drawing<Id>): Section<Id> => ({
+  ...(saved ?? { id, color: DEFAULT_TEXT_STYLE.colors[0] }),
   isOn: false,
-  color: DEFAULT_TEXT_STYLE.colors[0],
+  saved,
 })
+
+const shownId = <Id,>({ id, isOn, saved }: Section<Id>) => (isOn || saved ? id : null)
+
+const drawingOf = <Id,>({ id, color, isOn, saved }: Section<Id>) => (isOn ? { id, color } : saved)
 
 interface SectionTitleProps<Id> {
   label: string
@@ -62,10 +67,14 @@ interface SectionTitleProps<Id> {
 function SectionTitle<Id>({ label, value, onChange }: SectionTitleProps<Id>) {
   return (
     <div className="-my-1 flex items-center justify-between gap-2">
-      <CheckField checked={value.isOn} onChange={(isOn) => onChange({ ...value, isOn })}>
+      <CheckField
+        checked={value.isOn}
+        onChange={(isOn) => onChange({ ...value, ...(!isOn && value.saved), isOn })}
+      >
         {label}
       </CheckField>
       <ColorField
+        isSmall
         label="Color"
         value={value.color}
         onChange={(color) => onChange({ ...value, color, isOn: true })}
@@ -75,24 +84,32 @@ function SectionTitle<Id>({ label, value, onChange }: SectionTitleProps<Id>) {
 }
 
 export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDialogProps) {
-  const [icons, setIcons] = useState<Section<IconPackId>>(section('outline'))
-  const [crosshair, setCrosshair] = useState<Section<CrosshairId>>(section('diagonal'))
-  const [horizon, setHorizon] = useState<Section<HorizonId>>(section('dashes'))
-  const [compass, setCompass] = useState<Section<CompassId>>(section('ticks'))
-  const [logo, setLogo] = useState<Logo>('')
-  const [logoColor, setLogoColor] = useState(DEFAULT_TEXT_STYLE.colors[0])
-  const [effect, setEffect] = useState(DEFAULT_TEXT_STYLE.effect)
+  const saved = font.design?.graphics
+  const typeface = font.design?.text?.typeface ?? DEFAULT_TYPEFACE
+  const [icons, setIcons] = useState<Section<IconPackId>>(section('outline', saved?.icons))
+  const [crosshair, setCrosshair] = useState<Section<CrosshairId>>(
+    section('diagonal', saved?.crosshair),
+  )
+  const [horizon, setHorizon] = useState<Section<HorizonId>>(section('dashes', saved?.horizon))
+  const [compass, setCompass] = useState<Section<CompassId>>(section('ticks', saved?.compass))
+  const [logo, setLogo] = useState<Logo>(saved?.logo ?? '')
+  const [logoColor, setLogoColor] = useState(saved?.logoColor ?? DEFAULT_TEXT_STYLE.colors[0])
+  const [effect, setEffect] = useState(saved?.effect ?? DEFAULT_TEXT_STYLE.effect)
   const { pack, failed } = useIconPack(icons.id)
-  const { family, failed: typefaceFailed } = useLoadedFamily(DEFAULT_TYPEFACE)
+  const { family, failed: typefaceFailed } = useLoadedFamily(typeface)
 
   const screens = osdScreens(firmware).filter(({ id, hasLogo }) => id !== 'text' || hasLogo)
   const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
   const screen = screens.find(({ id }) => id === screenId) ?? screens[0]
   const isColored = hasColorPages(firmware, pageCount(font))
 
-  const drawnLogo = useLoadedLogo(logo, DEFAULT_TYPEFACE)
-  const isChanged =
-    icons.isOn || crosshair.isOn || horizon.isOn || compass.isOn || !isEmptyLogo(logo)
+  const drawnLogo = useLoadedLogo(logo, typeface)
+  const isLogoChanged =
+    logoScreen !== undefined &&
+    (isEmptyLogo(logo)
+      ? !isEmptyLogo(saved?.logo ?? '')
+      : logo !== saved?.logo || logoColor !== saved.logoColor || effect !== saved.effect)
+  const isChanged = icons.isOn || crosshair.isOn || horizon.isOn || compass.isOn || isLogoChanged
 
   const redraw = useMemo(() => {
     if (!pack || !family) return null
@@ -114,7 +131,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
       for (const [mark, { isOn, color }] of marks) {
         if (isOn) changes.push(...(yield* redrawMarks(font, firmware, mark, styleOf(color))))
       }
-      if (!isEmptyLogo(drawnLogo.logo)) {
+      if (isLogoChanged) {
         changes.push(...(yield* redrawLogo(font, firmware, drawnLogo.logo, styleOf(logoColor))))
       }
       return new Map(changes)
@@ -128,6 +145,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
     horizon,
     compass,
     drawnLogo,
+    isLogoChanged,
     logoColor,
     family,
     effect,
@@ -138,7 +156,17 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
 
   const apply = () => {
     const finished = finish()
-    if (finished) onApply(finished)
+    if (!finished) return
+    const graphics: GraphicsDesign = {
+      icons: drawingOf(icons),
+      crosshair: drawingOf(crosshair),
+      horizon: drawingOf(horizon),
+      compass: drawingOf(compass),
+      logo,
+      logoColor,
+      effect,
+    }
+    onApply(finished, { graphics })
   }
 
   return (
@@ -157,7 +185,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
             title={
               <SectionTitle label="Redraw icons" value={icons} onChange={leaveLogo(setIcons)} />
             }
-            value={icons.isOn ? icons.id : null}
+            value={shownId(icons)}
             onChange={leaveLogo((id) => setIcons({ ...icons, id, isOn: true }))}
           />
           <CrosshairSelect
@@ -168,7 +196,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
                 onChange={leaveLogo(setCrosshair)}
               />
             }
-            value={crosshair.isOn ? crosshair.id : null}
+            value={shownId(crosshair)}
             onChange={leaveLogo((id) => setCrosshair({ ...crosshair, id, isOn: true }))}
           />
           <HorizonSelect
@@ -179,7 +207,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
                 onChange={leaveLogo(setHorizon)}
               />
             }
-            value={horizon.isOn ? horizon.id : null}
+            value={shownId(horizon)}
             onChange={leaveLogo((id) => setHorizon({ ...horizon, id, isOn: true }))}
           />
           <CompassSelect
@@ -190,7 +218,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
                 onChange={leaveLogo(setCompass)}
               />
             }
-            value={compass.isOn ? compass.id : null}
+            value={shownId(compass)}
             onChange={leaveLogo((id) => setCompass({ ...compass, id, isOn: true }))}
           />
           {logoScreen && (
@@ -204,7 +232,9 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
           )}
           <EffectField value={effect} onChange={setEffect} />
           {(failed || typefaceFailed) && (
-            <p className="text-sm text-destructive">Could not load the icons. Try again.</p>
+            <p className="text-sm text-destructive">
+              Could not load the {failed ? 'icons' : 'typeface'}. Try again.
+            </p>
           )}
         </PreviewColumns>
 

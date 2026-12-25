@@ -10,6 +10,7 @@ export interface ImageSource {
   kind: 'image'
   name: string
   image: HTMLImageElement
+  file: File
 }
 
 export type PictureSource = ImageSource | { kind: 'icon'; name: string; node: IconNode }
@@ -79,7 +80,7 @@ export async function loadImage(file: File): Promise<ImageSource> {
   if (!image.naturalWidth || !image.naturalHeight) {
     throw new FontError('This SVG has no size. Add width and height to it.')
   }
-  return { kind: 'image', name: file.name, image }
+  return { kind: 'image', name: file.name, image, file }
 }
 
 export function renderPicture(

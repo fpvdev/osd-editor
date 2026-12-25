@@ -69,7 +69,8 @@ let uploads = 0
 export async function typefaceFromFile(file: File): Promise<Typeface> {
   const typeface = {
     label: file.name,
-    family: `OSD upload ${++uploads}`,
+    // Stored fonts keep the name, so it has to be unique after a reload too.
+    family: `OSD upload ${Date.now()} ${++uploads}`,
     source: await file.arrayBuffer(),
   }
   try {

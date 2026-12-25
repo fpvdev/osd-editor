@@ -4,7 +4,7 @@ import { CircleAlertIcon, ExternalLinkIcon } from 'lucide-react'
 import { Redirect, useLocation } from 'wouter'
 import { AppHeader } from '@/components/app-header'
 import { FontChoiceDialog } from '@/components/font-choice-dialog'
-import { FontEditor } from '@/components/font-editor'
+import { FontEditor, type SaveState } from '@/components/font-editor'
 import { GitHubIcon } from '@/components/github-icon'
 import { OpenFont } from '@/components/open-font'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -22,10 +22,12 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useFontChoice } from '@/hooks/use-font-choice'
 import { isDialogOpen } from '@/hooks/use-font-history'
+import { startHistory } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
-import { loadRecent, saveRecent } from '@/lib/font/recent'
+import { createAutosave, loadRecent, type FontDocument } from '@/lib/font/recent'
 import { FontError } from '@/lib/font/types'
 import { SECTIONS } from '@/lib/sections'
+import { guessFirmware } from '@/lib/symbols'
 
 const REPOSITORY = 'https://github.com/fpvdev/osd-editor'
 const { label, path: START_PATH } = SECTIONS.font
@@ -35,11 +37,9 @@ const URL_PARAM = 'url'
 const editorAddress = (url: string | null) =>
   `${EDITOR_PATH}?${new URLSearchParams(url ? { [URL_PARAM]: url } : {})}`
 
-interface OpenedFont {
+interface OpenedFont extends FontDocument {
   id: number
-  font: LoadedFont
   url: string | null
-  recentId: string | null
 }
 
 export function FontSection() {
@@ -50,37 +50,55 @@ export function FontSection() {
   const [opened, setOpened] = useState<OpenedFont | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(sharedUrl !== null)
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [isAtRisk, setIsAtRisk] = useState(false)
   const [leave, setLeave] = useState<{ proceed: () => void } | null>(null)
   const nextId = useRef(0)
   const request = useRef<AbortController>(null)
+  const autosave = useRef(createAutosave())
+  const lastSave = useRef<Promise<boolean>>(null)
   const { choose, fonts, answer } = useFontChoice()
 
-  const remember = useCallback(async (id: number, font: LoadedFont, replacedId?: string | null) => {
-    const recentId = await saveRecent(font, replacedId)
-    if (recentId) setOpened((current) => (current?.id === id ? { ...current, recentId } : current))
+  const save = useCallback((font: FontDocument) => {
+    setOpened((current) => current && { ...current, ...font })
+    const saving = autosave.current(font)
+    if (saving === lastSave.current) return
+    lastSave.current = saving
+    setSaveState('saving')
+    void saving.then((isSaved) => {
+      if (saving === lastSave.current) setSaveState(isSaved ? 'saved' : 'failed')
+    })
   }, [])
 
   const show = useCallback(
-    (font: LoadedFont, url: string | null, { replace = false } = {}) => {
+    (
+      { name, font, firmware, recent }: LoadedFont,
+      url: string | null,
+      { replace = false } = {},
+    ) => {
       const id = nextId.current++
+      const opened: FontDocument = {
+        name,
+        firmware: firmware ?? guessFirmware(name, font),
+        history: recent?.history ?? startHistory(font),
+      }
+      autosave.current = createAutosave(recent && { id: recent.id, ...opened })
       // The editor address redirects to the start page while there is no font.
       flushSync(() => {
-        setHasUnsavedChanges(false)
-        setOpened({ id, font, url, recentId: null })
+        setIsAtRisk(false)
+        setOpened({ id, url, ...opened })
       })
       navigate(editorAddress(url), {
         replace,
         state: replace ? window.history.state : { isFromStart: true },
       })
-      void remember(id, font)
     },
-    [navigate, remember],
+    [navigate],
   )
 
   const goToStart = useCallback(() => {
     setError(null)
-    setHasUnsavedChanges(false)
+    setIsAtRisk(false)
     if (window.history.state?.isFromStart) {
       window.history.back()
     } else {
@@ -91,10 +109,10 @@ export function FontSection() {
 
   const confirmLeave = useCallback(
     (proceed: () => void) => {
-      if (hasUnsavedChanges) setLeave({ proceed })
+      if (isAtRisk) setLeave({ proceed })
       else proceed()
     },
-    [hasUnsavedChanges],
+    [isAtRisk],
   )
 
   const load = useCallback(
@@ -159,10 +177,10 @@ export function FontSection() {
 
   const isEditorAddress = location === EDITOR_PATH
   useEffect(() => {
-    if (!opened || !hasUnsavedChanges || isEditorAddress) return
+    if (!opened || !isAtRisk || isEditorAddress) return
     navigate(editorAddress(opened.url), { state: { isFromStart: true } })
     setLeave({ proceed: goToStart })
-  }, [opened, hasUnsavedChanges, isEditorAddress, navigate, goToStart])
+  }, [opened, isAtRisk, isEditorAddress, navigate, goToStart])
 
   const notice = error && (
     <Alert variant="destructive" className="mx-auto mb-6 max-w-xl">
@@ -174,14 +192,17 @@ export function FontSection() {
 
   return (
     <div className="min-h-svh">
-      {opened && (isEditorAddress || hasUnsavedChanges) ? (
+      {opened && (isEditorAddress || isAtRisk) ? (
         <FontEditor
           key={opened.id}
-          {...opened.font}
-          isStored={opened.recentId !== null}
-          onExport={(font) => remember(opened.id, font, opened.recentId)}
+          name={opened.name}
+          firmware={opened.firmware}
+          history={opened.history}
+          saveState={saveState}
+          onChange={save}
+          onRename={(name) => setOpened({ ...opened, name })}
           onHome={() => confirmLeave(goToStart)}
-          onUnsavedChange={setHasUnsavedChanges}
+          onRiskChange={setIsAtRisk}
         >
           {notice}
         </FontEditor>
@@ -228,7 +249,8 @@ export function FontSection() {
           <AlertDialogHeader>
             <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              Everything you have not exported will be lost.
+              The browser did not let the app save this font. Everything you have not exported will
+              be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

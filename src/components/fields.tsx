@@ -4,6 +4,7 @@ import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { Effect } from '@/lib/edit/render'
+import { cn } from '@/lib/utils'
 
 interface SliderFieldProps {
   label: string
@@ -34,24 +35,30 @@ export function SliderField({ label, value, format, onChange, ...range }: Slider
 
 interface ColorFieldProps {
   label: string
-  isLabelHidden?: boolean
+  /** Puts a small label before the color, for the title rows of settings. */
+  isSmall?: boolean
   value: string
   onChange: (value: string) => void
 }
 
-export function ColorField({ label, isLabelHidden, value, onChange }: ColorFieldProps) {
+export function ColorField({ label, isSmall, value, onChange }: ColorFieldProps) {
   const id = useId()
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn('flex items-center gap-2', isSmall && 'flex-row-reverse gap-1.5')}>
       <input
         id={id}
         type="color"
-        title={isLabelHidden ? label : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="size-6 cursor-pointer appearance-none overflow-hidden rounded-full border border-input outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default [&::-moz-color-swatch]:border-none [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0"
+        className="size-4 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-neutral-500 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default [&::-moz-color-swatch]:border-none [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0"
       />
-      <Label htmlFor={id} className={isLabelHidden ? 'sr-only' : 'font-normal'}>
+      <Label
+        htmlFor={id}
+        className={cn(
+          'cursor-pointer font-normal',
+          isSmall && 'py-1 text-xs text-muted-foreground',
+        )}
+      >
         {label}
       </Label>
     </div>

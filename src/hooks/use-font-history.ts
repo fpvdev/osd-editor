@@ -1,6 +1,5 @@
 import { useEffect, useReducer } from 'react'
-import { historyReducer } from '@/lib/edit/history'
-import type { OsdFont } from '@/lib/font/types'
+import { historyReducer, type History } from '@/lib/edit/history'
 
 export const isDialogOpen = () =>
   document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
@@ -8,12 +7,8 @@ export const isDialogOpen = () =>
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
 
-export function useFontHistory(original: OsdFont) {
-  const [history, dispatch] = useReducer(historyReducer, {
-    past: [],
-    present: original,
-    future: [],
-  })
+export function useFontHistory(initial: History) {
+  const [history, dispatch] = useReducer(historyReducer, initial)
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -28,6 +23,7 @@ export function useFontHistory(original: OsdFont) {
   }, [])
 
   return {
+    history,
     font: history.present,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,

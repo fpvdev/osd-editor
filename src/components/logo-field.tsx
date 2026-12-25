@@ -47,6 +47,7 @@ export function LogoField({ value, color, onEdit, onChange, onColorChange }: Log
         <span className="mr-auto text-sm font-medium">Logo</span>
         {isText && (
           <ColorField
+            isSmall
             label="Color"
             value={color}
             onChange={(next) => {

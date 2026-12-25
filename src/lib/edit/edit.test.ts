@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { HD_TILE, type OsdFont } from '../font/types'
 import { FIRMWARES, glyphSymbols, symbolByName, symbolName, type Firmware } from '../symbols'
 import { matchGlyphs, type GlyphGroup } from './copy'
+import type { TextDesign } from './design'
 import { historyReducer } from './history'
 import { ICON_PACKS, loadIconPack } from './icon-packs'
 import { drawArtwork, symbolArt } from './template'
-import { textGlyphs } from './text'
+import { DEFAULT_TEXT_STYLE, textGlyphs } from './text'
 import { findTextIcons } from './text-icons'
 import { searchCatalog, toCatalog } from './typeface-catalog'
+import { DEFAULT_TYPEFACE } from './typefaces'
 
 function createFont(pages: number, fill = 255): OsdFont {
   const glyphs = Array.from({ length: pages * 256 }, () =>
@@ -28,6 +30,17 @@ describe('historyReducer', () => {
     expect(undone.present).toBe(font)
     expect(historyReducer(undone, { type: 'redo' }).present).toBe(edited.present)
     expect(historyReducer(undone, change(4)).future).toEqual([])
+  })
+
+  it('keeps the settings of the last drawing and undoes them with it', () => {
+    const text: TextDesign = { typeface: DEFAULT_TYPEFACE, style: DEFAULT_TEXT_STYLE, groups: [] }
+    const changes = new Map([[3, new Uint8ClampedArray(4)]])
+    const start = { past: [], present: createFont(1), future: [] }
+    const redrawn = historyReducer(start, { type: 'apply', changes, design: { text } })
+    const edited = historyReducer(redrawn, { type: 'apply', changes })
+    expect(edited.present.design?.text).toBe(text)
+    const undone = historyReducer(historyReducer(edited, { type: 'undo' }), { type: 'undo' })
+    expect(undone.present.design).toBeUndefined()
   })
 })
 

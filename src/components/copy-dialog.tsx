@@ -21,7 +21,7 @@ import { useFontChoice } from '@/hooks/use-font-choice'
 import { copyGlyphs, GLYPH_GROUPS, matchGlyphs, type GlyphGroup } from '@/lib/edit/copy'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
-import { loadRecent, saveRecent } from '@/lib/font/recent'
+import { addRecent, loadRecent } from '@/lib/font/recent'
 import { FontError, GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
 import { glyphTitle, guessFirmware, pageLabel, type Firmware } from '@/lib/symbols'
@@ -55,7 +55,7 @@ export function CopyDialog(props: CopyDialogProps) {
     try {
       const loaded = await promise
       if (!loaded) return setIsLoading(false)
-      void saveRecent(loaded)
+      addRecent(loaded)
       const guess = loaded.firmware ?? guessFirmware(loaded.name, loaded.font)
       setSource(loaded)
       setSourceFirmware(guess)

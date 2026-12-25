@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { EditableTitle } from '@/components/editable-title'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
@@ -6,12 +7,15 @@ interface AppHeaderProps {
   section: string
   title?: string
   badge?: string
+  onRename?: (title: string) => void
   /** Makes the logo a button. */
   onHome?: () => void
   children?: ReactNode
 }
 
-export function AppHeader({ section, title, badge, onHome, children }: AppHeaderProps) {
+export function AppHeader(props: AppHeaderProps) {
+  const { section, title, badge, onRename, onHome, children } = props
+
   useEffect(() => {
     document.title = `${section} - FPVdev`
   }, [section])
@@ -46,12 +50,10 @@ export function AppHeader({ section, title, badge, onHome, children }: AppHeader
         ) : (
           <div className="flex shrink-0 items-center gap-3">{logo}</div>
         )}
-        {title && (
+        {title && onRename && (
           <>
             <span aria-hidden className="hidden h-5 border-l xl:block" />
-            <h1 className="truncate text-sm font-medium" title={title}>
-              {title}
-            </h1>
+            <EditableTitle title={title} onRename={onRename} />
             <Badge variant="secondary" className="hidden lg:inline-flex">
               {badge}
             </Badge>

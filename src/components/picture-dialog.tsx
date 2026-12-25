@@ -316,6 +316,7 @@ export function PictureDialog({ font, firmware, index, onApply, onClose }: Pictu
               )}
               {style.color !== null && (
                 <ColorField
+                  isSmall
                   label="Color"
                   value={style.color}
                   onChange={(color) => update({ color })}

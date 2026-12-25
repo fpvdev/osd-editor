@@ -1,16 +1,17 @@
 import { createStore, del, entries, get, set, type UseStore } from 'idb-keyval'
+import { startHistory, type History } from '../edit/history'
 import { guessFirmware, type Firmware } from '../symbols'
 import type { LoadedFont } from './load'
-import { TILE_SIZES, type FontFormat, type OsdFont } from './types'
+import { packHistory, unpackHistory, type PackedHistory } from './pack'
 
-interface PackedFont {
-  format: FontFormat
-  tileWidth: number
-  /** Gzipped glyphs, one after another. */
-  data: ArrayBuffer
+/** Everything about an opened font that is kept in the browser. */
+export interface FontDocument {
+  name: string
+  firmware: Firmware
+  history: History
 }
 
-interface StoredFont extends PackedFont {
+interface StoredFont extends PackedHistory {
   name: string
   firmware: Firmware
   savedAt: number
@@ -21,6 +22,8 @@ export interface RecentFont extends Pick<
   'name' | 'firmware' | 'tileWidth' | 'savedAt'
 > {
   id: string
+  /** Created or edited here, so there may be no file with it. */
+  isWork: boolean
 }
 
 const MAX_RECENT = 8
@@ -28,28 +31,13 @@ const MAX_RECENT = 8
 let connection: UseStore | undefined
 const store = () => (connection ??= createStore('osd-editor', 'recent-fonts'))
 
-const pipe = (data: BlobPart, transform: CompressionStream | DecompressionStream) =>
-  new Response(new Blob([data]).stream().pipeThrough(transform)).arrayBuffer()
+let queue: Promise<unknown> = Promise.resolve()
 
-export async function packFont({ format, tile, glyphs }: OsdFont): Promise<PackedFont> {
-  const size = tile.width * tile.height * 4
-  const pixels = new Uint8Array(size * glyphs.length)
-  glyphs.forEach((glyph, index) => pixels.set(glyph, index * size))
-  return {
-    format,
-    tileWidth: tile.width,
-    data: await pipe(pixels, new CompressionStream('gzip')),
-  }
-}
-
-export async function unpackFont({ format, tileWidth, data }: PackedFont): Promise<OsdFont> {
-  const tile = TILE_SIZES.find(({ width }) => width === tileWidth) ?? TILE_SIZES[0]
-  const pixels = new Uint8ClampedArray(await pipe(data, new DecompressionStream('gzip')))
-  const size = tile.width * tile.height * 4
-  const glyphs = Array.from({ length: pixels.length / size }, (_, index) =>
-    pixels.slice(index * size, (index + 1) * size),
-  )
-  return { format, tile, glyphs }
+/** Runs the tasks one after another, so that the list never misses a save that has begun. */
+function inOrder<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task)
+  queue = result.catch(() => {})
+  return result
 }
 
 async function contentId(name: string, data: ArrayBuffer) {
@@ -57,48 +45,87 @@ async function contentId(name: string, data: ArrayBuffer) {
   return `${name}:${Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
 }
 
-export async function listRecent(): Promise<RecentFont[]> {
+async function readList(): Promise<RecentFont[]> {
   const fonts = await entries<string, StoredFont>(store())
   return fonts
-    .map(([id, { name, firmware, tileWidth, savedAt }]) => ({
+    .map(([id, { name, firmware, tileWidth, savedAt, format, steps }]) => ({
       id,
       name,
       firmware,
       tileWidth,
       savedAt,
+      isWork: format === 'new' || steps !== undefined,
     }))
     .toSorted((a, b) => b.savedAt - a.savedAt)
 }
 
 /**
- * Opening a stored font again keeps its date, so the list is sorted by the first opening or the
- * last change. Returns null when the browser does not let the app store data.
+ * An opened file is found again by its content. It gets an id of its own with the first edit, so
+ * opening the same file later does not touch the edited font.
  */
-export async function saveRecent(
-  { name, font, firmware = guessFirmware(name, font) }: LoadedFont,
-  replacedId?: string | null,
-): Promise<string | null> {
-  try {
-    const packed = await packFont(font)
-    const id = await contentId(name, packed.data)
-    const known = await get<StoredFont>(id, store())
-    if (!known || (replacedId && known.firmware !== firmware)) {
-      const stored: StoredFont = { ...packed, name, firmware, savedAt: Date.now() }
-      await set(id, stored, store())
-    }
-    if (replacedId && replacedId !== id) await removeRecent(replacedId)
-    const extra = (await listRecent()).slice(MAX_RECENT)
-    await Promise.all(extra.map((font) => removeRecent(font.id)))
-    return id
-  } catch {
-    return null
+async function write(id: string | null, { name, firmware, history }: FontDocument) {
+  const packed = await packHistory(history)
+  const known = id === null ? undefined : await get<StoredFont>(id, store())
+  const nextId = !packed.steps
+    ? await contentId(name, packed.data)
+    : id !== null && known?.steps
+      ? id
+      : crypto.randomUUID()
+  // Opening a font again keeps its date. The list is sorted by the first opening or last change.
+  if (id === null && (await get(nextId, store()))) return nextId
+
+  const stored: StoredFont = { ...packed, name, firmware, savedAt: Date.now() }
+  await set(nextId, stored, store())
+  if (id !== null && id !== nextId) await del(id, store())
+  const extra = (await readList()).slice(MAX_RECENT).filter((font) => !font.isWork)
+  await Promise.all(extra.map((font) => del(font.id, store())))
+  return nextId
+}
+
+export type SaveFont = (font: FontDocument) => Promise<boolean>
+
+/** Returns a function that saves one font. It gives false when the browser cannot store it. */
+export function createAutosave(recent?: { id: string } & FontDocument): SaveFont {
+  let id = recent?.id ?? null
+  let latest: FontDocument | undefined = recent
+  let isWaiting = false
+  let saving = Promise.resolve(true)
+
+  return (font) => {
+    const isSame =
+      latest?.history === font.history &&
+      latest.firmware === font.firmware &&
+      latest.name === font.name
+    latest = font
+    if (isSame || isWaiting) return saving
+    isWaiting = true
+    saving = inOrder(async () => {
+      isWaiting = false
+      id = await write(id, latest!)
+      return true
+    }).catch(() => false)
+    return saving
   }
 }
 
-export async function loadRecent(id: string): Promise<LoadedFont | null> {
-  const stored = await get<StoredFont>(id, store())
-  if (!stored) return null
-  return { name: stored.name, firmware: stored.firmware, font: await unpackFont(stored) }
+export function addRecent({ name, font, firmware, recent }: LoadedFont) {
+  if (recent) return
+  void createAutosave()({
+    name,
+    firmware: firmware ?? guessFirmware(name, font),
+    history: startHistory(font),
+  })
 }
 
-export const removeRecent = (id: string) => del(id, store())
+export const listRecent = () => inOrder(readList)
+
+export const loadRecent = (id: string): Promise<LoadedFont | null> =>
+  inOrder(async () => {
+    const stored = await get<StoredFont>(id, store())
+    if (!stored) return null
+    const { name, firmware } = stored
+    const history = await unpackHistory(stored)
+    return { name, firmware, font: history.present, recent: { id, history } }
+  })
+
+export const removeRecent = (id: string) => inOrder(() => del(id, store()))

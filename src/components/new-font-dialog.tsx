@@ -24,13 +24,14 @@ import { useSteps } from '@/hooks/use-steps'
 import { createFont } from '@/lib/edit/create'
 import type { CompassId } from '@/lib/edit/compasses'
 import type { CrosshairId } from '@/lib/edit/crosshairs'
+import type { FontDesign } from '@/lib/edit/design'
 import { applyChanges } from '@/lib/edit/history'
 import type { HorizonId } from '@/lib/edit/horizons'
 import type { IconPackId } from '@/lib/edit/icon-packs'
 import { redrawLogo, type Logo } from '@/lib/edit/logo'
 import { redrawMarks } from '@/lib/edit/redraw-graphics'
 import type { MarkStyles } from '@/lib/edit/template'
-import { DEFAULT_TEXT_STYLE } from '@/lib/edit/text'
+import { DEFAULT_TEXT_STYLE, TEXT_GROUPS } from '@/lib/edit/text'
 import { DEFAULT_TYPEFACE } from '@/lib/edit/typefaces'
 import type { LoadedFont } from '@/lib/font/load'
 import { FHD_TILE, pageCount, type OsdFont } from '@/lib/font/types'
@@ -62,7 +63,7 @@ function ColorTitle({ label, color, onChange }: ColorTitleProps) {
   return (
     <div className="-my-1 flex items-center justify-between gap-2">
       <span className="text-sm font-medium">{label}</span>
-      <ColorField label="Color" value={color} onChange={onChange} />
+      <ColorField isSmall label="Color" value={color} onChange={onChange} />
     </div>
   )
 }
@@ -148,7 +149,23 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
     const finished = finishBase()
     if (!finished) return
     const { font, firmware } = finishSteps(decorate(finished))
-    onCreate({ name: 'My font', font, firmware })
+    const design: FontDesign = {
+      text: {
+        typeface,
+        style: DEFAULT_TEXT_STYLE,
+        groups: TEXT_GROUPS.map(({ id }) => id),
+      },
+      graphics: {
+        icons: { id: packId, color: colors.icons },
+        crosshair: { id: crosshair, color: colors.crosshair },
+        horizon: { id: horizon, color: colors.horizon },
+        compass: { id: compass, color: colors.compass },
+        logo,
+        logoColor: colors.logo,
+        effect: DEFAULT_TEXT_STYLE.effect,
+      },
+    }
+    onCreate({ name: 'My font', font: { ...font, design }, firmware })
   }
 
   return (

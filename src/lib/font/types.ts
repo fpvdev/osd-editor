@@ -1,3 +1,5 @@
+import type { FontDesign } from '../edit/design'
+
 export const GLYPHS_PER_PAGE = 256
 export const MAX_PAGES = 4
 
@@ -19,6 +21,8 @@ export interface OsdFont {
   format: FontFormat
   tile: TileSize
   glyphs: Uint8ClampedArray[]
+  /** Font files do not have it. */
+  design?: FontDesign
 }
 
 export class FontError extends Error {}

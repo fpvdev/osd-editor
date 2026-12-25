@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useLoadedFamily } from '@/hooks/use-loaded-family'
 import { useSteps } from '@/hooks/use-steps'
+import type { FontDesign } from '@/lib/edit/design'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import {
   DEFAULT_TEXT_STYLE,
@@ -31,14 +32,17 @@ import { formatPercent } from '@/lib/utils'
 interface TextDialogProps {
   font: OsdFont
   firmware: Firmware
-  onApply: (changes: GlyphChanges) => void
+  onApply: (changes: GlyphChanges, design: FontDesign) => void
   onClose: () => void
 }
 
 export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps) {
-  const [typeface, setTypeface] = useState<Typeface>(DEFAULT_TYPEFACE)
-  const [style, setStyle] = useState(DEFAULT_TEXT_STYLE)
-  const [groups, setGroups] = useState<TextGroup[]>(TEXT_GROUPS.map(({ id }) => id))
+  const saved = font.design?.text
+  const [typeface, setTypeface] = useState<Typeface>(saved?.typeface ?? DEFAULT_TYPEFACE)
+  const [style, setStyle] = useState(saved?.style ?? DEFAULT_TEXT_STYLE)
+  const [groups, setGroups] = useState<TextGroup[]>(
+    saved?.groups ?? TEXT_GROUPS.map(({ id }) => id),
+  )
   const [screenId, setScreenId] = useState('flight')
   const { family, isReady, failed } = useLoadedFamily(typeface)
 
@@ -54,9 +58,9 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
   const icons = useMemo(() => findTextIcons(firmware, font), [firmware, font])
   const hasIcons = groups.includes('icons')
   const redrawn = hasIcons ? [...glyphs, ...icons] : glyphs
-  const colorPages = isColored
-    ? [...new Set(redrawn.map(({ index }) => Math.floor(index / GLYPHS_PER_PAGE)))].sort()
-    : [0]
+  const redrawnPages = [
+    ...new Set(redrawn.map(({ index }) => Math.floor(index / GLYPHS_PER_PAGE))),
+  ].sort()
 
   const redraw = useMemo(() => {
     if (!family) return null
@@ -74,10 +78,12 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
 
   const apply = () => {
     const finished = finish()
-    if (finished) onApply(finished)
+    if (finished) onApply(finished, { text: { typeface, style, groups } })
   }
 
   const update = (patch: Partial<typeof style>) => setStyle((current) => ({ ...current, ...patch }))
+  const setColor = (page: number, color: string) =>
+    update({ colors: style.colors.with(page, color) })
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -144,16 +150,31 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
             onChange={(offsetY) => update({ offsetY })}
           />
           <EffectField value={style.effect} onChange={(effect) => update({ effect })} />
-          <div className="grid grid-cols-2 gap-2">
-            {colorPages.map((page) => (
+          {isColored ? (
+            <fieldset hidden={redrawnPages.length === 0}>
+              <legend className="mb-2.5 text-sm font-medium">Text colors</legend>
+              <div className="grid grid-cols-2 gap-2.5">
+                {redrawnPages.map((page) => (
+                  <ColorField
+                    key={page}
+                    label={pageLabel(firmware, page, pages)}
+                    value={style.colors[page]}
+                    onChange={(color) => setColor(page, color)}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">Text color</span>
               <ColorField
-                key={page}
-                label={isColored ? pageLabel(firmware, page, pages) : 'Text'}
-                value={style.colors[page]}
-                onChange={(color) => update({ colors: style.colors.with(page, color) })}
+                isSmall
+                label="Color"
+                value={style.colors[0]}
+                onChange={(color) => setColor(0, color)}
               />
-            ))}
-          </div>
+            </div>
+          )}
         </PreviewColumns>
 
         <PreviewFooter screens={screens} screen={screen} onScreenChange={setScreenId}>

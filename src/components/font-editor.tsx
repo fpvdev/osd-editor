@@ -34,19 +34,14 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCompact } from '@/hooks/use-compact'
 import { useFontHistory } from '@/hooks/use-font-history'
+import type { FontDesign } from '@/lib/edit/design'
 import type { GlyphChanges } from '@/lib/edit/history'
-import type { LoadedFont } from '@/lib/font/load'
+import { cleanName } from '@/lib/export'
+import type { FontDocument } from '@/lib/font/recent'
 import { GLYPHS_PER_PAGE, pageCount, type FontFormat } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
 import { SECTIONS } from '@/lib/sections'
-import {
-  glyphSymbols,
-  guessFirmware,
-  pageLabel,
-  symbolCode,
-  symbolName,
-  type Firmware,
-} from '@/lib/symbols'
+import { glyphSymbols, pageLabel, symbolCode, symbolName, type Firmware } from '@/lib/symbols'
 import { cn } from '@/lib/utils'
 
 const BACKDROPS = [
@@ -98,25 +93,28 @@ function HeaderButton({ label, icon, variant = 'outline', onClick }: HeaderButto
   )
 }
 
-interface FontEditorProps extends LoadedFont {
+export type SaveState = 'saving' | 'saved' | 'failed'
+
+interface FontEditorProps extends FontDocument {
   /** Shown above the editor. */
   children?: ReactNode
-  /** A created font has no file, so until it is stored in the browser it can be lost. */
-  isStored: boolean
-  onExport: (font: LoadedFont) => void
+  saveState: SaveState
+  onChange: (font: FontDocument) => void
+  onRename: (name: string) => void
   onHome: () => void
-  onUnsavedChange: (hasUnsavedChanges: boolean) => void
+  /** Called with true while leaving the font would lose something. */
+  onRiskChange: (isAtRisk: boolean) => void
 }
 
 export function FontEditor(props: FontEditorProps) {
-  const { name, font: original, children, isStored, onExport, onHome, onUnsavedChange } = props
-  const { font, canUndo, canRedo, dispatch } = useFontHistory(original)
-  const [exported, setExported] = useState(original)
+  const { name, children, saveState, onChange, onRename, onHome, onRiskChange } = props
+  const { history, font, canUndo, canRedo, dispatch } = useFontHistory(props.history)
+  const original = history.past[0] ?? font
+  // A created font has no file until it is exported.
+  const [exported, setExported] = useState(font.format === 'new' ? null : font)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const isCompact = useCompact()
-  const [firmware, setFirmware] = useState<Firmware>(
-    () => props.firmware ?? guessFirmware(name, original),
-  )
+  const [firmware, setFirmware] = useState<Firmware>(props.firmware)
   const [view, setView] = useState('preview')
   const [screenId, setScreenId] = useState('flight')
   const [isPlaying, setIsPlaying] = useState(
@@ -142,17 +140,20 @@ export function FontEditor(props: FontEditorProps) {
     return () => observer.disconnect()
   }, [])
 
-  const hasUnsavedChanges = font !== exported || (original.format === 'new' && !isStored)
+  useEffect(() => onChange({ name, firmware, history }), [name, firmware, history, onChange])
+
+  const isUnsaved = font !== exported && saveState !== 'saved'
+  const isAtRisk = isUnsaved && saveState === 'failed'
+  useEffect(() => onRiskChange(isAtRisk), [isAtRisk, onRiskChange])
   useEffect(() => {
-    onUnsavedChange(hasUnsavedChanges)
-    if (!hasUnsavedChanges) return
+    if (!isUnsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [hasUnsavedChanges, onUnsavedChange])
+  }, [isUnsaved])
 
-  const apply = (changes: GlyphChanges) => {
-    dispatch({ type: 'apply', changes })
+  const apply = (changes: GlyphChanges, design?: FontDesign) => {
+    dispatch({ type: 'apply', changes, design })
     setDialog(null)
   }
   const dialogProps = { font, firmware, onApply: apply, onClose: () => setDialog(null) }
@@ -204,6 +205,7 @@ export function FontEditor(props: FontEditorProps) {
         section={SECTIONS.font.label}
         title={name}
         badge={FORMAT_LABELS[font.format]}
+        onRename={onRename}
         onHome={onHome}
       >
         <Button
@@ -421,7 +423,7 @@ export function FontEditor(props: FontEditorProps) {
             name={name}
             onExported={(title) => {
               setExported(font)
-              onExport({ name: font.format === 'new' ? title : name, font, firmware })
+              if (font.format === 'new' && title !== cleanName(name)) onRename(title)
             }}
           />
         )}
