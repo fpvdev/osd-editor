@@ -10,9 +10,11 @@ interface IconLayer {
 }
 
 type LucideNode = [tag: string, attributes: Record<string, string>][]
-type IconifySet = { icons: Record<string, { body: string }> }
+interface IconifySet {
+  icons: Record<string, { body: string }>
+}
 
-const OUTPUT = new URL('../src/lib/edit/icon-packs.json', import.meta.url)
+const OUTPUT = new URL('../src/lib/edit/iconPacks.json', import.meta.url)
 const { resolve } = createRequire(import.meta.url)
 const readJson = async (path: string) => JSON.parse(await readFile(resolve(path), 'utf8'))
 
@@ -216,59 +218,98 @@ const phosphorSatellite = (style: 'bold' | 'fill' | 'duotone'): IconLayer[] => {
   const { body, panels, links, signal } = SATELLITE
   const stroke = style === 'bold' ? 24 : 16
   const outlines = [links, signal, body, panels].map((path) => ({ path, stroke }))
-  if (style === 'bold') return outlines
+
+  if (style === 'bold') {
+    return outlines
+  }
+
   const shapes = [body, panels].map((path) => ({ path }))
-  if (style === 'fill') return [...shapes, ...outlines]
+
+  if (style === 'fill') {
+    return [...shapes, ...outlines]
+  }
+
   return [...shapes.map((shape) => ({ ...shape, soft: true })), ...outlines]
 }
 
 function lucideLayers(node: LucideNode): IconLayer[] {
   const path = node.map(([tag, attributes]) => {
     const get = (name: string) => Number(attributes[name] ?? 0)
-    if (tag === 'path') return attributes.d
-    if (tag === 'line') return `M${get('x1')} ${get('y1')}L${get('x2')} ${get('y2')}`
+
+    if (tag === 'path') {
+      return attributes.d
+    }
+
+    if (tag === 'line') {
+      return `M${get('x1')} ${get('y1')}L${get('x2')} ${get('y2')}`
+    }
+
     if (tag === 'circle') {
       const r = get('r')
+
       return `M${get('cx') - r} ${get('cy')}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
     }
+
     if (tag === 'rect') {
       const r = get('rx') || get('ry')
       const [width, height] = [get('width') - 2 * r, get('height') - 2 * r]
       const corner = (x: number, y: number) => (r ? `a${r} ${r} 0 0 1 ${x} ${y}` : '')
+
       return `M${get('x') + r} ${get('y')}h${width}${corner(r, r)}v${height}${corner(-r, r)}h${-width}${corner(-r, -r)}v${-height}${corner(r, -r)}Z`
     }
+
     if (tag === 'polyline' || tag === 'polygon') {
       return `M${attributes.points}${tag === 'polygon' ? 'Z' : ''}`
     }
+
     throw new Error(`Unknown shape ${tag}`)
   })
+
   // Separate paths start with a relative "m" at times, so each one stays a layer of its own.
   return path.map((d) => ({ path: d, stroke: 2 }))
 }
 
 function iconifyLayers(set: IconifySet, name: string): IconLayer[] {
   const body = set.icons[name]?.body
-  if (!body) throw new Error(`No icon ${name}`)
+
+  if (!body) {
+    throw new Error(`No icon ${name}`)
+  }
+
   const layers = [...body.matchAll(/<path([^>]*)>/g)].map(([, attributes]): IconLayer => {
-    if (/fill-rule|stroke|transform/.test(attributes)) throw new Error(`Cannot convert ${name}`)
-    const path = attributes.match(/ d="([^"]*)"/)![1]
-    return /opacity/.test(attributes) ? { path, soft: true } : { path }
+    if (/fill-rule|stroke|transform/.test(attributes)) {
+      throw new Error(`Cannot convert ${name}`)
+    }
+
+    const path = / d="([^"]*)"/.exec(attributes)![1]
+
+    return attributes.includes('opacity') ? { path, soft: true } : { path }
   })
-  if (/<(?!path|\/?g\b)/.test(body)) throw new Error(`Cannot convert ${name}`)
+
+  if (/<(?!path|\/?g\b)/.test(body)) {
+    throw new Error(`Cannot convert ${name}`)
+  }
+
   return layers
 }
 
 function pixelLayers(drawing: string): IconLayer[] {
   const rows = drawing.trim().split(/\s+/)
-  if (rows.length !== 12 || rows.some((row) => row.length !== 12)) throw new Error('Not 12×12')
+
+  if (rows.length !== 12 || rows.some((row) => row.length !== 12)) {
+    throw new Error('Not 12×12')
+  }
+
   const path = rows
     .flatMap((row, y) =>
       [...row.matchAll(/#+/g)].map(({ 0: run, index }) => {
         const width = run.length * 2
+
         return `M${index * 2} ${y * 2}h${width}v2h${-width}Z`
       }),
     )
     .join('')
+
   return [{ path }]
 }
 
@@ -280,6 +321,7 @@ const pack = (size: number, layersOf: (name: string) => IconLayer[]) => ({
   size,
   icons: Object.fromEntries(Object.keys(NAMES).map((name) => [name, layersOf(name)])),
 })
+
 const phosphorPack = (style: 'bold' | 'fill' | 'duotone') =>
   pack(256, (name) =>
     name === 'satellite'

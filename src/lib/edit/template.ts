@@ -1,7 +1,13 @@
 import { glyphSymbols, arrowAngle, symbolCode, type Firmware } from '../symbols'
-import { COMPASS_LETTER_HEIGHT, compassDrawing, type CompassStyle } from './compasses'
-import { crosshairDrawing, type CrosshairStyle } from './crosshairs'
-import { horizonDrawing, type HorizonStyle } from './horizons'
+
+import {
+  COMPASS_LETTER_HEIGHT,
+  compassDrawing,
+  DEFAULT_COMPASS,
+  type CompassStyle,
+} from './compasses'
+import { crosshairDrawing, DEFAULT_CROSSHAIR, type CrosshairStyle } from './crosshairs'
+import { DEFAULT_HORIZON, horizonDrawing, type HorizonStyle } from './horizons'
 import {
   ARROW_ANGLES,
   arrowName,
@@ -13,14 +19,14 @@ import {
   type IconLayer,
   type LayerOptions,
   type IconPack,
-} from './icon-packs'
+} from './iconPacks'
 import {
   arrowLayers,
   BATTERY_LEVELS,
   batteryLayers,
   flapLayers,
   triangleLayers,
-} from './pack-shapes'
+} from './packShapes'
 import { UNIT_HEIGHT, UNIT_WIDTH } from './render'
 import { drawLabel, type LabelStyle } from './text'
 
@@ -32,6 +38,7 @@ const BASELINE = 27
 const GREEN = '#33e04d'
 const YELLOW = '#ffc02e'
 const RED = '#ff2e2e'
+
 export const NORTH_COLOR = RED
 
 /** Where the icon is when there are words under it. */
@@ -91,6 +98,7 @@ type Art = (offset: number) => Artwork
 const one =
   (draw: Draw): Art =>
   () => ({ draw, column: 0, row: 0 })
+
 const series =
   (drawAt: (offset: number) => Draw): Art =>
   (offset) => ({
@@ -98,6 +106,7 @@ const series =
     column: 0,
     row: 0,
   })
+
 const picture =
   (columns: number, draw: Draw, firstColumn = 0): Art =>
   (offset) => ({
@@ -109,9 +118,11 @@ const picture =
 const text =
   (draw: Draw): Art =>
   () => ({ draw, column: 0, row: 0, textColumns: 1 })
+
 const wideText =
   (words: string, capHeight: number, column = 0): Art =>
   () => ({ draw: wide(2, words, capHeight), column, row: 0, textColumns: 2 })
+
 const captioned =
   (name: string, ...captions: string[]): Art =>
   () => ({
@@ -121,9 +132,11 @@ const captioned =
     row: 0,
     captions,
   })
+
 const symbol =
   (draw: Draw): Art =>
   () => ({ draw, isIcon: true, column: 0, row: 0 })
+
 const satellite =
   (column: number): Art =>
   () => ({ draw: iconAt('satellite', 26, CENTER_Y, 32), isIcon: true, column, row: 0 })
@@ -137,7 +150,11 @@ const inColor =
   (color: string, draw: Draw): Draw =>
   (pen) => {
     const { context, isColorful } = pen
-    if (!isColorful) return draw(pen)
+
+    if (!isColorful) {
+      return draw(pen)
+    }
+
     context.save()
     context.fillStyle = color
     context.strokeStyle = color
@@ -146,9 +163,9 @@ const inColor =
   }
 
 const label =
-  (text: string, x: number, baseline: number, capHeight: number, maxWidth: number): Draw =>
+  (words: string, x: number, baseline: number, capHeight: number, maxWidth: number): Draw =>
   ({ context, text: style }) =>
-    drawLabel(context, text, { ...style, capHeight, x, baseline, maxWidth })
+    drawLabel(context, words, { ...style, capHeight, x, baseline, maxWidth })
 
 const bar =
   (x: number, y: number, width: number, height: number): Draw =>
@@ -160,7 +177,11 @@ const line =
   ({ context }) => {
     context.beginPath()
     points.forEach(([x, y]) => context.lineTo(x, y))
-    if (closed) context.closePath()
+
+    if (closed) {
+      context.closePath()
+    }
+
     context.lineWidth = lineWidth
     context.lineCap = 'round'
     context.lineJoin = 'round'
@@ -188,6 +209,7 @@ const rotated =
   (degrees: number, draw: Draw): Draw =>
   (pen) => {
     const { context } = pen
+
     context.save()
     context.translate(CENTER_X, CENTER_Y)
     context.rotate((degrees * Math.PI) / 180)
@@ -199,7 +221,10 @@ const rotated =
 const iconAt =
   (name: string, x: number, y: number, size: number): Draw =>
   ({ context, icons, isColorful, keepsColors }) => {
-    if (!icons) return
+    if (!icons) {
+      return
+    }
+
     context.save()
     context.translate(x - size / 2, y - size / 2)
     context.scale(size / icons.size, size / icons.size)
@@ -209,7 +234,7 @@ const iconAt =
 
 const icon = (name: string): Draw => iconAt(name, CENTER_X, CENTER_Y, 23)
 
-const unit = (text: string): Draw => label(text, CENTER_X, BASELINE, 9, 22)
+const unit = (name: string): Draw => label(name, CENTER_X, BASELINE, 9, 22)
 
 const fraction = (top: string, bottom: string): Draw =>
   all(label(top, CENTER_X, 16, 7, 22), bar(3, 18, 18, 1), label(bottom, CENTER_X, BASELINE, 7, 22))
@@ -217,8 +242,8 @@ const fraction = (top: string, bottom: string): Draw =>
 const stacked = (top: string, bottom: string): Draw =>
   all(label(top, CENTER_X, 16.5, 8, 22), label(bottom, CENTER_X, BASELINE, 8, 22))
 
-const wide = (columns: number, text: string, capHeight: number, baseline = BASELINE): Draw =>
-  label(text, (columns * UNIT_WIDTH) / 2, baseline, capHeight, columns * UNIT_WIDTH - 4)
+const wide = (columns: number, words: string, capHeight: number, baseline = BASELINE): Draw =>
+  label(words, (columns * UNIT_WIDTH) / 2, baseline, capHeight, columns * UNIT_WIDTH - 4)
 
 /** Matches the depth of the raised icons at their usual size. */
 const SHAPE_DEPTH = 2.2
@@ -231,8 +256,12 @@ const packShape =
     ) => { layers: IconLayer[] } & Pick<LayerOptions, 'accent' | 'isUpright'>,
   ): Draw =>
   ({ context, icons, isColorful }) => {
-    if (!icons) return
+    if (!icons) {
+      return
+    }
+
     const { layers, accent, isUpright } = layersOf(icons, isColorful)
+
     drawLayers(context, layers, {
       size: UNIT_HEIGHT,
       depth: icons.depth && SHAPE_DEPTH,
@@ -247,24 +276,38 @@ const drawnShape =
   (pen) => {
     const { context, icons, isColorful, keepsColors } = pen
     const layers = icons?.shapes?.[name]
-    if (!layers) return fallback(pen)
+
+    if (!layers) {
+      return fallback(pen)
+    }
+
     context.save()
     place?.(context)
     const shown = isColorful || keepsColors ? layers : withoutColors(layers)
+
     drawLayers(context, shown, { size: UNIT_HEIGHT })
     context.restore()
   }
 
-export const batteryColor = (level: number) => (level > 2 ? GREEN : level > 1 ? YELLOW : RED)
+export function batteryColor(level: number) {
+  if (level > 2) {
+    return GREEN
+  }
+
+  return level > 1 ? YELLOW : RED
+}
 
 const battery = (level: number): Draw => {
   const color = batteryColor(level)
+
   const draw = packShape(({ look }, isColorful) => ({
     layers: batteryLayers(look, level, isColorful ? color : undefined),
     accent: mix(color, 'black', 65),
   }))
-  const shape = drawnShape(batteryName(level), draw)
-  return level === 0 ? inColor(RED, shape) : shape
+
+  const drawn = drawnShape(batteryName(level), draw)
+
+  return level === 0 ? inColor(RED, drawn) : drawn
 }
 
 const arrow = (degrees: number): Draw =>
@@ -304,6 +347,7 @@ const triangleUp = (tip: number): Draw =>
     packShape(({ look }) => ({ layers: triangleLayers(look, tip, TRIANGLE_HEIGHT) })),
     (context) => context.translate(0, tip - 2),
   )
+
 const triangleDown = (tip: number): Draw =>
   drawnShape(
     'vario-down',
@@ -317,6 +361,7 @@ const chevrons = (count: number, degrees: number): Draw =>
     all(
       ...Array.from({ length: count }, (_, i) => {
         const tip = CENTER_Y - 3 + (i - (count - 1) / 2) * 8
+
         return line(
           [
             [4, tip + 7],
@@ -341,45 +386,60 @@ const horizon =
   (isVertical: boolean) =>
   (offset: number): Artwork => ({
     draw: (pen) => {
-      const { bars, thickness, dots, radius } = horizonDrawing(pen.horizon ?? 'dashes')
+      const { bars, thickness, dots, radius } = horizonDrawing(pen.horizon ?? DEFAULT_HORIZON)
       const across = offset * 4 + 2
       const center = isVertical ? CENTER_Y : CENTER_X
+
       const along = (position: number) =>
         center + position * (isVertical ? UNIT_HEIGHT / UNIT_WIDTH : 1)
+
       for (const [from, to] of bars) {
         const start = along(from)
         const length = along(to) - start
         const edge = across - thickness / 2
-        if (isVertical) bar(edge, start, thickness, length)(pen)
-        else bar(start, edge, length, thickness)(pen)
+
+        if (isVertical) {
+          bar(edge, start, thickness, length)(pen)
+        } else {
+          bar(start, edge, length, thickness)(pen)
+        }
       }
+
       for (const position of dots) {
-        if (isVertical) dot(across, along(position), radius)(pen)
-        else dot(along(position), across, radius)(pen)
+        if (isVertical) {
+          dot(across, along(position), radius)(pen)
+        } else {
+          dot(along(position), across, radius)(pen)
+        }
       }
     },
     part: 'horizon',
     column: 0,
     row: 0,
   })
+
 const horizonBar = horizon(false)
 
 const compassMark =
   (part: 'line' | 'middle' | 'point'): Draw =>
-  ({ context, compass = 'ticks' }) =>
+  ({ context, compass = DEFAULT_COMPASS }) =>
     context.fill(new Path2D(compassDrawing(compass)[part]))
+
 const compassLine =
   (part: 'line' | 'middle'): Art =>
   () => ({ draw: compassMark(part), part: 'compass', column: 0, row: 0 })
 
 const compassPoint = (letter: string, color?: string): Art => {
   const drawLetter: Draw = (pen) => {
-    const { baseline } = compassDrawing(pen.compass ?? 'ticks')
+    const { baseline } = compassDrawing(pen.compass ?? DEFAULT_COMPASS)
+
     if (!pen.isWithoutLetters) {
       label(letter, CENTER_X, baseline, COMPASS_LETTER_HEIGHT, 20)(pen)
     }
   }
+
   const draw = all(compassMark('point'), color ? inColor(color, drawLetter) : drawLetter)
+
   return () => ({
     draw,
     part: 'compass',
@@ -401,20 +461,27 @@ const crosshair =
   (pen) => {
     const { context } = pen
     const { lines, thickness, fill, dot: radius } = crosshairDrawing(style)
+
     if (lines) {
       context.lineWidth = thickness
       context.lineCap = 'round'
       context.lineJoin = 'round'
       context.stroke(new Path2D(lines))
     }
-    if (fill) context.fill(new Path2D(fill))
-    if (radius) dot(CROSSHAIR_X, CENTER_Y, radius)(pen)
+
+    if (fill) {
+      context.fill(new Path2D(fill))
+    }
+
+    if (radius) {
+      dot(CROSSHAIR_X, CENTER_Y, radius)(pen)
+    }
   }
 
 const mainCrosshair =
   (column: number): Art =>
   () => ({
-    draw: (pen) => crosshair(pen.crosshair ?? 'diagonal')(pen),
+    draw: (pen) => crosshair(pen.crosshair ?? DEFAULT_CROSSHAIR)(pen),
     part: 'crosshair',
     column,
     row: 0,
@@ -432,6 +499,7 @@ const signal = (level: number): Draw =>
     ...Array.from({ length: 4 }, (_, i) => {
       const height = 6 + i * 5
       const draw = bar(3 + i * 5, 28 - height, 3, height)
+
       return i < level ? inColor(GREEN, draw) : bar(3 + i * 5, 26, 3, 2)
     }),
   )
@@ -440,12 +508,14 @@ const dial =
   (offset: number): Draw =>
   (pen) => {
     const { context } = pen
+
     context.beginPath()
     context.ellipse(CENTER_X, CENTER_Y, 10, 7, 0, 0, 2 * Math.PI)
     context.lineWidth = 1.5
     context.stroke()
     const angle = ((offset * 30 + 90) * Math.PI) / 180
     const tip: [number, number] = [CENTER_X + Math.cos(angle) * 9, CENTER_Y + Math.sin(angle) * 6]
+
     inColor(GREEN, line([[CENTER_X, CENTER_Y], tip], 2.5))(pen)
   }
 
@@ -855,6 +925,7 @@ const TINT_GROUPS: [tint: Color, names: string][] = [
     'RSSI 2RSS LQ LINK_QUALITY RX_BAND RX_MODE AUTO_THR0 G GFORCE GFORCE_X GFORCE_Y GFORCE_Z RPM ON_M ON_H FLY FLY_M FLY_H FLIGHT_MINS_REMAINING FLIGHT_HOURS_REMAINING FLIGHT_DIST_REMAINING',
   ],
 ]
+
 const TINTS = Object.fromEntries(
   TINT_GROUPS.flatMap(([tint, names]) => names.split(' ').map((name) => [name, tint])),
 )
@@ -873,12 +944,20 @@ const OVERRIDES: Record<Firmware, Record<string, Art>> = {
 /** Finds the default look of an icon. Returns null when the firmware does not use the glyph. */
 export function symbolArt(firmware: Firmware, index: number): Artwork | null {
   const [known] = glyphSymbols(firmware, index)
-  if (!known) return null
+
+  if (!known) {
+    return null
+  }
+
   const angle = arrowAngle(firmware, symbolCode(firmware, index))
-  if (angle !== null) return symbol(arrow(angle))(0)
+
+  if (angle !== null) {
+    return symbol(arrow(angle))(0)
+  }
 
   const [name, offset = '0'] = known.constant.replace(/^SYM_/, '').split(' + ')
   const art = (OVERRIDES[firmware][name] ?? COMMON[name])?.(Number(offset))
+
   return art ? { ...art, tint: TINTS[name] } : null
 }
 

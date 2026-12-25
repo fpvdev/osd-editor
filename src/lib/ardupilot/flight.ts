@@ -1,4 +1,5 @@
 import { simulate } from '../osd/telemetry'
+
 import { param, type Params } from './params'
 import { GPS_STATUS, type Sensors } from './sensors'
 
@@ -14,12 +15,21 @@ const MANY_CELLS = 6
 /** The cells in the battery, or null when the parameters do not tell it. */
 function findCells(params: Params) {
   const set = param(params, 'OSD_CELL_COUNT')
-  if (set > 0) return set
+
+  if (set > 0) {
+    return set
+  }
+
   for (const name of ['MOT_BAT_VOLT_MAX', 'Q_M_BAT_VOLT_MAX', 'FWD_BAT_VOLT_MAX']) {
     const cells = Math.round(param(params, name) / FULL_CELL)
-    if (cells > 0) return cells
+
+    if (cells > 0) {
+      return cells
+    }
   }
+
   const low = param(params, 'BATT_LOW_VOLT')
+
   return low === DEFAULT_LOW_VOLTAGE ? null : Math.round(low / FAILSAFE_CELL) || null
 }
 
@@ -31,11 +41,14 @@ export const chargedVoltage = (params: Params) => (FULL_CELL - 0.05) * cellsOf(p
 /** Low enough for the warnings that make sense for this battery. */
 function lowVoltage(params: Params) {
   const cells = cellsOf(params)
+
   const limits = [
     param(params, 'OSD_W_BATVOLT') - 0.3,
     (param(params, 'OSD_W_AVGCELLV') - 0.05) * cells,
   ]
+
   const reachable = limits.filter((limit) => limit >= EMPTY_CELL * cells)
+
   return Math.min(LOW_CELL * cells, ...reachable)
 }
 
@@ -53,6 +66,7 @@ function flightAt(time: number, params: Params): Sensors {
   const speed = t.speed / 3.6
   const course = yaw + 0.1 * t.wave(11)
   const homeBearing = 20000
+
   return {
     roll: t.roll,
     pitch: (t.pitch * Math.PI) / 180,
@@ -213,6 +227,7 @@ const CHANGES: Record<SceneId, (time: number, params: Params) => Partial<Sensors
 /** Readings that make every element as wide as it gets in a real flight. */
 export function widestSensors(params: Params): Sensors[] {
   const voltage = FULL_CELL * (findCells(params) ?? MANY_CELLS)
+
   const widest: Sensors = {
     ...flightAt(0, params),
     roll: 0,
@@ -267,7 +282,9 @@ export function widestSensors(params: Params): Sensors[] {
     radioSnr: -20,
     radioQuality: 100,
   }
+
   const climbing = { velocityDown: -12, current: 2, crosstrack: -123.4 }
+
   return [widest, { ...widest, ...climbing, pitch: -Math.PI / 2 }]
 }
 

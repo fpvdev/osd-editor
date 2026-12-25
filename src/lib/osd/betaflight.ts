@@ -17,16 +17,25 @@ const BAR_CELLS = 11
 function batteryBar({ battery }: Telemetry) {
   const halves = Math.ceil(battery * BAR_CELLS * 2)
   const full = Math.floor(halves / 2)
+
   const cells: string[] = Array.from({ length: BAR_CELLS }, (_, i) =>
     i < full ? '{PB_FULL}' : '{PB_EMPTY}',
   )
-  if (halves % 2 === 1) cells[full] = '{PB_HALF}'
-  else if (full > 0 && full < BAR_CELLS) cells[full] = '{PB_END}'
+
+  if (halves % 2 === 1) {
+    cells[full] = '{PB_HALF}'
+  } else if (full > 0 && full < BAR_CELLS) {
+    cells[full] = '{PB_END}'
+  }
+
   return `{PB_START}${cells.join('')}{PB_CLOSE}`
 }
 
 function batteryWarning({ battery, blink }: Telemetry): Element[] {
-  if (blink || battery > 0.35) return []
+  if (blink || battery > 0.35) {
+    return []
+  }
+
   return battery > 0.12
     ? [[CENTER_X - 5, 13, 'LOW BATTERY', SEVERITY.warning]]
     : [[CENTER_X - 4, 13, 'LAND NOW', SEVERITY.critical]]
@@ -36,6 +45,7 @@ function batteryWarning({ battery, blink }: Telemetry): Element[] {
 function sticks(x: number, y: number, horizontal: number, vertical: number): Element[] {
   const line = '{STICK_OVERLAY_HORIZONTAL}'.repeat(3)
   const step = Math.min(14, Math.floor((1 - vertical) * 15))
+
   return [
     ...list(x + 3, y, Array(5).fill('{STICK_OVERLAY_VERTICAL}')),
     [x, y + 2, `${line}{STICK_OVERLAY_CENTER}${line}`],
@@ -151,9 +161,11 @@ export const betaflight: Profile = {
         if (pages <= SEVERITY.critical) {
           return [...list(15, 4, SAMPLE_TEXT), ...characterSet(18, 8)]
         }
+
         return Object.entries(SEVERITY).flatMap(([name, page], i): Element[] => {
           const x = i % 2 === 0 ? 6 : 31
           const y = i < 2 ? 3 : 11
+
           return [[x, y, name.toUpperCase(), page], ...characterSet(x, y + 2, page)]
         })
       },

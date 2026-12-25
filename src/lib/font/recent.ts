@@ -1,6 +1,7 @@
 import { startHistory, type History } from '../edit/history'
 import { createRecent, type RecentItem, type Save } from '../recent'
 import { guessFirmware, type Firmware } from '../symbols'
+
 import type { LoadedFont } from './load'
 import { packHistory, unpackHistory, type PackedHistory } from './pack'
 
@@ -45,7 +46,10 @@ export const { createAutosave, list: listRecent, remove: removeRecent } = recent
 
 /** Returns the id of the font, or null when the browser cannot store it. */
 export async function addRecent({ name, font, firmware, recent: stored }: LoadedFont) {
-  if (stored) return stored.id
+  if (stored) {
+    return stored.id
+  }
+
   return recent.add({
     name,
     firmware: firmware ?? guessFirmware(name, font),
@@ -55,8 +59,13 @@ export async function addRecent({ name, font, firmware, recent: stored }: Loaded
 
 export async function loadRecent(id: string): Promise<LoadedFont | null> {
   const stored = await recent.load(id)
-  if (!stored) return null
+
+  if (!stored) {
+    return null
+  }
+
   const { name, firmware } = stored
   const history = await unpackHistory(stored)
+
   return { name, firmware, font: history.present, recent: { id, history } }
 }

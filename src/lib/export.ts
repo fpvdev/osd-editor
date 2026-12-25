@@ -1,4 +1,5 @@
 import { zipSync, type Zippable } from 'fflate'
+
 import { resizeFont } from './font/convert'
 import { encodeAvatar, encodeHdzero } from './font/encode'
 import { FHD_TILE, HD_TILE, type OsdFont } from './font/types'
@@ -46,6 +47,7 @@ const walksnailIni = (name: string) =>
 /** Paths on the SD card, for the 720p and the 1080p file. */
 export function exportPaths(target: ExportTarget, firmware: Firmware, name: string) {
   const id = FLIGHT_CONTROLLER_IDS[firmware]
+
   switch (target) {
     case 'walksnail':
       return [`userfont/${name}_24.png`, `userfont/${name}_36.png`]
@@ -65,19 +67,23 @@ export function buildPackage(
 ): Uint8Array {
   const encodeFont = target === 'hdzero' ? encodeHdzero : encodeAvatar
   const [hdPath, fhdPath] = exportPaths(target, firmware, name)
+
   const files: Zippable = {
     [hdPath]: encodeFont(resizeFont(font, HD_TILE)),
     [fhdPath]: encodeFont(resizeFont(font, FHD_TILE)),
   }
+
   if (target === 'walksnail') {
     files['userfont/font_update.ini'] = new TextEncoder().encode(walksnailIni(name))
   }
+
   return zipSync(files, { level: target === 'hdzero' ? 6 : 0 })
 }
 
 export function download(bytes: Uint8Array, fileName: string, type: string) {
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }))
   const link = document.createElement('a')
+
   link.href = url
   link.download = fileName
   link.click()

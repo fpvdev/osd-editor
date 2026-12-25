@@ -43,30 +43,41 @@ export interface ParamDocs {
 export function docsFor(file: ParamDocsFile, names: Iterable<string>) {
   const { version, vehicles, choices, params } = file
   const known = [...names].filter((name) => Object.hasOwn(params, name))
+
   const counts = vehicles.map(
     (_, index) =>
       known.filter((name) => params[name].some(([mask]) => (mask & (1 << index)) !== 0)).length,
   )
+
   const index = counts.indexOf(Math.max(...counts))
   const cache = new Map<string, ParamDoc | undefined>()
 
   const find = (name: string): ParamDoc | undefined => {
-    if (!Object.hasOwn(params, name)) return undefined
+    if (!Object.hasOwn(params, name)) {
+      return undefined
+    }
+
     const variants = params[name]
     const [, doc] = variants.find(([mask]) => (mask & (1 << index)) !== 0) ?? variants[0]
+
     return {
       ...doc,
       values: doc.values === undefined ? undefined : choices[doc.values],
       bits: doc.bits === undefined ? undefined : choices[doc.bits],
     }
   }
+
   const docs: ParamDocs = {
     version,
     vehicle: vehicles[index],
     get: (name) => {
-      if (!cache.has(name)) cache.set(name, find(name))
+      if (!cache.has(name)) {
+        cache.set(name, find(name))
+      }
+
       return cache.get(name)
     },
   }
+
   return docs
 }

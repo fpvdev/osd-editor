@@ -16,8 +16,10 @@ const LADDER_INTERVAL = 10
 /** The middle row is left to the current value. */
 function ladder(x: number, value: number): Element[] {
   const first = Math.floor(((value % LADDER_INTERVAL) / LADDER_INTERVAL) * LADDER.length)
+
   return Array.from({ length: 7 }, (_, i): Element => {
     const sector = LADDER[(first + i * 12) % LADDER.length]
+
     return [x, CENTER_Y - 3 + i, `{SIDEBAR_${sector}}`]
   }).filter(([, y]) => y !== CENTER_Y)
 }
@@ -30,14 +32,25 @@ const CROSSHAIR: Element = [
 
 function verticalSpeed(climb: number, value: string) {
   const direction = climb < 0 ? 'DOWN' : 'UP'
+
   return `{${Math.abs(climb) > 3 ? `${direction}_${direction}` : direction}}${value}`
 }
 
-const rollSymbol = (roll: number) =>
-  Math.abs(roll) < 0.02 ? 'ROLL0' : roll < 0 ? 'ROLLL' : 'ROLLR'
+function rollSymbol(roll: number) {
+  if (Math.abs(roll) < 0.02) {
+    return 'ROLL0'
+  }
 
-const pitchSymbol = (pitch: number) =>
-  Math.abs(pitch) < 0.5 ? 'PTCH0' : pitch < 0 ? 'PTCHDWN' : 'PTCHUP'
+  return roll < 0 ? 'ROLLL' : 'ROLLR'
+}
+
+function pitchSymbol(pitch: number) {
+  if (Math.abs(pitch) < 0.5) {
+    return 'PTCH0'
+  }
+
+  return pitch < 0 ? 'PTCHDWN' : 'PTCHUP'
+}
 
 const attitude = (t: Telemetry) => [
   `{${rollSymbol(t.roll)}}${integer(Math.abs((t.roll * 180) / Math.PI), 3)}{DEGR}`,

@@ -37,12 +37,12 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 - **Export** the OSD parameters, only the changes, or the whole file
 - **Continue** later: layouts are saved in your browser as you edit
 
-| Goggles | Grid |
-| --- | --- |
-| DJI O3 / O4, Walksnail Avatar | 53 × 20 for any `OSDn_TXT_RES` |
-| DJI O3 / O4 with a UHD font | 60 × 22 |
-| HDZero | 30 × 16 or 50 × 18, by `OSDn_TXT_RES` |
-| wtfos | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` |
+| Goggles                       | Grid                                           |
+| ----------------------------- | ---------------------------------------------- |
+| DJI O3 / O4, Walksnail Avatar | 53 × 20 for any `OSDn_TXT_RES`                 |
+| DJI O3 / O4 with a UHD font   | 60 × 22                                        |
+| HDZero                        | 30 × 16 or 50 × 18, by `OSDn_TXT_RES`          |
+| wtfos                         | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` |
 
 ### ArduPilot Parameter Editor
 
@@ -64,11 +64,11 @@ USB works in Chrome, Edge and Firefox 151 or newer on a computer. Close Mission 
 
 Export writes a ZIP with both the 720p and the 1080p version. Unpack it into the root of the goggles SD card.
 
-| System | Files |
-| --- | --- |
+| System           | Files                                                                          |
+| ---------------- | ------------------------------------------------------------------------------ |
 | Walksnail Avatar | `userfont/<name>_24.png`, `userfont/<name>_36.png`, `userfont/font_update.ini` |
-| HDZero | `resource/OSD/FC/BTFL_000.bmp`, `BTFL_FHD_000.bmp` (or `INAV`, `ARDU`) |
-| wtfos / HaloOS | `font_btfl_hd.png`, `font_btfl.png` (or `font_inav`, `font_ardu`) |
+| HDZero           | `resource/OSD/FC/BTFL_000.bmp`, `BTFL_FHD_000.bmp` (or `INAV`, `ARDU`)         |
+| wtfos / HaloOS   | `font_btfl_hd.png`, `font_btfl.png` (or `font_inav`, `font_ardu`)              |
 
 - **Walksnail:** if the card already has other fonts, add the new entry to the existing `font_update.ini`.
 - **HDZero:** the goggles read two pages and have no translucency. The export preview shows the result.
@@ -76,11 +76,11 @@ Export writes a ZIP with both the 720p and the 1080p version. Unpack it into the
 
 ## Supported formats
 
-| System | File | Glyph size | Layout |
-| --- | --- | --- | --- |
-| Walksnail Avatar, wtfos (msp-osd 0.12+) | PNG | 24×36, 36×54 | 256 rows, 1 to 4 pages side by side or stacked |
-| HDZero | BMP | 24×36, 36×54 | 16×32 grid, 0 or 6 px gap, `rgb(127, 127, 127)` is transparent |
-| wtfos (before msp-osd 0.12) | BIN | 24×36, 36×54 | Raw RGBA, 256 glyphs per file |
+| System                                  | File | Glyph size   | Layout                                                         |
+| --------------------------------------- | ---- | ------------ | -------------------------------------------------------------- |
+| Walksnail Avatar, wtfos (msp-osd 0.12+) | PNG  | 24×36, 36×54 | 256 rows, 1 to 4 pages side by side or stacked                 |
+| HDZero                                  | BMP  | 24×36, 36×54 | 16×32 grid, 0 or 6 px gap, `rgb(127, 127, 127)` is transparent |
+| wtfos (before msp-osd 0.12)             | BIN  | 24×36, 36×54 | Raw RGBA, 256 glyphs per file                                  |
 
 To open a two-page BIN font, select both files at once, for example `font_hd.bin` and `font_hd_2.bin`.
 
@@ -95,15 +95,16 @@ npm install
 npm run dev
 ```
 
-| Command | Description |
-| --- | --- |
-| `npm run build` | Type-check and build to `dist` |
-| `npm test` | Run the tests |
-| `npm run lint` | Run the linter |
-| `npm run update-icons` | Rebuild the icon packs from the icon libraries |
-| `npm run update-symbols` | Refresh symbol codes from the firmware sources on GitHub |
-| `npm run update-osd-reference -- <path to ArduPilot>` | Draw test frames with the original ArduPilot code, needs a C++ compiler |
-| `npm run update-param-docs -- <path to ArduPilot>` | Rebuild the parameter descriptions and show which names and units have changed, needs Python |
+| Command                                               | Description                                                                                  |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `npm run build`                                       | Type-check and build to `dist`                                                               |
+| `npm test`                                            | Run the tests                                                                                |
+| `npm run lint`                                        | Run the linter                                                                               |
+| `npm run format`                                      | Format the code with Prettier                                                                |
+| `npm run update-icons`                                | Rebuild the icon packs from the icon libraries                                               |
+| `npm run update-symbols`                              | Refresh symbol codes from the firmware sources on GitHub                                     |
+| `npm run update-osd-reference -- <path to ArduPilot>` | Draw test frames with the original ArduPilot code, needs a C++ compiler                      |
+| `npm run update-param-docs -- <path to ArduPilot>`    | Rebuild the parameter descriptions and show which names and units have changed, needs Python |
 
 After an update of ArduPilot, add the renamed parameters from the report to `src/lib/ardupilot/versions.ts`, so that files still move between versions.
 

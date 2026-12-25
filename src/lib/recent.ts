@@ -26,10 +26,13 @@ interface RecentOptions<Document, Stored, Item> {
   isEdited: (stored: Omit<Stored, 'savedAt'>) => boolean
   toItem: (stored: Stored) => Item
   isSame: (a: Document, b: Document) => boolean
+  /** Tells whether the new document takes the place of a stored one. */
+  isRepeated?: (stored: Stored, added: Omit<Stored, 'savedAt'>) => boolean
 }
 
 async function contentId(name: string, data: ArrayBuffer) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+
   return `${name}:${Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
 }
 
@@ -39,7 +42,7 @@ export function createRecent<
   Stored extends StoredBase,
   Item extends Omit<RecentItem, 'id'>,
 >(options: RecentOptions<Document, Stored, Item>) {
-  const { database, storeName, pack, content, isEdited, toItem, isSame } = options
+  const { database, storeName, pack, content, isEdited, toItem, isSame, isRepeated } = options
   let connection: UseStore | undefined
   const store = () => (connection ??= createStore(database, storeName))
 
@@ -48,37 +51,96 @@ export function createRecent<
   /** Runs the tasks one after another, so that the list never misses a save that has begun. */
   function inOrder<T>(task: () => Promise<T>): Promise<T> {
     const result = queue.then(task)
+
     queue = result.catch(() => {})
+
     return result
   }
 
   async function readList(): Promise<(Item & { id: string })[]> {
     const stored = await entries<string, Stored>(store())
+
     return stored
       .map(([id, item]) => ({ ...toItem(item), id }))
       .toSorted((a, b) => b.savedAt - a.savedAt)
   }
 
-  /**
-   * An opened file is found again by its content. It gets an id of its own with the first edit, so
-   * opening the same file later does not touch the edited document.
-   */
-  async function write(id: string | null, document: Document) {
-    const packed = await pack(document)
-    const known = id === null ? undefined : await get<Stored>(id, store())
-    const nextId = !isEdited(packed)
-      ? await contentId(packed.name, content(packed))
-      : id !== null && known && isEdited(known)
-        ? id
-        : crypto.randomUUID()
-    // Opening again keeps the date. The list is sorted by the first opening or last change.
-    if (id === null && (await get(nextId, store()))) return nextId
+  const put = (id: string, packed: Omit<Stored, 'savedAt'>) =>
+    set(id, { ...packed, savedAt: Date.now() }, store())
 
-    await set(nextId, { ...packed, savedAt: Date.now() }, store())
-    if (id !== null && id !== nextId) await del(id, store())
-    const extra = (await readList()).slice(MAX_RECENT).filter(({ isWork }) => !isWork)
-    await Promise.all(extra.map((item) => del(item.id, store())))
-    return nextId
+  async function removeOldFiles() {
+    const items = await readList()
+    const oldFiles = items.slice(MAX_RECENT).filter((item) => !item.isWork)
+
+    await Promise.all(oldFiles.map((item) => del(item.id, store())))
+  }
+
+  /**
+   * An opened file gets an id from its content, so it is found again. With the first edit it gets
+   * an id of its own, so opening the same file later does not touch the edited document.
+   */
+  async function chooseId(currentId: string | null, packed: Omit<Stored, 'savedAt'>) {
+    if (!isEdited(packed)) {
+      return contentId(packed.name, content(packed))
+    }
+
+    if (currentId !== null) {
+      const current = await get<Stored>(currentId, store())
+
+      if (current && isEdited(current)) {
+        return currentId
+      }
+    }
+
+    return crypto.randomUUID()
+  }
+
+  async function findRepeated(packed: Omit<Stored, 'savedAt'>) {
+    if (!isRepeated) {
+      return []
+    }
+
+    const stored = await entries<string, Stored>(store())
+
+    return stored.filter(([, item]) => isRepeated(item, packed)).map(([id]) => id)
+  }
+
+  /** Opening a file again keeps its date, because the list is sorted by the first opening. */
+  async function addDocument(document: Document) {
+    const packed = await pack(document)
+    const id = await chooseId(null, packed)
+    const repeated = await findRepeated(packed)
+
+    if (repeated.length > 0) {
+      await put(id, packed)
+      await Promise.all(repeated.filter((old) => old !== id).map((old) => del(old, store())))
+
+      return id
+    }
+
+    const isKnown = (await get(id, store())) !== undefined
+
+    if (!isKnown) {
+      await put(id, packed)
+      await removeOldFiles()
+    }
+
+    return id
+  }
+
+  async function updateDocument(currentId: string, document: Document) {
+    const packed = await pack(document)
+    const id = await chooseId(currentId, packed)
+
+    await put(id, packed)
+
+    if (id !== currentId) {
+      await del(currentId, store())
+    }
+
+    await removeOldFiles()
+
+    return id
   }
 
   return {
@@ -91,19 +153,30 @@ export function createRecent<
 
       return (document) => {
         const isUnchanged = latest !== undefined && isSame(latest, document)
+
         latest = document
-        if (isUnchanged || isWaiting) return saving
+
+        if (isUnchanged || isWaiting) {
+          return saving
+        }
+
         isWaiting = true
+
         saving = inOrder(async () => {
           isWaiting = false
-          id = await write(id, latest!)
+          // More edits can come while this save waits for its turn.
+          const newest = latest!
+
+          id = id === null ? await addDocument(newest) : await updateDocument(id, newest)
+
           return true
         }).catch(() => false)
+
         return saving
       }
     },
     /** Returns the id, or null when the browser cannot store the document. */
-    add: (document: Document) => inOrder(() => write(null, document)).catch(() => null),
+    add: (document: Document) => inOrder(() => addDocument(document)).catch(() => null),
     load: (id: string) => inOrder(() => get<Stored>(id, store())),
     list: () => inOrder(readList),
     remove: (id: string) => inOrder(() => del(id, store())),

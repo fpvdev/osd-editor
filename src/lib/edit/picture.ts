@@ -1,9 +1,10 @@
 import { GLYPHS_PER_PAGE, pageCount, FontError, type OsdFont, type TileSize } from '../font/types'
-import { symbolByName, type Firmware, type GlyphSet } from '../symbols'
 import { finishSteps } from '../steps'
+import { symbolByName, type Firmware, type GlyphSet } from '../symbols'
+
 import { pageColors } from './design'
 import type { GlyphChanges } from './history'
-import type { LibraryIcon } from './icon-library'
+import type { LibraryIcon } from './iconLibrary'
 import { renderTiles, tint, UNIT_HEIGHT, UNIT_WIDTH, type Effect } from './render'
 
 export interface ImageSource {
@@ -55,10 +56,15 @@ const PICTURES: Record<Firmware, Record<string, [columns: number, rows: number]>
 /** Finds the whole picture a glyph belongs to, such as a logo made of 96 glyphs. */
 export function pictureArea(firmware: Firmware, index: number): PictureArea {
   const code = firmware === 'inav' ? index : index % GLYPHS_PER_PAGE
+
   for (const [name, [columns, rows]] of Object.entries(PICTURES[firmware])) {
     const offset = code - symbolByName(firmware, name)
-    if (offset >= 0 && offset < columns * rows) return { first: index - offset, columns, rows }
+
+    if (offset >= 0 && offset < columns * rows) {
+      return { first: index - offset, columns, rows }
+    }
   }
+
   return { first: index, columns: 1, rows: 1 }
 }
 
@@ -71,7 +77,9 @@ export const logoAreas = (firmware: Firmware): PictureArea[] =>
 export async function loadImage(file: File): Promise<ImageSource> {
   const image = new Image()
   const url = URL.createObjectURL(file)
+
   image.src = url
+
   try {
     await image.decode()
   } catch {
@@ -79,9 +87,11 @@ export async function loadImage(file: File): Promise<ImageSource> {
   } finally {
     URL.revokeObjectURL(url)
   }
+
   if (!image.naturalWidth || !image.naturalHeight) {
     throw new FontError('This SVG has no size. Add width and height to it.')
   }
+
   return { kind: 'image', name: file.name, image, file }
 }
 
@@ -105,19 +115,26 @@ export function renderPicture(
       context.translate(width / 2 + style.offsetX, height / 2 + style.offsetY)
       context.scale(scale, scale)
       context.translate(-sourceWidth / 2, -sourceHeight / 2)
+
       if (source.kind === 'icon') {
-        context.fillStyle = context.strokeStyle = style.color ?? '#ffffff'
+        context.fillStyle = style.color ?? '#ffffff'
+        context.strokeStyle = context.fillStyle
         source.draw(context, style.isColorful ?? true)
+
         return
       }
+
       context.imageSmoothingQuality = 'high'
+
       const image = style.color
         ? tint(source.image, sourceWidth, sourceHeight, style.color)
         : source.image
+
       context.drawImage(image, 0, 0, sourceWidth, sourceHeight)
     },
     { columns, rows },
   )
+
   return finishSteps(steps)
 }
 
@@ -132,6 +149,7 @@ export function placeSet(
   return new Map(
     glyphs.flatMap(({ index, value }) => {
       const area = { first: index, columns: 1, rows: 1 }
+
       return [...placePicture(font, { kind: 'icon', ...iconAt(value) }, area, style, onAllPages)]
     }),
   )
@@ -148,15 +166,21 @@ export function placePicture(
   const changes: GlyphChanges = new Map()
   const ownPage = Math.floor(area.first / GLYPHS_PER_PAGE)
   const pages = onAllPages ? Array.from({ length: pageCount(font) }, (_, page) => page) : [ownPage]
+
   for (const page of pages) {
     const color = style.color && page !== ownPage ? pageColors(font)[page] : style.color
     const isColorful = page === 0 || pages.length === 1
+
     renderPicture(font.tile, source, area, { ...style, color, isColorful }).forEach(
       (pixels, offset) => {
         const index = area.first + (page - ownPage) * GLYPHS_PER_PAGE + offset
-        if (index < font.glyphs.length) changes.set(index, pixels)
+
+        if (index < font.glyphs.length) {
+          changes.set(index, pixels)
+        }
       },
     )
   }
+
   return changes
 }

@@ -1,8 +1,9 @@
 import type { OsdFont } from '../font/types'
+
 import type { CompassStyle } from './compasses'
 import type { CrosshairStyle } from './crosshairs'
 import type { HorizonStyle } from './horizons'
-import type { IconStyle } from './icon-packs'
+import type { IconStyle } from './iconPacks'
 import type { Logo } from './logo'
 import type { Effect } from './render'
 import { PAGE_COLORS, type TextGroup, type TextStyle } from './text'

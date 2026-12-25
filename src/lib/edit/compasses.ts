@@ -22,19 +22,12 @@ export const COMPASSES = {
     point: 'M11 2h2v6h-2z',
     baseline: 29,
   },
-  ruler: {
-    label: 'Ruler above',
-    line: `${TOP_RULE}M11 3h2v7h-2z`,
-    middle: `${TOP_RULE}M11 3h2v14h-2z`,
-    point: TOP_RULE,
-    baseline: 25,
-  },
-  scale: {
-    label: 'Ruler below',
-    line: `${BOTTOM_RULE}M11 25h2v7h-2z`,
-    middle: `${BOTTOM_RULE}M11 18h2v14h-2z`,
-    point: BOTTOM_RULE,
-    baseline: 25,
+  pointers: {
+    label: 'Pointers',
+    line: 'M11 2h2v7h-2z',
+    middle: 'M11 2h2v14h-2z',
+    point: 'M8 2h8l-4 4z',
+    baseline: 26,
   },
   centered: {
     label: 'Centered ticks',
@@ -50,17 +43,26 @@ export const COMPASSES = {
     point: '',
     baseline: 25.5,
   },
-  pointers: {
-    label: 'Pointers',
-    line: 'M11 2h2v7h-2z',
-    middle: 'M11 2h2v14h-2z',
-    point: 'M8 2h8l-4 4z',
-    baseline: 26,
+  ruler: {
+    label: 'Ruler above',
+    line: `${TOP_RULE}M11 3h2v7h-2z`,
+    middle: `${TOP_RULE}M11 3h2v14h-2z`,
+    point: TOP_RULE,
+    baseline: 25,
+  },
+  scale: {
+    label: 'Ruler below',
+    line: `${BOTTOM_RULE}M11 25h2v7h-2z`,
+    middle: `${BOTTOM_RULE}M11 18h2v14h-2z`,
+    point: BOTTOM_RULE,
+    baseline: 25,
   },
 } satisfies Record<string, CompassDrawing & { label: string }>
 
 export type CompassId = keyof typeof COMPASSES
 export type CompassStyle = CompassId | CompassDrawing
+
+export const DEFAULT_COMPASS: CompassId = 'ticks'
 
 export const compassDrawing = (style: CompassStyle): CompassDrawing =>
   typeof style === 'string' ? COMPASSES[style] : style

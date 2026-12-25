@@ -1,4 +1,5 @@
 import type { Firmware } from '../symbols'
+
 import { param, type Params } from './params'
 
 export interface Grid {
@@ -38,6 +39,7 @@ type DisplayOptions = Pick<Display, 'columns' | 'rows'> & Partial<Display>
 
 const createDisplay = (options: DisplayOptions): Display => {
   const { columns, rows, cellWidth = 36, cellHeight = 54 } = options
+
   return {
     cellWidth,
     cellHeight,
@@ -57,6 +59,7 @@ const HD_60 = createDisplay({ columns: 60, rows: 22, ...SMALL_CELL })
 
 /** From hdzero-vtx and hdzero-goggle. */
 const HDZERO_PLACE = { columns: 50, rows: 18, left: 30, top: 60 }
+
 const HDZERO = [
   createDisplay({
     ...HDZERO_PLACE,
@@ -75,6 +78,7 @@ const WTFOS_HD = createDisplay({
   top: 80 / 0.75,
   ...SMALL_CELL,
 })
+
 const WTFOS = [
   createDisplay({ columns: 30, rows: 15, left: 240, top: 0, cellWidth: 48, cellHeight: 72 }),
   WTFOS_HD,
@@ -106,6 +110,7 @@ export const resolutionOf = (params: Params, screen: number) =>
 /** Returns null when the goggles do not support OSDn_TXT_RES of the screen. */
 export function displayOf(id: GogglesId, params: Params, screen: number): Display | null {
   const display: Goggles['display'] = GOGGLES.find((goggles) => goggles.id === id)!.display
+
   return Array.isArray(display) ? (display[resolutionOf(params, screen)] ?? null) : display
 }
 
@@ -126,7 +131,11 @@ export const SYMBOL_OPTIONS = { betaflight: 1 << 2, inav: 1 << 3 }
 /** ArduPilot can send the symbols of another firmware, which needs its font in the goggles. */
 export function symbolSet(params: Params): Firmware {
   const options = param(params, 'MSP_OPTIONS')
-  if (options & SYMBOL_OPTIONS.inav) return 'inav'
+
+  if (options & SYMBOL_OPTIONS.inav) {
+    return 'inav'
+  }
+
   return options & SYMBOL_OPTIONS.betaflight ? 'betaflight' : 'ardupilot'
 }
 

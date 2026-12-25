@@ -54,6 +54,7 @@ const GPS_4_6 = [1, 2].flatMap((gps): Entry[] => [
 ])
 
 const STREAMS = ['ADSB', 'EXT_STAT', 'EXTRA1', 'EXTRA2', 'EXTRA3', 'PARAMS', 'POSITION']
+
 STREAMS.push('RAW_CTRL', 'RAW_SENS', 'RC_CHAN')
 
 /** Quadplanes have the same controllers as copters, under other names. */
@@ -70,6 +71,7 @@ const controllers = (attitude: string, position: string, loiter: string): Entry[
   [`${position}_JERK_Z`, `${position}_D_JERK`],
   ...['P', 'I', 'D', 'FLTE', 'FLTD', 'FF', 'IMAX'].flatMap((name): Entry[] => {
     const scale = name === 'IMAX' ? 0.01 : 1
+
     return [
       [`${position}_VELXY_${name}`, `${position}_NE_VEL_${name}`, scale],
       [`${position}_VELZ_${name}`, `${position}_D_VEL_${name}`, scale],
@@ -155,6 +157,22 @@ const toRenames = (since: Version, entries: Entry[]) =>
 /** All checks except the first bit, which turned on every check. */
 const ARMING_CHECKS = 0x1ffffe
 
+function toSkippedChecks(enabled: number) {
+  if (enabled === 0) {
+    return -1
+  }
+
+  return enabled & 1 ? 0 : ~enabled & ARMING_CHECKS
+}
+
+function toEnabledChecks(skipped: number) {
+  if (skipped === 0) {
+    return 1
+  }
+
+  return skipped === -1 ? 0 : ~skipped & ARMING_CHECKS
+}
+
 /** ArduPilot converts its own parameters like this when it is updated. */
 export const RENAMES: Rename[] = [
   ...toRenames('4.5', ALL_4_5),
@@ -164,8 +182,8 @@ export const RENAMES: Rename[] = [
     from: 'ARMING_CHECK',
     to: 'ARMING_SKIPCHK',
     since: '4.7',
-    up: (checks) => (checks === 0 ? -1 : checks & 1 ? 0 : ~checks & ARMING_CHECKS),
-    down: (skipped) => (skipped === 0 ? 1 : skipped === -1 ? 0 : ~skipped & ARMING_CHECKS),
+    up: toSkippedChecks,
+    down: toEnabledChecks,
   },
 ]
 
@@ -175,7 +193,12 @@ const byNewName = new Map(RENAMES.map((rename) => [rename.to, rename]))
 /** Null when a set has too few parameters to tell. */
 function isSince(params: Params, version: Version) {
   const { before, after } = MARKERS[version]
-  return params.has(after) ? true : params.has(before) ? false : null
+
+  if (params.has(after)) {
+    return true
+  }
+
+  return params.has(before) ? false : null
 }
 
 /** The descriptions of the parameters are of this version. */
@@ -191,10 +214,12 @@ export interface AdaptedParam {
 /** Gives the parameters the names and the units of the version that the target has. */
 export function adaptParams(params: Params, target: Params): AdaptedParam[] {
   const adapted: AdaptedParam[] = []
+
   for (const [name, value] of params) {
     const newer = byOldName.get(name)
     const older = byNewName.get(name)
     let next: AdaptedParam = { name, value }
+
     if (!target.has(name)) {
       if (newer && (target.has(newer.to) || isSince(target, newer.since) === true)) {
         next = { name: newer.to, value: newer.up(value), origin: name }
@@ -202,8 +227,12 @@ export function adaptParams(params: Params, target: Params): AdaptedParam[] {
         next = { name: older.from, value: older.down(value), origin: name }
       }
     }
+
     // A file can have both names. The right one is taken as it is.
-    if (!next.origin || !params.has(next.name)) adapted.push(next)
+    if (!next.origin || !params.has(next.name)) {
+      adapted.push(next)
+    }
   }
+
   return adapted
 }

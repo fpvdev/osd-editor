@@ -1,5 +1,8 @@
 import { startHistory, type History } from '../history'
 import { createRecent, type RecentItem } from '../recent'
+
+import { isSameReading } from './device'
+import { parseParams } from './file'
 import type { Params } from './params'
 
 /** A parameter file with the changes made here. */
@@ -22,6 +25,16 @@ interface StoredFile extends Omit<ParamFile, 'history'> {
   savedAt: number
 }
 
+type PackedFile = Omit<StoredFile, 'savedAt'>
+
+/** The flight controller was read again, and nothing was changed here or there. */
+const isRepeated = (stored: PackedFile, added: PackedFile) =>
+  Boolean(stored.isDevice && added.isDevice) &&
+  !stored.history &&
+  !added.history &&
+  stored.name === added.name &&
+  isSameReading(parseParams(stored.source), parseParams(added.source))
+
 function createParamRecent(database: string, storeName: string) {
   const recent = createRecent<ParamFile, StoredFile, Omit<RecentItem, 'id'>>({
     database,
@@ -42,15 +55,21 @@ function createParamRecent(database: string, storeName: string) {
       isWork: isNew || history !== undefined,
     }),
     isSame: (a, b) => a.history === b.history && a.name === b.name,
+    isRepeated,
   })
 
   return {
     ...recent,
     async load(id: string): Promise<ParamFile | null> {
       const stored = await recent.load(id)
-      if (!stored) return null
+
+      if (!stored) {
+        return null
+      }
+
       const { name, source, isNew, defaults, history = startHistory<Params>(new Map()) } = stored
       const isDevice = stored.isDevice ?? defaults !== undefined
+
       return { name, source, isNew, isDevice, history, defaults }
     },
   }

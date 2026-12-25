@@ -24,20 +24,27 @@ export const DEFAULT_EFFECT: Effect = { kind: 'shadow', size: 1, color: '#000000
 
 function createContext(width: number, height: number) {
   const canvas = document.createElement('canvas')
+
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) throw new Error('Canvas is not available.')
+
+  if (!context) {
+    throw new Error('Canvas is not available.')
+  }
+
   return context
 }
 
 /** Returns a copy of the drawing filled with one color. */
 export function tint(source: CanvasImageSource, width: number, height: number, color: string) {
   const context = createContext(width, height)
+
   context.drawImage(source, 0, 0, width, height)
   context.globalCompositeOperation = 'source-in'
   context.fillStyle = color
   context.fillRect(0, 0, width, height)
+
   return context.canvas
 }
 
@@ -55,12 +62,17 @@ function addEffect(source: HTMLCanvasElement, { kind, size, color }: Effect, sca
     context.drawImage(silhouette, 0, 0)
     context.shadowColor = 'transparent'
   }
+
   const radius = kind === 'shadow' ? SHADOW.edge * unit : unit
+
   for (let i = 0; i < OUTLINE_STEPS; i++) {
     const angle = (i / OUTLINE_STEPS) * 2 * Math.PI
+
     context.drawImage(silhouette, Math.cos(angle) * radius, Math.sin(angle) * radius)
   }
+
   context.drawImage(source, 0, 0)
+
   return context
 }
 
@@ -83,6 +95,7 @@ function renderSheet(
   const sheetColumns = Math.min(SHEET_COLUMNS, count)
 
   let sheet = createContext(cellWidth * sheetColumns, cellHeight * Math.ceil(count / sheetColumns))
+
   const cellAt = (position: number) => [
     (position % sheetColumns) * cellWidth,
     Math.floor(position / sheetColumns) * cellHeight,
@@ -90,6 +103,7 @@ function renderSheet(
 
   for (let position = 0; position < count; position++) {
     const [left, top] = cellAt(position)
+
     sheet.save()
     sheet.beginPath()
     sheet.rect(left, top, cellWidth, cellHeight)
@@ -99,16 +113,21 @@ function renderSheet(
     draw(sheet, first + position)
     sheet.restore()
   }
-  if (effect.size > 0) sheet = addEffect(sheet.canvas, effect, scale)
+
+  if (effect.size > 0) {
+    sheet = addEffect(sheet.canvas, effect, scale)
+  }
 
   return Array.from({ length: count }, (_, position) => {
     const [left, top] = cellAt(position)
+
     return Array.from({ length: columns * rows }, (_, part) => {
       const x = left + padding + (part % columns) * tile.width
       const y = top + padding + Math.floor(part / columns) * tile.height
+
       return sheet.getImageData(x, y, tile.width, tile.height).data
     })
-  }).flat() as Uint8ClampedArray[]
+  }).flat()
 }
 
 /**
@@ -124,10 +143,13 @@ export function* renderTiles(
 ): Steps<Uint8ClampedArray[]> {
   const perStep = Math.max(1, Math.floor(GLYPHS_PER_STEP / (columns * rows)))
   const tiles: Uint8ClampedArray[] = []
+
   for (let first = 0; first < count; first += perStep) {
     const size = Math.min(perStep, count - first)
+
     tiles.push(...renderSheet(tile, first, size, effect, draw, { columns, rows }))
     yield
   }
+
   return tiles
 }

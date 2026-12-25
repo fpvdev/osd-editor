@@ -38,13 +38,17 @@ const SENDER = { system: 255, component: 190 }
 
 function checksum(bytes: Uint8Array, seed: number) {
   let crc = 0xffff
+
   const add = (byte: number) => {
     let next = byte ^ (crc & 0xff)
+
     next = (next ^ (next << 4)) & 0xff
     crc = ((crc >> 8) ^ (next << 8) ^ (next << 3) ^ (next >> 4)) & 0xffff
   }
+
   bytes.forEach(add)
   add(seed)
+
   return crc
 }
 
@@ -59,16 +63,23 @@ export interface Message {
 export function writeFrame(id: number, sequence: number, fill: (payload: DataView) => void) {
   const { length, seed } = FORMATS.get(id)!
   const payload = new Uint8Array(length)
+
   fill(new DataView(payload.buffer))
   let size = length
-  while (size > 1 && payload[size - 1] === 0) size--
+
+  while (size > 1 && payload[size - 1] === 0) {
+    size--
+  }
 
   const frame = new Uint8Array(HEADER_V2 + size + CRC_LENGTH)
   const { system, component } = SENDER
+
   frame.set([START_V2, size, 0, 0, sequence & 0xff, system, component, id & 0xff, id >> 8, 0])
   frame.set(payload.subarray(0, size), HEADER_V2)
   const crc = checksum(frame.subarray(1, HEADER_V2 + size), seed)
+
   frame.set([crc & 0xff, crc >> 8], HEADER_V2 + size)
+
   return frame
 }
 
@@ -78,42 +89,60 @@ export class FrameReader {
 
   push(chunk: Uint8Array): Message[] {
     const bytes = new Uint8Array(this.rest.length + chunk.length)
+
     bytes.set(this.rest)
     bytes.set(chunk, this.rest.length)
 
     const messages: Message[] = []
     let at = 0
+
     while (at < bytes.length) {
       const isV2 = bytes[at] === START_V2
+
       if (!isV2 && bytes[at] !== START_V1) {
         at++
         continue
       }
+
       const header = isV2 ? HEADER_V2 : HEADER_V1
-      if (at + header > bytes.length) break
+
+      if (at + header > bytes.length) {
+        break
+      }
+
       const size = bytes[at + 1]
       const signature = isV2 && bytes[at + 2] & IS_SIGNED ? SIGNATURE_LENGTH : 0
       const end = at + header + size + CRC_LENGTH + signature
-      if (end > bytes.length) break
+
+      if (end > bytes.length) {
+        break
+      }
 
       const fields = bytes.subarray(at + (isV2 ? 5 : 3), at + header)
       const [system, component, low, middle = 0, high = 0] = fields
       const id = low | (middle << 8) | (high << 16)
       const format = FORMATS.get(id)
+
       if (format) {
         const crcAt = at + header + size
         const crc = bytes[crcAt] | (bytes[crcAt + 1] << 8)
+
         if (crc !== checksum(bytes.subarray(at + 1, crcAt), format.seed)) {
           at++
           continue
         }
+
         const payload = new Uint8Array(Math.max(size, format.length))
+
         payload.set(bytes.subarray(at + header, crcAt))
         messages.push({ id, system, component, payload: new DataView(payload.buffer) })
       }
+
       at = end
     }
+
     this.rest = bytes.slice(at)
+
     return messages
   }
 }

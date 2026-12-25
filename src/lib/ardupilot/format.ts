@@ -87,10 +87,12 @@ function toDigits(value: number, places: number, isScientific = false): Digits {
   const isNegative = bits >>> 31 === 1
   let binaryExponent = (bits >>> 23) & 0xff
   let fraction = bits & 0x7fffff
+
   if (binaryExponent === 0) {
     if (fraction === 0) {
       return { isNegative, exponent: 0, digits: Array(MAX_DIGITS + 1).fill(0), hasCarry: false }
     }
+
     binaryExponent = 1
   } else {
     fraction |= 1 << 23
@@ -107,7 +109,11 @@ function toDigits(value: number, places: number, isScientific = false): Digits {
   const roundUp = () => {
     for (let i = digits.length - 1; i >= 0; i--) {
       digits[i]++
-      if (digits[i] < 10) return
+
+      if (digits[i] < 10) {
+        return
+      }
+
       if (i === 0) {
         digits[0] = 1
         exponent++
@@ -119,31 +125,48 @@ function toDigits(value: number, places: number, isScientific = false): Digits {
   }
 
   while (digits.length < precision) {
-    if (unit === 0) break
+    if (unit === 0) {
+      break
+    }
+
     let digit = 0
+
     for (;;) {
       digit = Math.floor(rest / unit)
       rest -= digit * unit
       unit = Math.floor(unit / 10)
-      if (digits.length > 0) break
+
+      if (digits.length > 0) {
+        break
+      }
+
       if (digit === 0) {
         exponent--
         continue
       }
+
       precision = isScientific
         ? places + 1
         : Math.min(precision, places + Math.max(1, exponent + 1))
+
       break
     }
+
     if (digit > 9) {
       digits.push(9)
       digits.fill(9)
       roundUp()
+
       return { isNegative, exponent, digits, hasCarry }
     }
+
     digits.push(digit)
   }
-  if (rest >= (unit * 10) / 2) roundUp()
+
+  if (rest >= (unit * 10) / 2) {
+    roundUp()
+  }
+
   return { isNegative, exponent, digits, hasCarry }
 }
 
@@ -159,31 +182,55 @@ function pad(text: string, sign: string, { isZeroFilled, width }: Spec) {
     : (sign + text).padStart(width)
 }
 
+function signOf(isNegative: boolean, { hasSpace }: Spec) {
+  if (isNegative) {
+    return '-'
+  }
+
+  return hasSpace ? ' ' : ''
+}
+
 function formatScientific(value: number, places: number, spec: Spec) {
   const { isNegative, exponent, digits } = toDigits(value, places, true)
   const fraction = places > 0 ? `.${digits.slice(1).join('')}` : ''
   const text = `${digits[0]}${fraction}e+${String(exponent).padStart(2, '0')}`
-  return pad(text, isNegative ? '-' : spec.hasSpace ? ' ' : '', spec)
+
+  return pad(text, signOf(isNegative, spec), spec)
 }
 
 function formatFloat(value: number, places: number, spec: Spec) {
-  if (Math.abs(value) > MAX_FIXED) return formatScientific(value, places, spec)
+  if (Math.abs(value) > MAX_FIXED) {
+    return formatScientific(value, places, spec)
+  }
+
   const { isNegative, exponent, digits, hasCarry } = toDigits(value, places)
   const isRoundedToOne = hasCarry && digits[0] === 1
   const count = Math.min(8, Math.max(1, places + 1 + exponent - (isRoundedToOne ? 1 : 0)))
   const isUp = digits[0] > 5 || (digits[0] === 5 && !hasCarry)
 
   let text = ''
+
   for (let position = Math.max(0, exponent); position >= -places; position--) {
     const isLast = position === -places
     const isKept = position <= exponent && position > exponent - count
     let digit: number | undefined = isKept ? digits[exponent - position] : 0
-    if (position === -1) text += '.'
-    if (isLast && position - 1 === exponent && isUp) digit = 1
-    if (digit === undefined) break
+
+    if (position === -1) {
+      text += '.'
+    }
+
+    if (isLast && position - 1 === exponent && isUp) {
+      digit = 1
+    }
+
+    if (digit === undefined) {
+      break
+    }
+
     text += digit
   }
-  return pad(text, isNegative ? '-' : spec.hasSpace ? ' ' : '', spec)
+
+  return pad(text, signOf(isNegative, spec), spec)
 }
 
 const PATTERN = /%([ 0]*)(\d*)(?:\.(\d+))?([cdfsu])/g
@@ -191,18 +238,30 @@ const PATTERN = /%([ 0]*)(\d*)(?:\.(\d+))?([cdfsu])/g
 /** Supports only what the OSD code of ArduPilot uses. Every character of the result is one byte. */
 export function format(pattern: string, args: (number | string)[]): string {
   let next = 0
+
   return pattern.replace(
     PATTERN,
     (_, flags: string, width: string, places: string, type: string) => {
       const value = args[next++]
+
       const spec = {
         isZeroFilled: flags.includes('0'),
         hasSpace: flags.includes(' '),
         width: Number(width),
       }
-      if (typeof value === 'string') return value.padStart(spec.width)
-      if (type === 'c') return String.fromCharCode(value & 0xff)
-      if (type === 'f') return formatFloat(value, Number(places), spec)
+
+      if (typeof value === 'string') {
+        return value.padStart(spec.width)
+      }
+
+      if (type === 'c') {
+        return String.fromCharCode(value & 0xff)
+      }
+
+      if (type === 'f') {
+        return formatFloat(value, Number(places), spec)
+      }
+
       return pad(String(Math.abs(value)), value < 0 ? '-' : '', spec)
     },
   )

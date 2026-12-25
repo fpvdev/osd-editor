@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
     "update-icons": "node scripts/update-icons.ts",
@@ -16,6 +18,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/chakra-petch": "^6.0.0",
     "@fontsource/jost": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
@@ -35,14 +38,19 @@
     "wouter": "^3.13.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@iconify-json/ph": "^1.2.2",
     "@iconify-json/pixelarticons": "^1.2.10",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "oxlint": "^1.98.0",
-    "typescript": "~7.1.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-react": "^7.37.5",
+    "prettier": "3.10.3",
+    "typescript": "~6.0.3",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },

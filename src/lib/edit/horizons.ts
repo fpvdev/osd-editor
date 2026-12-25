@@ -7,10 +7,8 @@ export interface HorizonDrawing {
 }
 
 export const HORIZONS = {
-  dashes: { label: 'Dashes', bars: [[-9, 9]], thickness: 2 },
-  // Longer than the glyph, so that the shadow has no gaps between neighbors.
-  line: { label: 'Line', bars: [[-14, 14]], thickness: 2 },
-  thick: { label: 'Thick dashes', bars: [[-9, 9]], thickness: 4 },
+  dots: { label: 'Dots', dots: [0], radius: 2 },
+  fine: { label: 'Fine dots', dots: [-6, 6], radius: 1.5 },
   short: {
     label: 'Short dashes',
     bars: [
@@ -19,13 +17,17 @@ export const HORIZONS = {
     ],
     thickness: 2,
   },
-  dots: { label: 'Dots', dots: [0], radius: 2 },
-  fine: { label: 'Fine dots', dots: [-6, 6], radius: 1.5 },
+  dashes: { label: 'Dashes', bars: [[-9, 9]], thickness: 2 },
+  thick: { label: 'Thick dashes', bars: [[-9, 9]], thickness: 4 },
+  // Longer than the glyph, so that the shadow has no gaps between neighbors.
+  line: { label: 'Line', bars: [[-14, 14]], thickness: 2 },
 } satisfies Record<string, HorizonDrawing & { label: string }>
 
 export type HorizonId = keyof typeof HORIZONS
 
 export type HorizonStyle = HorizonId | HorizonDrawing
+
+export const DEFAULT_HORIZON: HorizonId = 'dots'
 
 export const horizonDrawing = (style: HorizonStyle): Required<HorizonDrawing> => ({
   bars: [],

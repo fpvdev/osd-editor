@@ -1,6 +1,7 @@
 import { GLYPHS_PER_PAGE, pageCount, type OsdFont } from '../font/types'
-import { glyphCharacter, glyphSymbols, type Firmware } from '../symbols'
 import type { Steps } from '../steps'
+import { glyphCharacter, glyphSymbols, type Firmware } from '../symbols'
+
 import type { GlyphChanges } from './history'
 import { DEFAULT_EFFECT, renderTiles, UNIT_HEIGHT, UNIT_WIDTH, type Effect } from './render'
 
@@ -54,22 +55,33 @@ const CHARACTER_SYMBOLS: Record<string, string> = {
 const DOTTED_DIGIT = /^SYM_(?:ZERO_HALF_(TRAILING|LEADING)_DOT|DIG_OFS_([12]))(?: \+ (\d))?$/
 
 function groupOf(character: string): CharacterGroup {
-  if (/\d/.test(character)) return 'digits'
+  if (/\d/.test(character)) {
+    return 'digits'
+  }
+
   return /[A-Z]/i.test(character) ? 'letters' : 'punctuation'
 }
 
 export function textGlyph(firmware: Firmware, index: number): TextGlyph | null {
   const constants = glyphSymbols(firmware, index).map(({ constant }) => constant)
+
   for (const constant of constants) {
-    const dotted = constant.match(DOTTED_DIGIT)
-    if (!dotted) continue
+    const dotted = DOTTED_DIGIT.exec(constant)
+
+    if (!dotted) {
+      continue
+    }
+
     const [, inavSide, ardupilotSide, digit = '0'] = dotted
     const isAfter = inavSide === 'TRAILING' || ardupilotSide === '1'
+
     return { index, character: digit, group: 'digits', dot: isAfter ? 'after' : 'before' }
   }
+
   const character =
     glyphCharacter(firmware, index) ??
     constants.map((constant) => CHARACTER_SYMBOLS[constant]).find(Boolean)
+
   return character ? { index, character, group: groupOf(character) } : null
 }
 
@@ -89,8 +101,12 @@ export function textGlyphs(
       firmware === 'inav' ||
       !isBlank(font.glyphs[page * GLYPHS_PER_PAGE + 'A'.charCodeAt(0)]),
   )
+
   return font.glyphs.flatMap((_, index) => {
-    if (!pages.includes(Math.floor(index / GLYPHS_PER_PAGE))) return []
+    if (!pages.includes(Math.floor(index / GLYPHS_PER_PAGE))) {
+      return []
+    }
+
     return textGlyph(firmware, index) ?? []
   })
 }
@@ -99,11 +115,13 @@ const capRatios = new Map<string, number>()
 
 function capRatio(context: CanvasRenderingContext2D, family: string) {
   let ratio = capRatios.get(family)
+
   if (!ratio) {
     context.font = `100px "${family}"`
     ratio = context.measureText('H').actualBoundingBoxAscent / 100 || 0.7
     capRatios.set(family, ratio)
   }
+
   return ratio
 }
 
@@ -127,6 +145,7 @@ export function drawLabel(context: CanvasRenderingContext2D, text: string, optio
   const { family, capHeight, x, baseline, maxWidth, stretch = 1 } = options
   const thickness = ((options.thickness ?? 0) * capHeight) / DEFAULT_TEXT_STYLE.capHeight
   const size = capHeight / capRatio(context, family)
+
   context.font = `${size}px "${family}"`
   context.textAlign = 'left'
   const { actualBoundingBoxLeft: left, actualBoundingBoxRight: right } = context.measureText(text)
@@ -137,11 +156,13 @@ export function drawLabel(context: CanvasRenderingContext2D, text: string, optio
   context.translate(x, baseline)
   context.scale(scale, 1)
   const start = (left - right) / 2
+
   if (thickness > 0) {
     context.lineWidth = thickness
     context.lineJoin = 'round'
     context.strokeText(text, start, 0)
   }
+
   context.fillText(text, start, 0)
   context.restore()
 }
@@ -155,8 +176,12 @@ export function drawTextGlyph(
   const baseline = (UNIT_HEIGHT + capHeight) / 2 + offsetY
   const shared = { family, capHeight, baseline, stretch, thickness }
   const maxWidth = UNIT_WIDTH - 2 * effect.size
+
   drawLabel(context, character, { ...shared, x: UNIT_WIDTH / 2, maxWidth })
-  if (dot) drawLabel(context, '.', { ...shared, x: dot === 'after' ? UNIT_WIDTH : 0, maxWidth })
+
+  if (dot) {
+    drawLabel(context, '.', { ...shared, x: dot === 'after' ? UNIT_WIDTH : 0, maxWidth })
+  }
 }
 
 export function* renderText(
@@ -167,9 +192,11 @@ export function* renderText(
   const images = yield* renderTiles(font.tile, glyphs.length, style.effect, (context, position) => {
     const glyph = glyphs[position]
     const color = style.colors[Math.floor(glyph.index / GLYPHS_PER_PAGE)] ?? style.colors[0]
+
     context.fillStyle = color
     context.strokeStyle = color
     drawTextGlyph(context, glyph, style)
   })
+
   return new Map(glyphs.map(({ index }, position) => [index, images[position]]))
 }

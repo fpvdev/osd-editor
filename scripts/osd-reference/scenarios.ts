@@ -7,10 +7,13 @@ export interface Scenario {
 /** Small seeded generator, so that the reference changes only together with the firmware. */
 function createRandom(seed: number) {
   let state = seed
+
   return () => {
     state = (state + 0x6d2b79f5) | 0
     let value = Math.imul(state ^ (state >>> 15), state | 1)
+
     value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+
     return ((value ^ (value >>> 14)) >>> 0) / 2 ** 32
   }
 }
@@ -20,6 +23,7 @@ const MESSAGES = [
   'Reached waypoint #4',
   'Battery 1 is low 14.02V used 1180 mAh, land soon',
 ]
+
 const CALLSIGNS = ['FPVDEV', 'Pilot 3.5 inch long range explorer build']
 const MODES = ['ACRO', 'FBWA', 'RTL']
 
@@ -51,6 +55,7 @@ export function createScenario(seed: number, elements: string[]): Scenario {
     OSD_SB_V_EXT: whole(0, 4),
     MSP_OPTIONS: pick([0, 4, 8, 12]),
   }
+
   for (const id of elements) {
     params[`OSD1_${id}_EN`] = 1
     params[`OSD1_${id}_X`] = whole(0, 59)
@@ -58,6 +63,7 @@ export function createScenario(seed: number, elements: string[]): Scenario {
   }
 
   const speed = () => wide(1.5, 12, 60)
+
   return {
     params,
     isBlinkHidden: random() < 0.3,

@@ -17,6 +17,7 @@ const CROSSHAIRS = [
     (type) => `{AH_CH_TYPE${type}}{AH_CH_TYPE${type}+1}{AH_CH_TYPE${type}+2}`,
   ),
 ]
+
 const AIRCRAFT = [0, 1, 2, 3, 4].map((part) => `{AH_CH_AIRCRAFT${part}}`).join('')
 
 const step = (value: number, count: number) => ((Math.floor(value) % count) + count) % count
@@ -24,10 +25,12 @@ const step = (value: number, count: number) => ((Math.floor(value) % count) + co
 function sidebars({ altitude, speed, climb }: Telemetry): Element[] {
   const left = `{AH_DECORATION_MIN+${step(speed * 1.5, 6)}}`
   const right = `{AH_DECORATION_MIN+${step(altitude * 1.5, 6)}}`
+
   const arrow: Element =
     climb > 0
       ? [CENTER_X + 7, CENTER_Y - 4, '{AH_DECORATION_UP}']
       : [CENTER_X + 7, CENTER_Y + 4, '{AH_DECORATION_DOWN}']
+
   return [
     ...list(CENTER_X - 7, CENTER_Y - 3, Array(7).fill(left)),
     ...list(CENTER_X + 7, CENTER_Y - 3, Array(7).fill(right)),
@@ -39,16 +42,31 @@ function sidebars({ altitude, speed, climb }: Telemetry): Element[] {
 
 function vario({ climb }: Telemetry) {
   const direction = climb < 0 ? 'DOWN' : 'UP'
+
   return `${decimal(Math.abs(climb), 1, 4)}{MS}{VARIO_${direction}_${Math.abs(climb) > 3 ? 2 : 1}A}`
 }
 
-const rollSymbol = (roll: number) =>
-  Math.abs(roll) < 0.02 ? 'ROLL_LEVEL' : roll < 0 ? 'ROLL_LEFT' : 'ROLL_RIGHT'
+function rollSymbol(roll: number) {
+  if (Math.abs(roll) < 0.02) {
+    return 'ROLL_LEVEL'
+  }
+
+  return roll < 0 ? 'ROLL_LEFT' : 'ROLL_RIGHT'
+}
+
+function gaugeSymbol(fill: number) {
+  if (fill >= 1) {
+    return 'THR_GAUGE_FULL'
+  }
+
+  return fill >= 0.5 ? 'THR_GAUGE_HALF' : 'THR_GAUGE_EMPTY'
+}
 
 function hud(t: Telemetry): Element[] {
   const level = t.cycle(3) + 1
   const style = t.cycle(CROSSHAIRS.length + 1, 3)
   const isAircraft = style === CROSSHAIRS.length
+
   return [
     [CENTER_X - (isAircraft ? 2 : 1), CENTER_Y - 3, isAircraft ? AIRCRAFT : CROSSHAIRS[style]],
     [CENTER_X - 4, CENTER_Y - 3, `{HUD_ARROWS_L${level}}`],
@@ -233,10 +251,7 @@ export const inav: Profile = {
         ...list(
           48,
           12,
-          Array.from({ length: 5 }, (_, i) => {
-            const fill = t.throttle / 20 - (4 - i)
-            return `{THR_GAUGE_${fill >= 1 ? 'FULL' : fill >= 0.5 ? 'HALF' : 'EMPTY'}}`
-          }),
+          Array.from({ length: 5 }, (_, i) => `{${gaugeSymbol(t.throttle / 20 - (4 - i))}}`),
         ),
         [27, 11, Array.from({ length: 7 }, (_, i) => `{BATT_FULL+${i}}`).join(' ')],
         [27, 13, '{ROLL_LEFT} {ROLL_LEVEL} {ROLL_RIGHT} {PITCH_UP} {PITCH_DOWN}'],

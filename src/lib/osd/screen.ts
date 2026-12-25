@@ -54,10 +54,13 @@ const SECTOR_SYMBOLS: Record<string, string> = { '.': 'LINE', '|': 'DIVIDED_LINE
 
 export function compass({ heading }: Telemetry): Element {
   const center = Math.round(heading / 22.5)
+
   const text = Array.from({ length: 9 }, (_, i) => {
     const sector = SECTORS[(center + i - 4 + SECTORS.length) % SECTORS.length]
+
     return `{HEADING_${SECTOR_SYMBOLS[sector] ?? sector}}`
   })
+
   return [CENTER_X - 4, 1, text.join('')]
 }
 

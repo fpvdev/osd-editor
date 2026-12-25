@@ -1,5 +1,6 @@
 import { GLYPHS_PER_PAGE, type OsdFont } from '../font/types'
-import firmwareSymbols from './firmware-symbols.json'
+
+import firmwareSymbols from './firmwareSymbols.json'
 import { LABELS } from './labels'
 
 export type Firmware = keyof typeof firmwareSymbols
@@ -22,6 +23,7 @@ function humanize(name: string) {
     .replace(/_START$/, '')
     .replaceAll('_', ' ')
     .toLowerCase()
+
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
@@ -31,37 +33,43 @@ const ARROWS: Record<Firmware, { first: string; step: (offset: number) => number
   inav: { first: 'SYM_ARROW_UP', step: (offset) => offset },
   ardupilot: { first: 'SYM_ARROW_START', step: (offset) => offset },
 }
+
 const ARROW_NAMES = ['up', 'right', 'down', 'left']
 
 /** Clockwise angle in degrees of a direction arrow, or null for other glyphs. */
 export function arrowAngle(firmware: Firmware, code: number): number | null {
   const { first, step } = ARROWS[firmware]
   const offset = code - symbolByName(firmware, first)
+
   return offset >= 0 && offset < 16 ? step(offset) * 22.5 : null
 }
 
 export function symbolByName(firmware: Firmware, name: string): number {
   const symbol = firmwareSymbols[firmware].find((candidate) => candidate.name === name)
-  if (!symbol) throw new Error(`${name} does not exist in ${firmware}.`)
+
+  if (!symbol) {
+    throw new Error(`${name} does not exist in ${firmware}.`)
+  }
+
   return symbol.code
 }
 
 function toMap(firmware: Firmware) {
   const map = new Map<number, GlyphSymbol[]>()
+
   for (const { name, code, count } of firmwareSymbols[firmware]) {
     const known = LABELS[name] ?? humanize(name)
+
     for (let i = 0; i < count; i++) {
       const angle = arrowAngle(firmware, code + i)
-      const label =
-        angle !== null
-          ? `Arrow ${ARROW_NAMES[angle / 90] ?? `${angle}°`}`
-          : Array.isArray(known)
-            ? known[i]
-            : known
+      const ownLabel = Array.isArray(known) ? known[i] : known
+      const label = angle === null ? ownLabel : `Arrow ${ARROW_NAMES[angle / 90] ?? `${angle}°`}`
       const constant = i > 0 ? `${name} + ${i}` : name
+
       map.set(code + i, [...(map.get(code + i) ?? []), { constant, label }])
     }
   }
+
   return map
 }
 
@@ -85,21 +93,35 @@ export interface GlyphSet {
 
 /** Finds the glyphs that show one icon in different states, such as an arrow that turns. */
 export function glyphSet(firmware: Firmware, index: number): GlyphSet | null {
-  const { first, step } = ARROWS[firmware]
+  const arrows = ARROWS[firmware]
+
   const sets: { kind: GlyphSet['kind']; first: string; values: number[] }[] = [
-    { kind: 'arrow', first, values: Array.from({ length: 16 }, (_, i) => step(i) * 22.5) },
+    {
+      kind: 'arrow',
+      first: arrows.first,
+      values: Array.from({ length: 16 }, (_, i) => arrows.step(i) * 22.5),
+    },
     { kind: 'battery', first: 'SYM_BATT_FULL', values: [6, 5, 4, 3, 2, 1, 0] },
   ]
+
   if (firmware === 'inav') {
     const values = Array.from({ length: 8 }, (_, i) => i * 45)
+
     sets.push({ kind: 'arrow', first: 'SYM_DECORATION', values })
   }
+
   for (const { kind, first, values } of sets) {
     const position = symbolCode(firmware, index) - symbolByName(firmware, first)
-    if (position < 0 || position >= values.length) continue
+
+    if (position < 0 || position >= values.length) {
+      continue
+    }
+
     const start = index - position
+
     return { kind, glyphs: values.map((value, offset) => ({ index: start + offset, value })) }
   }
+
   return null
 }
 
@@ -114,23 +136,36 @@ const INAV_BRACKETS = [0x7b, 0x7c, 0x7d]
 /** The ASCII character a glyph stands for, or null when the firmware draws an icon there. */
 export function glyphCharacter(firmware: Firmware, index: number): string | null {
   const code = symbolCode(firmware, index)
-  if (firmware === 'inav' && INAV_BRACKETS.includes(index)) return String.fromCharCode(index)
-  if (code <= 0x20 || code >= 0x60) return null
+
+  if (firmware === 'inav' && INAV_BRACKETS.includes(index)) {
+    return String.fromCharCode(index)
+  }
+
+  if (code <= 0x20 || code >= 0x60) {
+    return null
+  }
+
   const character = String.fromCharCode(code)
   const isIcon = glyphSymbols(firmware, index).length > 0 && !/[0-9A-Z]/.test(character)
+
   return isIcon ? null : character
 }
 
 export function symbolName(firmware: Firmware, index: number): string | null {
-  if (symbolCode(firmware, index) === 0x20) return 'Space'
+  if (symbolCode(firmware, index) === 0x20) {
+    return 'Space'
+  }
+
   const labels = new Set(glyphSymbols(firmware, index).map((symbol) => symbol.label))
   const character = glyphCharacter(firmware, index)
   const names = character ? [`Character ${character}`, ...labels] : [...labels]
+
   return names.join(' / ') || null
 }
 
 export function glyphTitle(firmware: Firmware, index: number): string {
   const firmwareLabel = FIRMWARES.find(({ id }) => id === firmware)?.label
+
   return symbolName(firmware, index) ?? `Not used by ${firmwareLabel}`
 }
 
@@ -143,15 +178,29 @@ export function pageLabel(firmware: Firmware, page: number, pages: number): stri
 }
 
 export function firmwareInName(name: string): Firmware | null {
-  if (/inav/i.test(name)) return 'inav'
-  if (/ardu|apc|(^|[^a-z])ap([^a-z]|$)/i.test(name)) return 'ardupilot'
-  if (/btfl|betaflight|bf/i.test(name)) return 'betaflight'
+  if (/inav/i.test(name)) {
+    return 'inav'
+  }
+
+  if (/ardu|apc|(^|[^a-z])ap([^a-z]|$)/i.test(name)) {
+    return 'ardupilot'
+  }
+
+  if (/btfl|betaflight|bf/i.test(name)) {
+    return 'betaflight'
+  }
+
   return null
 }
 
 export function guessFirmware(name: string, font: OsdFont): Firmware {
   const known = firmwareInName(name)
-  if (known) return known
+
+  if (known) {
+    return known
+  }
+
   const isTwoPageAvatar = font.format !== 'hdzero' && font.glyphs.length === 2 * GLYPHS_PER_PAGE
+
   return isTwoPageAvatar ? 'inav' : 'betaflight'
 }
