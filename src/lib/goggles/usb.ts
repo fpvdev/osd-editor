@@ -1,6 +1,6 @@
 import type { Adb } from '@yume-chan/adb'
 
-import { GogglesError } from './haloOs'
+import { GogglesError } from './types'
 
 const DJI = 0x2ca3
 const CONNECT_MS = 8000
@@ -30,7 +30,15 @@ const noKeys = {
   iterateKeys: () => [],
 }
 
-async function connect(device: USBDevice): Promise<Adb> {
+const NO_ADB = {
+  wtfos: 'The goggles do not offer ADB. Root them with the wtfos configurator first.',
+  haloos:
+    'The goggles do not offer ADB. Choose a mode with it in the goggles under HaloOS › USB Mode.',
+}
+
+type UsbSystem = keyof typeof NO_ADB
+
+async function connect(device: USBDevice, system: UsbSystem): Promise<Adb> {
   // Only this feature needs the library.
   const [{ Adb, AdbDaemonTransport }, { AdbDaemonWebUsbDevice, AdbDaemonWebUsbDeviceManager }] =
     await Promise.all([import('@yume-chan/adb'), import('@yume-chan/adb-daemon-webusb')])
@@ -39,9 +47,7 @@ async function connect(device: USBDevice): Promise<Adb> {
   const goggles = devices.find(({ raw }) => raw === device)
 
   if (!goggles) {
-    throw new GogglesError(
-      'The goggles do not offer ADB. Choose a mode with it in the goggles under HaloOS › USB Mode.',
-    )
+    throw new GogglesError(NO_ADB[system])
   }
 
   try {
@@ -76,11 +82,23 @@ function limitTime<T>(promise: Promise<T>): Promise<T> {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
 }
 
-export async function withGoggles(device: USBDevice, work: (adb: Adb) => Promise<void>) {
+export async function withGoggles<T>(
+  device: USBDevice,
+  system: UsbSystem,
+  work: (adb: Adb) => Promise<T>,
+): Promise<T> {
   try {
-    const adb = await limitTime(connect(device))
+    const adb = await limitTime(connect(device, system))
 
-    await work(adb).finally(() => adb.close().catch(() => {}))
+    return await work(adb).finally(() => adb.close().catch(() => {}))
+  } catch (error) {
+    if (error instanceof GogglesError) {
+      throw error
+    }
+
+    throw new GogglesError(
+      'The connection to the goggles was lost. Plug the cable in again and try once more.',
+    )
   } finally {
     await device.close().catch(() => {})
   }

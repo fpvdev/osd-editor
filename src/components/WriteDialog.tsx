@@ -1,8 +1,9 @@
-import { CheckIcon, UsbIcon } from 'lucide-react'
+import { UsbIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { CheckField } from '@/components/Fields'
 import { ProgressLine } from '@/components/ProgressLine'
+import { StatusIcon } from '@/components/StatusIcon'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -57,9 +58,7 @@ function WriteResult({ isDone, written, failures, needsRestart, doneText }: Writ
     <>
       {isDone ? (
         <div role="status" className="flex flex-col items-center gap-1 py-4 text-center">
-          <span className="mb-3 flex size-12 animate-in items-center justify-center rounded-full bg-primary/15 text-primary duration-300 fade-in zoom-in-50">
-            <CheckIcon className="size-6" strokeWidth={2.5} />
-          </span>
+          <StatusIcon status="done" />
           <p className="text-base font-medium">{written > 0 ? writtenText : 'Up to date'}</p>
           <p className="text-muted-foreground">{needsRestart ? RESTART_TEXT : doneText}</p>
         </div>

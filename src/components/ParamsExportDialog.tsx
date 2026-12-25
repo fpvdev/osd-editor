@@ -2,6 +2,7 @@ import { DownloadIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { ChangeList } from '@/components/ChangeList'
+import { ChoiceCards } from '@/components/ChoiceCards'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ExportScope } from '@/lib/ardupilot/exportScopes'
 import { countParams, isQGroundControl, writeParams } from '@/lib/ardupilot/file'
 import type { Params } from '@/lib/ardupilot/params'
@@ -32,16 +32,24 @@ interface ParamsExportDialogProps {
 export function ParamsExportDialog(props: ParamsExportDialogProps) {
   const { name, source, base, changes, scopes, children, onExported, onClose } = props
   const [scopeId, setScopeId] = useState(scopes[0].id)
-  const scope = scopes.find(({ id }) => id === scopeId) ?? scopes[0]
-  const text = useMemo(() => writeParams(source, changes, scope.filter), [source, changes, scope])
-  const count = useMemo(() => countParams(text), [text])
+
+  const files = useMemo(
+    () =>
+      scopes.map((scope) => {
+        const text = writeParams(source, changes, scope.filter)
+
+        return { ...scope, text, count: countParams(text) }
+      }),
+    [source, changes, scopes],
+  )
+
+  const file = files.find(({ id }) => id === scopeId) ?? files[0]
   const isQgc = useMemo(() => isQGroundControl(source), [source])
   const fileName = `${cleanName(name)}.${isQgc ? 'params' : 'param'}`
-  const isEmpty = count === 0
   const listed = [...changes].map(([param, to]) => ({ name: param, from: base.get(param), to }))
 
   const save = () => {
-    download(new TextEncoder().encode(text), fileName, 'text/plain')
+    download(new TextEncoder().encode(file.text), fileName, 'text/plain')
     onExported()
   }
 
@@ -51,37 +59,42 @@ export function ParamsExportDialog(props: ParamsExportDialogProps) {
         <DialogHeader>
           <DialogTitle>Export parameters</DialogTitle>
           <DialogDescription>
-            Load the file in {isQgc ? 'QGroundControl' : 'Mission Planner or MAVProxy'} and write it
-            to the flight controller.
+            Load the file in {isQgc ? 'QGroundControl' : 'Mission Planner or MAVProxy'} to write it.
           </DialogDescription>
         </DialogHeader>
 
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={0}
-          aria-label="What to export"
-          value={scope.id}
-          onValueChange={(value) => value && setScopeId(value)}
-        >
-          {scopes.map(({ id, label }) => (
-            <ToggleGroupItem key={id} value={id}>
-              {label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <p className="text-muted-foreground">{scope.note}</p>
+        <div className="-mx-4 min-h-0 space-y-4 overflow-y-auto px-4 py-1">
+          <ChoiceCards
+            label="What to export"
+            cards={files.map(({ id, label, note, count }) => ({
+              id,
+              label,
+              note,
+              value: `${count} ${count === 1 ? 'parameter' : 'parameters'}`,
+              isDisabled: count === 0,
+            }))}
+            selected={file.id}
+            onSelect={setScopeId}
+          />
 
-        {listed.length > 0 && <ChangeList changes={listed} />}
-        {children}
+          {listed.length > 0 && (
+            <div className="flex max-h-56 flex-col">
+              <ChangeList changes={listed} />
+            </div>
+          )}
+          {children}
+        </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+        <DialogFooter className="sm:items-center">
+          <span className="mr-auto min-w-0 truncate font-mono text-xs text-muted-foreground max-sm:hidden">
+            {fileName}
+          </span>
+          <Button variant="outline" onClick={onClose} className="max-sm:hidden">
             Close
           </Button>
-          <Button disabled={isEmpty} onClick={save}>
+          <Button disabled={file.count === 0} onClick={save}>
             <DownloadIcon />
-            Download {isEmpty ? '' : `${count} parameters`}
+            Download
           </Button>
         </DialogFooter>
       </DialogContent>

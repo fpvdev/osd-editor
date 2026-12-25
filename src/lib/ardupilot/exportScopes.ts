@@ -12,7 +12,7 @@ export interface ExportScope {
 const changesOnly = (changes: Params): ExportScope => ({
   id: 'changes',
   label: 'Changes only',
-  note: 'Only what you changed here.',
+  note: changes.size > 0 ? 'Only what you changed here.' : 'You have not changed anything yet.',
   filter: (name) => changes.has(name),
 })
 
@@ -20,11 +20,11 @@ export const osdScopes = (changes: Params): ExportScope[] => [
   {
     id: 'osd',
     label: 'OSD only',
-    note: 'All OSD parameters. The rest of the aircraft stays as it is.',
+    note: 'The rest of the aircraft stays as it is.',
     filter: isOsdParam,
   },
   changesOnly(changes),
-  { id: 'all', label: 'Whole file', note: 'The file you opened, with your changes.' },
+  { id: 'all', label: 'Whole file', note: 'Everything in the file, with your changes.' },
 ]
 
 /** The defaults are known only when the parameters come from a flight controller. */

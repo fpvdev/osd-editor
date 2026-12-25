@@ -20,7 +20,7 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 - **Copy glyphs** from another font, one by one or in groups, even between firmwares
 - **Create a font from scratch** with a complete set of text and icons
 - **Export** to Walksnail Avatar, HDZero, wtfos and HaloOS
-- **Write to the goggles** with HaloOS over USB, without a card
+- **Write to the goggles** with wtfos or HaloOS over USB, or straight to the SD card of Walksnail, HDZero and wtfos goggles
 - Search glyphs by name, code or firmware constant
 - Share a font with `?url=<link to font>`
 
@@ -72,8 +72,9 @@ Export writes a ZIP with both the 720p and the 1080p version. Unpack it into the
 | wtfos                     | `font_btfl_hd.png`, `font_btfl.png` (or `font_inav`, `font_ardu`)                                  |
 | wtfos, msp-osd 0.7 – 0.11 | `font_bf_hd.bin`, `font_bf_hd_2.bin`, `font_bf.bin`, `font_bf_2.bin` (or `font_inav`, `font_ardu`) |
 
-- **Walksnail:** if the card already has other fonts, add the new entry to the existing `font_update.ini`.
-- **HDZero:** the goggles read two pages and have no translucency. The export preview shows the result.
+- **Walksnail:** in Chrome and Edge, Export can also write the font to the card itself. It keeps the other fonts and adds the new one to `font_update.ini`, up to the 16 that the goggles show. Then open Settings › Display › Font Update in the goggles and choose the custom font. If you unpack the ZIP onto a card with fonts, add the entry to the existing file yourself.
+- **HDZero:** the goggles read two pages and cannot show half-transparent pixels, so soft edges and shadows look sharper. The glyph table in Export shows the result. In Chrome and Edge, Export can also write the font to the card itself. It replaces the font of the chosen firmware on the card. Delete the file to get the built-in font back.
+- **wtfos:** in Chrome and Edge, Export can also write the font to the card, or over USB into the goggles, where it works without a card. USB needs msp-osd 0.12 or newer. Close DJI Assistant 2 and the wtfos configurator, and restart the goggles after writing. A font on the card goes before the one in the goggles.
 - **HaloOS:** Export writes the font over USB, without a card. It needs HaloOS 0.9.147 or newer and Chrome or Edge. Choose a mode with ADB under HaloOS › USB Mode, close DJI Assistant 2, and after writing choose Custom under Settings › Display › OSD font. Windows needs the WinUSB driver once.
 - **Another font on the screen:** the goggles keep a font for each firmware. If they show the INAV font with ArduPilot, choose INAV under "Use for" in Export.
 - **wtfos and HaloOS:** message colors in Betaflight need `set displayport_msp_fonts = 0,1,2,3`.

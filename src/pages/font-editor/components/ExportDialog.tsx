@@ -1,4 +1,4 @@
-import { DownloadIcon, UsbIcon } from 'lucide-react'
+import { DownloadIcon, HardDriveDownloadIcon, UsbIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -20,24 +20,19 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import {
-  buildPackage,
-  cleanName,
-  download,
-  exportFiles,
-  haloOsFiles,
-  type ExportTarget,
-} from '@/lib/export'
+import { buildPackage, cleanName, download, exportFiles, type ExportTarget } from '@/lib/export'
 import { toHdzero } from '@/lib/font/convert'
 import { HD_TILE, pageCount, type OsdFont } from '@/lib/font/types'
-import { canUseUsb } from '@/lib/goggles/usb'
-import { osdScreens } from '@/lib/osd'
+import { CARD_SIGNS } from '@/lib/goggles/card'
+import { describeExport, stepsBefore, waysFor, type WriteWay } from '@/lib/goggles/guide'
 import { FIRMWARES, hasColorPages, type Firmware } from '@/lib/symbols'
 
-import { useGoggles } from '../hooks/useGoggles'
+import { useFontWriter } from '../hooks/useFontWriter'
 
+import { CardAlert } from './CardAlert'
 import { FirmwareSelect } from './FirmwareSelect'
-import { OsdPreview } from './OsdPreview'
+import { FontSheet } from './FontSheet'
+import { ResultAlert, type ExportResult } from './ResultAlert'
 
 type Goggles = Exclude<ExportTarget, 'wtfos-bin'>
 
@@ -66,14 +61,9 @@ function gogglesOf({ format }: OsdFont): Goggles {
   return format === 'wtfos-bin' ? 'wtfos' : 'walksnail'
 }
 
-function descriptionOf(goggles: Goggles) {
-  if (goggles !== 'haloos') {
-    return 'Unpack the ZIP into the root of the goggles SD card.'
-  }
-
-  return canUseUsb()
-    ? 'Write the font to the goggles over USB, or load the files of the ZIP with the Halo app.'
-    : 'Open this page in Chrome or Edge to write the font over USB, or load the files of the ZIP with the Halo app.'
+const WRITE_BUTTONS: Record<WriteWay, { label: string; icon: ReactNode }> = {
+  usb: { label: 'Write to goggles', icon: <UsbIcon /> },
+  card: { label: 'Write to card', icon: <HardDriveDownloadIcon /> },
 }
 
 interface FieldProps {
@@ -102,24 +92,41 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
   /** The firmware whose font is replaced in the goggles. */
   const [replaced, setReplaced] = useState(firmware)
   const [isBuilding, setIsBuilding] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const usb = useGoggles()
+  const [result, setResult] = useState<ExportResult | null>(null)
 
   const target = goggles === 'wtfos' ? version : goggles
-  const preview = useMemo(() => (target === 'hdzero' ? toHdzero(font) : font), [target, font])
+  const exported = useMemo(() => (target === 'hdzero' ? toHdzero(font) : font), [target, font])
   const pages = pageCount(font)
+  const hasTwoPages = target === 'hdzero' || target === 'wtfos-bin'
+  const exportedPages = hasTwoPages ? Math.min(pages, 2) : pages
   const files = exportFiles(target, replaced, cleanName(title), pages)
+
+  const ways = waysFor(target)
+  const steps = stepsBefore(target, ways)
+
+  const { writingWay, write, doubtful, writeAnyway, forgetCard } = useFontWriter({
+    font,
+    name: cleanName(title),
+    firmware: replaced,
+    onResult: setResult,
+    onWritten: () => onExported(cleanName(title)),
+  })
 
   const colorNote = hasColorPages(replaced, pages)
     ? 'To get message colors, run “set displayport_msp_fonts = 0,1,2,3” in the Betaflight CLI.'
     : null
 
   const note = {
-    walksnail: 'If the card already has fonts, add the new entry to its font_update.ini.',
-    hdzero:
-      pages > 2
-        ? 'HDZero has no translucency and reads two pages, so the other pages are left out.'
-        : 'HDZero has no translucency.',
+    walksnail: ways.includes('card')
+      ? 'Writing keeps the other fonts on the card. The ZIP has only this one in its font_update.ini.'
+      : 'If the card already has fonts, add the new entry to its font_update.ini.',
+    hdzero: [
+      pages > 2 && 'HDZero reads two pages, so the other pages are left out.',
+      'HDZero cannot show half-transparent pixels, so soft edges and shadows look sharper.',
+      `The files replace the ${labelOf(replaced)} font on the card.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
     wtfos: colorNote,
     'wtfos-bin':
       pages > 2 ? 'This version reads two pages, so the other pages are left out.' : null,
@@ -128,7 +135,6 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
 
   const save = () => {
     setIsBuilding(true)
-    setError(null)
 
     setTimeout(() => {
       try {
@@ -142,28 +148,22 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
 
         onExported(cleanName(title))
       } catch {
-        setError('Could not build the files. Try again or reload the page.')
+        setResult({ title: 'The ZIP was not made', details: 'Try again or reload the page.' })
       }
 
       setIsBuilding(false)
     }, 50)
   }
 
-  const writeToGoggles = async () => {
-    if (await usb.write(replaced, () => haloOsFiles(font, replaced))) {
-      onExported(cleanName(title))
-    }
-  }
-
-  const canWrite = goggles === 'haloos' && canUseUsb()
-  const isBusy = isBuilding || usb.isWriting
+  const isWriting = writingWay !== null
+  const isBusy = isBuilding || isWriting
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !usb.isWriting && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !isWriting && onClose()}>
       <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl lg:max-w-4xl short:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Export for {labelOf(firmware)}</DialogTitle>
-          <DialogDescription className="pr-6">{descriptionOf(goggles)}</DialogDescription>
+          <DialogDescription className="pr-6">{describeExport(target, ways)}</DialogDescription>
         </DialogHeader>
 
         <ToggleGroup
@@ -172,11 +172,10 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
           spacing={0}
           aria-label="Goggles"
           value={goggles}
-          disabled={usb.isWriting}
+          disabled={isWriting}
           onValueChange={(value) => {
             if (value) {
               setGoggles(value as Goggles)
-              usb.reset()
             }
           }}
           className="w-full"
@@ -189,13 +188,8 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
         </ToggleGroup>
 
         {/* The height is fixed, so the dialog does not jump between the goggles. */}
-        <div className="-mx-4 grid h-160 min-h-0 content-start gap-x-6 gap-y-4 overflow-y-auto px-4 pb-1 sm:h-84 sm:grid-cols-[1fr_15rem] sm:grid-rows-[auto_1fr] lg:h-100 lg:grid-cols-[1fr_18rem] short:h-80 short:grid-cols-[1fr_16rem]">
-          <OsdPreview
-            font={preview}
-            firmware={firmware}
-            screen={osdScreens(firmware)[0]}
-            isPlaying={false}
-          />
+        <div className="-mx-4 grid h-160 min-h-0 content-start gap-x-6 gap-y-4 overflow-y-auto px-4 pb-1 sm:h-90 sm:grid-cols-[1fr_15rem] sm:grid-rows-[auto_1fr] lg:grid-cols-[1fr_18rem] short:grid-cols-[1fr_16rem]">
+          <FontSheet font={exported} firmware={firmware} pages={exportedPages} />
 
           <div className="space-y-4 sm:row-span-2">
             <Field label="Font name">
@@ -207,47 +201,41 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
             </Field>
 
             {goggles === 'wtfos' && (
-              <Field label="msp-osd version" hint="Before 0.12 it reads BIN files instead of PNG.">
+              <Field label="msp-osd version">
                 <Select
                   value={version}
+                  disabled={isWriting}
                   onValueChange={(next) => setVersion(next as typeof version)}
                 >
                   <SelectTrigger aria-label="msp-osd version" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="wtfos">0.12 or newer</SelectItem>
-                    <SelectItem value="wtfos-bin">0.7 – 0.11</SelectItem>
+                    <SelectItem value="wtfos">0.12 or newer (PNG)</SelectItem>
+                    <SelectItem value="wtfos-bin">0.7 – 0.11 (BIN)</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
             )}
 
             {goggles !== 'walksnail' && (
-              <Field
-                label="Use for"
-                hint="Goggles have a font for each firmware. Choose another one if they show it instead."
-              >
+              <Field label="Use for" hint="Which font in the goggles to replace.">
                 <FirmwareSelect
                   value={replaced}
-                  disabled={usb.isWriting}
-                  onChange={(next) => {
-                    setReplaced(next)
-                    usb.reset()
-                  }}
+                  disabled={isWriting}
+                  onChange={setReplaced}
                   className="w-full"
                 />
               </Field>
             )}
 
-            {canWrite && (
+            {steps.length > 0 && (
               <div className="space-y-2">
                 <h3 className="font-medium">Before writing</h3>
                 <ul className="list-disc space-y-1 pl-4 text-xs text-pretty text-muted-foreground">
-                  <li>Update HaloOS to 0.9.147 or newer</li>
-                  <li>Choose a mode with ADB under HaloOS › USB Mode</li>
-                  <li>Connect the goggles with a USB cable</li>
-                  <li>Close DJI Assistant 2</li>
+                  {steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
                 </ul>
               </div>
             )}
@@ -266,39 +254,48 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
           </div>
         </div>
 
-        {usb.written && (
-          <p role="status" className="text-pretty text-primary">
-            The font is on the goggles. Choose Custom for {labelOf(usb.written)} there under
-            Settings › Display › OSD font.
-          </p>
-        )}
-        {(error ?? usb.error) && (
-          <p role="alert" className="text-pretty text-destructive">
-            {error ?? usb.error}
-          </p>
-        )}
-
         {/* The key stops the buttons from fading between their styles. */}
-        <DialogFooter key={canWrite ? 'usb' : 'zip'}>
+        <DialogFooter key={ways.join()}>
           <Button
             variant="outline"
-            disabled={usb.isWriting}
+            disabled={isWriting}
             onClick={onClose}
             className="max-sm:hidden"
           >
             Close
           </Button>
-          <Button variant={canWrite ? 'outline' : 'default'} disabled={isBusy} onClick={save}>
+          <Button
+            variant={ways.length > 0 ? 'outline' : 'default'}
+            disabled={isBusy}
+            onClick={save}
+          >
             {isBuilding ? <Spinner /> : <DownloadIcon />}
             Download ZIP
           </Button>
-          {canWrite && (
-            <Button disabled={isBusy} onClick={() => void writeToGoggles()}>
-              {usb.isWriting ? <Spinner /> : <UsbIcon />}
-              Write to goggles
+          {ways.map((way, index) => (
+            <Button
+              key={way}
+              variant={index === ways.length - 1 ? 'default' : 'outline'}
+              disabled={isBusy}
+              onClick={() => void write(way, target)}
+            >
+              {way === writingWay ? <Spinner /> : WRITE_BUTTONS[way].icon}
+              {WRITE_BUTTONS[way].label}
             </Button>
-          )}
+          ))}
         </DialogFooter>
+
+        {result && <ResultAlert result={result} onClose={() => setResult(null)} />}
+
+        {doubtful && (
+          <CardAlert
+            name={doubtful.card.name}
+            missing={CARD_SIGNS[doubtful.target]}
+            onChooseAgain={() => void write('card', doubtful.target)}
+            onWrite={() => void writeAnyway()}
+            onClose={forgetCard}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

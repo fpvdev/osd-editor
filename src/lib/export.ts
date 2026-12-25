@@ -10,7 +10,8 @@ import {
   type OsdFont,
   type TileSize,
 } from './font/types'
-import type { GogglesFile } from './goggles/haloOs'
+import type { FontFile } from './goggles/types'
+import { addFont } from './goggles/walksnail'
 import type { Firmware } from './symbols'
 
 /** `wtfos-bin` is wtfos with msp-osd older than 0.12. */
@@ -47,25 +48,6 @@ export const cleanName = (name: string) =>
     .replace(/^_+|_+$/g, '')
     .slice(0, 32) || 'My_font'
 
-const walksnailIni = (name: string) =>
-  [
-    '[config]',
-    'count=1',
-    `1=${name}`,
-    '',
-    `[${name}]`,
-    'fcid=',
-    `font_width_720=${HD_TILE.width}`,
-    `font_height_720=${HD_TILE.height}`,
-    `font_width_1080=${FHD_TILE.width}`,
-    `font_height_1080=${FHD_TILE.height}`,
-    `imgname_720=${name}_24.png`,
-    `imgname_1080=${name}_36.png`,
-    'x_offset=0',
-    'y_offset=0',
-    '',
-  ].join('\r\n')
-
 /** The goggles always read two pages of an INAV font. */
 function withInavPages(font: OsdFont, firmware: Firmware): OsdFont {
   const missing = 2 * GLYPHS_PER_PAGE - font.glyphs.length
@@ -80,11 +62,11 @@ function withInavPages(font: OsdFont, firmware: Firmware): OsdFont {
 }
 
 /** The files that HaloOS keeps on the goggles. */
-export function haloOsFiles(font: OsdFont, firmware: Firmware): GogglesFile[] {
+export function haloOsFiles(font: OsdFont, firmware: Firmware): FontFile[] {
   const complete = withInavPages(font, firmware)
 
   return [HD_TILE, FHD_TILE].map((tile) => ({
-    name: `font_${tile.width}x${tile.height}.png`,
+    path: `font_${tile.width}x${tile.height}.png`,
     bytes: encodeAvatar(resizeFont(complete, tile)),
   }))
 }
@@ -133,6 +115,24 @@ export function exportFiles(
   }
 }
 
+/** Encodes the font files of a package. */
+export function encodeFiles(
+  target: ExportTarget,
+  font: OsdFont,
+  firmware: Firmware,
+  name: string,
+): FontFile[] {
+  const isDji = target !== 'walksnail' && target !== 'hdzero'
+  const complete = isDji ? withInavPages(font, firmware) : font
+  const hd = resizeFont(complete, HD_TILE)
+  const fhd = resizeFont(complete, FHD_TILE)
+
+  return exportFiles(target, firmware, name, pageCount(font)).map(({ path, tile, encode }) => ({
+    path,
+    bytes: encode(tile === HD_TILE ? hd : fhd),
+  }))
+}
+
 /** Builds a ZIP to unpack into the root of the goggles SD card. */
 export function buildPackage(
   target: ExportTarget,
@@ -140,18 +140,14 @@ export function buildPackage(
   firmware: Firmware,
   name: string,
 ): Uint8Array {
-  const isDji = target !== 'walksnail' && target !== 'hdzero'
-  const complete = isDji ? withInavPages(font, firmware) : font
-  const hd = resizeFont(complete, HD_TILE)
-  const fhd = resizeFont(complete, FHD_TILE)
   const files: Zippable = {}
 
-  for (const { path, tile, encode } of exportFiles(target, firmware, name, pageCount(font))) {
-    files[path] = encode(tile === HD_TILE ? hd : fhd)
+  for (const { path, bytes } of encodeFiles(target, font, firmware, name)) {
+    files[path] = bytes
   }
 
   if (target === 'walksnail') {
-    files['userfont/font_update.ini'] = new TextEncoder().encode(walksnailIni(name))
+    files['userfont/font_update.ini'] = new TextEncoder().encode(addFont('', name))
   }
 
   const isCompressed = target !== 'hdzero' && target !== 'wtfos-bin'
