@@ -14,14 +14,18 @@ const image = (width: number, height: number) =>
   encode({ width, height, data: new Uint8Array(width * height * 4), channels: 4 })
 
 describe('findFonts', () => {
-  it.each(['walksnail', 'hdzero', 'wtfos'] as const)('takes 1080p from our %s export', (target) => {
-    const glyph = new Uint8ClampedArray(HD_TILE.width * HD_TILE.height * 4)
-    const font: OsdFont = { format: 'new', tile: HD_TILE, glyphs: Array(512).fill(glyph) }
-    const fonts = findFonts(unzipFonts(buildPackage(target, font, 'inav', 'My_font'), 'a.zip'))
+  it.each(['walksnail', 'hdzero', 'wtfos', 'wtfos-bin', 'haloos'] as const)(
+    'takes 1080p from our %s export',
+    (target) => {
+      const glyph = new Uint8ClampedArray(HD_TILE.width * HD_TILE.height * 4)
+      const font: OsdFont = { format: 'new', tile: HD_TILE, glyphs: Array(512).fill(glyph) }
+      const fonts = findFonts(unzipFonts(buildPackage(target, font, 'inav', 'My_font'), 'a.zip'))
 
-    expect(fonts).toHaveLength(1)
-    expect(fonts[0].tile).toBe(FHD_TILE)
-  })
+      expect(fonts).toHaveLength(1)
+      expect(fonts[0].tile).toBe(FHD_TILE)
+      expect(fonts[0].files).toHaveLength(target === 'wtfos-bin' ? 2 : 1)
+    },
+  )
 
   it('joins page files, lists every font and skips other files', () => {
     const archive = zipSync({

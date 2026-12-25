@@ -10,12 +10,13 @@ import { FIRMWARES, type Firmware } from '@/lib/symbols'
 interface FirmwareSelectProps {
   value: Firmware
   className?: string
+  disabled?: boolean
   onChange: (firmware: Firmware) => void
 }
 
-export function FirmwareSelect({ value, className, onChange }: FirmwareSelectProps) {
+export function FirmwareSelect({ value, className, disabled, onChange }: FirmwareSelectProps) {
   return (
-    <Select value={value} onValueChange={(next) => onChange(next as Firmware)}>
+    <Select value={value} disabled={disabled} onValueChange={(next) => onChange(next as Firmware)}>
       <SelectTrigger aria-label="Flight controller firmware" className={className}>
         <SelectValue />
       </SelectTrigger>

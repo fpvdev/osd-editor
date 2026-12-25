@@ -21,10 +21,10 @@ export function OpenFont({ onCreate, ...source }: OpenFontProps) {
   return (
     <div className="mx-auto max-w-xl space-y-8 py-8 sm:py-16">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Edit an OSD font</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">View and edit an OSD font</h1>
         <p className="text-pretty text-muted-foreground">
-          For Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV or ArduPilot. Files
-          stay in your browser.
+          For Walksnail Avatar, HDZero, wtfos and HaloOS goggles with Betaflight, INAV or ArduPilot.
+          Files stay in your browser.
         </p>
       </div>
       <FontSource {...source} />

@@ -99,7 +99,7 @@ export function OsdPreview({ font, firmware, screen, isPlaying, onSelect }: OsdP
   const handleMove = (event: MouseEvent<HTMLCanvasElement>) => {
     const cell = cellAt(event)
 
-    event.currentTarget.style.cursor = cell && onSelect ? 'pointer' : ''
+    event.currentTarget.style.cursor = cell ? 'pointer' : ''
     event.currentTarget.title = cell ? glyphTitle(firmware, cell.index) : ''
   }
 
@@ -120,7 +120,7 @@ export function OsdPreview({ font, firmware, screen, isPlaying, onSelect }: OsdP
           aria-label={`${firmwareLabel} ${screen.label} screen drawn with this font`}
           width={COLUMNS * tile.width}
           height={ROWS * tile.height}
-          onMouseMove={handleMove}
+          onMouseMove={onSelect && handleMove}
           onClick={handleClick}
           className="block h-auto w-full"
         />

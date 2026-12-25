@@ -51,6 +51,19 @@ export function encodeAvatar(font: OsdFont): Uint8Array {
   return encodeRgba(image)
 }
 
+/** Raw RGBA tiles of one page, as msp-osd read them before 0.12. */
+export function encodeBin({ tile, glyphs }: OsdFont, page: number): Uint8Array {
+  const size = tile.width * tile.height * 4
+  const bytes = new Uint8Array(GLYPHS_PER_PAGE * size)
+  const first = page * GLYPHS_PER_PAGE
+
+  glyphs
+    .slice(first, first + GLYPHS_PER_PAGE)
+    .forEach((pixels, index) => bytes.set(pixels, index * size))
+
+  return bytes
+}
+
 /** The goggles read a 24-bit bottom-up BMP and expect the pixels right after the 54 byte header. */
 function encodeBmp({ width, height, data }: RgbaImage): Uint8Array {
   const stride = Math.ceil((width * 3) / 4) * 4

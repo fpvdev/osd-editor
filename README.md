@@ -19,7 +19,8 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 - **Set your logo** from text or an image
 - **Copy glyphs** from another font, one by one or in groups, even between firmwares
 - **Create a font from scratch** with a complete set of text and icons
-- **Export** to Walksnail Avatar, HDZero and wtfos / HaloOS
+- **Export** to Walksnail Avatar, HDZero, wtfos and HaloOS
+- **Write to the goggles** with HaloOS over USB, without a card
 - Search glyphs by name, code or firmware constant
 - Share a font with `?url=<link to font>`
 
@@ -64,15 +65,18 @@ USB works in Chrome, Edge and Firefox 151 or newer on a computer. Close Mission 
 
 Export writes a ZIP with both the 720p and the 1080p version. Unpack it into the root of the goggles SD card.
 
-| System           | Files                                                                          |
-| ---------------- | ------------------------------------------------------------------------------ |
-| Walksnail Avatar | `userfont/<name>_24.png`, `userfont/<name>_36.png`, `userfont/font_update.ini` |
-| HDZero           | `resource/OSD/FC/BTFL_000.bmp`, `BTFL_FHD_000.bmp` (or `INAV`, `ARDU`)         |
-| wtfos / HaloOS   | `font_btfl_hd.png`, `font_btfl.png` (or `font_inav`, `font_ardu`)              |
+| System                    | Files                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| Walksnail Avatar          | `userfont/<name>_24.png`, `userfont/<name>_36.png`, `userfont/font_update.ini`                     |
+| HDZero                    | `resource/OSD/FC/BTFL_000.bmp`, `BTFL_FHD_000.bmp` (or `INAV`, `ARDU`)                             |
+| wtfos                     | `font_btfl_hd.png`, `font_btfl.png` (or `font_inav`, `font_ardu`)                                  |
+| wtfos, msp-osd 0.7 – 0.11 | `font_bf_hd.bin`, `font_bf_hd_2.bin`, `font_bf.bin`, `font_bf_2.bin` (or `font_inav`, `font_ardu`) |
 
 - **Walksnail:** if the card already has other fonts, add the new entry to the existing `font_update.ini`.
 - **HDZero:** the goggles read two pages and have no translucency. The export preview shows the result.
-- **wtfos:** message colors in Betaflight need `set displayport_msp_fonts = 0,1,2,3`.
+- **HaloOS:** Export writes the font over USB, without a card. It needs HaloOS 0.9.147 or newer and Chrome or Edge. Choose a mode with ADB under HaloOS › USB Mode, close DJI Assistant 2, and after writing choose Custom under Settings › Display › OSD font. Windows needs the WinUSB driver once.
+- **Another font on the screen:** the goggles keep a font for each firmware. If they show the INAV font with ArduPilot, choose INAV under "Use for" in Export.
+- **wtfos and HaloOS:** message colors in Betaflight need `set displayport_msp_fonts = 0,1,2,3`.
 
 ## Supported formats
 

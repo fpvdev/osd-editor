@@ -80,6 +80,12 @@ export function toRawUrl(input: string): URL {
     throw new FontError('Only http and https links are supported.')
   }
 
+  if (url.hostname === 'drive.google.com') {
+    throw new FontError(
+      'Google Drive does not let other sites open its files. Download the file there and open it here.',
+    )
+  }
+
   const github =
     url.hostname === 'github.com' && /^\/([^/]+\/[^/]+)\/(?:blob|raw)\/(.+)$/.exec(url.pathname)
 
