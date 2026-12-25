@@ -1,0 +1,125 @@
+import { useId, type ReactNode } from 'react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { Slider } from '@/components/ui/slider'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import type { Effect } from '@/lib/edit/render'
+
+interface SliderFieldProps {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  format?: (value: number) => string
+  onChange: (value: number) => void
+}
+
+export function SliderField({ label, value, format, onChange, ...range }: SliderFieldProps) {
+  return (
+    <div className="grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm">
+      <span>{label}</span>
+      <Slider
+        aria-label={label}
+        value={[value]}
+        onValueChange={([next]) => onChange(next)}
+        {...range}
+      />
+      <span className="text-right text-muted-foreground tabular-nums">
+        {format?.(value) ?? value}
+      </span>
+    </div>
+  )
+}
+
+interface ColorFieldProps {
+  label: string
+  isLabelHidden?: boolean
+  value: string
+  onChange: (value: string) => void
+}
+
+export function ColorField({ label, isLabelHidden, value, onChange }: ColorFieldProps) {
+  const id = useId()
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        id={id}
+        type="color"
+        title={isLabelHidden ? label : undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="size-7 cursor-pointer rounded-md border bg-transparent p-0.5"
+      />
+      <Label htmlFor={id} className={isLabelHidden ? 'sr-only' : 'font-normal'}>
+        {label}
+      </Label>
+    </div>
+  )
+}
+
+interface CheckFieldProps {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  children: ReactNode
+}
+
+export function CheckField({ checked, onChange, children }: CheckFieldProps) {
+  const id = useId()
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} />
+      <Label htmlFor={id} className="font-normal">
+        {children}
+      </Label>
+    </div>
+  )
+}
+
+const EFFECTS: { id: Effect['kind']; label: string }[] = [
+  { id: 'shadow', label: 'Shadow' },
+  { id: 'outline', label: 'Outline' },
+]
+
+interface EffectFieldProps {
+  value: Effect
+  onChange: (effect: Effect) => void
+}
+
+export function EffectField({ value, onChange }: EffectFieldProps) {
+  const isShadow = value.kind === 'shadow'
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          aria-label="Edge effect"
+          value={value.kind}
+          onValueChange={(kind) => kind && onChange({ ...value, kind: kind as Effect['kind'] })}
+        >
+          {EFFECTS.map(({ id, label }) => (
+            <ToggleGroupItem key={id} value={id}>
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <ColorField
+          label={isShadow ? 'Shadow color' : 'Outline color'}
+          value={value.color}
+          onChange={(color) => onChange({ ...value, color })}
+        />
+      </div>
+      <SliderField
+        label={isShadow ? 'Shadow size' : 'Outline width'}
+        value={value.size}
+        min={0}
+        max={3}
+        step={0.25}
+        format={(size) => (size === 0 ? 'Off' : String(size))}
+        onChange={(size) => onChange({ ...value, size })}
+      />
+    </div>
+  )
+}

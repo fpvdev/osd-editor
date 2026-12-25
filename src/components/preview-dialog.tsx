@@ -1,0 +1,100 @@
+import type { ReactNode } from 'react'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { Screen } from '@/lib/osd/screen'
+import { cn } from '@/lib/utils'
+
+/** As wide as the window allows while the whole dialog still fits its height. */
+const SIZE =
+  'flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-[min(100vw-2rem,100rem,max(56rem,(100svh-15.5rem)*53/30+22.5rem))]'
+const COMPACT =
+  'max-sm:gap-2 max-sm:**:data-[slot=dialog-description]:sr-only short:**:data-[slot=dialog-description]:sr-only'
+
+export function PreviewDialogContent({ children }: { children: ReactNode }) {
+  return <DialogContent className={cn(SIZE, COMPACT)}>{children}</DialogContent>
+}
+
+interface PreviewHeaderProps {
+  title: string
+  description: string
+}
+
+export function PreviewHeader({ title, description }: PreviewHeaderProps) {
+  return (
+    <DialogHeader className="pr-9">
+      <DialogTitle>{title}</DialogTitle>
+      <DialogDescription>{description}</DialogDescription>
+    </DialogHeader>
+  )
+}
+
+interface PreviewColumnsProps {
+  preview: ReactNode
+  children: ReactNode
+}
+
+/** Only the settings are scrolled when there is not enough space. */
+export function PreviewColumns({ preview, children }: PreviewColumnsProps) {
+  return (
+    <div className="flex min-h-0 flex-col gap-3 max-sm:gap-1.5 beside:grid beside:grid-rows-[minmax(0,1fr)] beside:grid-cols-[minmax(0,1fr)_19rem] beside:gap-6">
+      <div className="min-w-0 shrink-0 max-sm:-mx-2 beside:max-w-[calc((100svh-10rem)*53/30)] stacked:mx-auto stacked:w-full stacked:max-w-[max(20rem,48svh*53/30)]">
+        {preview}
+      </div>
+      <div className="-mx-4 -mb-4 grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 max-sm:gap-1.5 max-sm:pb-2 low:gap-2 beside:-m-1 beside:p-1 stacked:grid-flow-dense stacked:grid-cols-2 stacked:gap-x-6">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+interface PreviewFooterProps {
+  screens: Screen[]
+  screen: Screen
+  onScreenChange: (id: string) => void
+  /** The buttons of the dialog. */
+  children: ReactNode
+}
+
+/** Has the switch between the preview screens on the left. */
+export function PreviewFooter(props: PreviewFooterProps) {
+  const { screens, screen, onScreenChange, children } = props
+  return (
+    <DialogFooter className="shrink-0 flex-row items-center max-sm:py-2 low:py-2">
+      <Tabs value={screen.id} onValueChange={onScreenChange} className="mr-auto max-md:hidden">
+        <TabsList aria-label="Preview screen">
+          {screens.map(({ id, label }) => (
+            <TabsTrigger key={id} value={id} className="px-2.5">
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <Select value={screen.id} onValueChange={onScreenChange}>
+        <SelectTrigger aria-label="Preview screen" className="mr-auto min-w-0 md:hidden">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {screens.map(({ id, label }) => (
+            <SelectItem key={id} value={id}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {children}
+    </DialogFooter>
+  )
+}
