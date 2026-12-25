@@ -49,7 +49,7 @@ export function ColorField({ label, isLabelHidden, value, onChange }: ColorField
         title={isLabelHidden ? label : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="size-7 cursor-pointer rounded-md border bg-transparent p-0.5"
+        className="size-6 cursor-pointer appearance-none overflow-hidden rounded-full border border-input outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default [&::-moz-color-swatch]:border-none [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0"
       />
       <Label htmlFor={id} className={isLabelHidden ? 'sr-only' : 'font-normal'}>
         {label}

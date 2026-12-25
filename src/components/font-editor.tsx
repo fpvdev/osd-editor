@@ -344,6 +344,7 @@ export function FontEditor(props: FontEditorProps) {
                 type="single"
                 spacing={1}
                 aria-label="Background"
+                className="bg-muted/50"
                 value={backdrop}
                 onValueChange={(value) => value && setBackdrop(value)}
               >
@@ -354,9 +355,7 @@ export function FontEditor(props: FontEditorProps) {
                     aria-label={label}
                     title={label}
                   >
-                    <span
-                      className={cn(className, 'size-4 rounded-sm ring-1 ring-foreground/30')}
-                    />
+                    <span className={cn(className, 'size-4 rounded-sm')} />
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
