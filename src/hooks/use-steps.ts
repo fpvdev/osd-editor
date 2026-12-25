@@ -50,5 +50,5 @@ export function useSteps<T>(task: Task<T> | null) {
   const value = done?.value ?? null
   /** Returns the value of the newest task, without waiting for the slices. */
   const finish = () => (task && done?.task !== task ? finishSteps(task()) : value)
-  return { value, finish }
+  return { value, isBusy: task !== null && done?.task !== task, finish }
 }

@@ -16,10 +16,10 @@ import {
 import { TypefaceSelect } from '@/components/typeface-select'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useIconPack } from '@/hooks/use-icon-pack'
 import { useLoadedFamily } from '@/hooks/use-loaded-family'
 import { useLoadedLogo } from '@/hooks/use-loaded-logo'
+import { usePreviewScreen } from '@/hooks/use-preview-screen'
 import { useSteps } from '@/hooks/use-steps'
 import { createFont } from '@/lib/edit/create'
 import type { CompassId } from '@/lib/edit/compasses'
@@ -33,16 +33,11 @@ import type { MarkStyles } from '@/lib/edit/template'
 import { DEFAULT_TEXT_STYLE } from '@/lib/edit/text'
 import { DEFAULT_TYPEFACE } from '@/lib/edit/typefaces'
 import type { LoadedFont } from '@/lib/font/load'
-import { FHD_TILE, HD_TILE, pageCount, type OsdFont } from '@/lib/font/types'
+import { FHD_TILE, pageCount, type OsdFont } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
 import type { Screen } from '@/lib/osd/screen'
 import { finishSteps, type Steps } from '@/lib/steps'
 import { hasColorPages, type Firmware } from '@/lib/symbols'
-
-const SIZES = [
-  { id: '36', label: '1080p', hint: '36 × 54 glyphs', tile: FHD_TILE },
-  { id: '24', label: '720p', hint: '24 × 36 glyphs', tile: HD_TILE },
-]
 
 const findScreen = (screens: Screen[], screenId: string) =>
   screens.find(({ id }) => id === screenId) ?? screens[0]
@@ -85,7 +80,6 @@ interface NewFontDialogProps {
 
 export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   const [firmware, setFirmware] = useState<Firmware>('betaflight')
-  const [size, setSize] = useState(SIZES[0])
   const [typeface, setTypeface] = useState(DEFAULT_TYPEFACE)
   const [packId, setPackId] = useState<IconPackId>('outline')
   const [crosshair, setCrosshair] = useState<CrosshairId>('diagonal')
@@ -93,13 +87,12 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   const [compass, setCompass] = useState<CompassId>('ticks')
   const [logo, setLogo] = useState<Logo>('YOUR LOGO')
   const [colors, setColors] = useState(DEFAULT_COLORS)
-  const [screenId, setScreenId] = useState('flight')
   const { family, isReady, failed: typefaceFailed } = useLoadedFamily(typeface)
   const drawnLogo = useLoadedLogo(logo, typeface)
   const { pack, failed: iconsFailed } = useIconPack(packId)
 
   const screens = osdScreens(firmware)
-  const logoScreen = screens.find(({ hasLogo }) => hasLogo)
+  const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
 
   const createBase = useMemo(
     () =>
@@ -107,13 +100,13 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
         ? function* (): Steps<Draft> {
             const style = { ...DEFAULT_TEXT_STYLE, family }
             return {
-              font: yield* createFont(firmware, size.tile, style, pack, colors.icons),
+              font: yield* createFont(firmware, FHD_TILE, style, pack, colors.icons),
               firmware,
               family,
             }
           }
         : null,
-    [firmware, size, family, pack, colors.icons],
+    [firmware, family, pack, colors.icons],
   )
   const decorate = useCallback(
     function* ({ font, firmware, family }: Draft): Steps<Draft> {
@@ -137,16 +130,17 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
     },
     [crosshair, horizon, compass, drawnLogo, colors],
   )
-  const { value: base, finish: finishBase } = useSteps(createBase)
+  const { value: base, isBusy: isBaseBusy, finish: finishBase } = useSteps(createBase)
   const decorateBase = useMemo(() => base && (() => decorate(base)), [base, decorate])
-  const { value: draft } = useSteps(decorateBase)
+  const { value: draft, isBusy: isDraftBusy } = useSteps(decorateBase)
+  const isLoading = (!isReady && !typefaceFailed) || (!pack && !iconsFailed)
   const shownScreens = osdScreens(draft?.firmware ?? firmware)
 
   const colorTitle = (label: string, part: keyof typeof colors) => (
     <ColorTitle
       label={label}
       color={colors[part]}
-      onChange={(color) => setColors({ ...colors, [part]: color })}
+      onChange={leaveLogo((color) => setColors({ ...colors, [part]: color }))}
     />
   )
 
@@ -178,45 +172,36 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
               <div className="aspect-[53/30] rounded-lg bg-muted" />
             )
           }
+          isUpdating={isLoading || isBaseBusy || isDraftBusy}
         >
           <div className="flex items-center gap-2">
             <span className="mr-auto text-sm font-medium">Firmware</span>
-            <FirmwareSelect value={firmware} onChange={setFirmware} className="w-28" />
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              spacing={0}
-              aria-label="Made for"
-              value={size.id}
-              onValueChange={(id) => setSize(SIZES.find((option) => option.id === id) ?? size)}
-            >
-              {SIZES.map(({ id, label, hint }) => (
-                <ToggleGroupItem key={id} value={id} title={hint} className="px-2">
-                  {label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            <FirmwareSelect value={firmware} onChange={leaveLogo(setFirmware)} className="w-36" />
           </div>
-          <TypefaceSelect value={typeface} failed={typefaceFailed} onChange={setTypeface} />
+          <TypefaceSelect
+            value={typeface}
+            failed={typefaceFailed}
+            onChange={leaveLogo(setTypeface)}
+          />
           <IconPackSelect
             title={colorTitle('Icon style', 'icons')}
             value={packId}
-            onChange={setPackId}
+            onChange={leaveLogo(setPackId)}
           />
           <CrosshairSelect
             title={colorTitle('Crosshair', 'crosshair')}
             value={crosshair}
-            onChange={setCrosshair}
+            onChange={leaveLogo(setCrosshair)}
           />
           <HorizonSelect
             title={colorTitle('Horizon', 'horizon')}
             value={horizon}
-            onChange={setHorizon}
+            onChange={leaveLogo(setHorizon)}
           />
           <CompassSelect
             title={colorTitle('Compass', 'compass')}
             value={compass}
-            onChange={setCompass}
+            onChange={leaveLogo(setCompass)}
           />
           {logoScreen && (
             <LogoField

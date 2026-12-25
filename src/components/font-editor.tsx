@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom'
 import {
   CopyIcon,
   DownloadIcon,
-  FolderOpenIcon,
   PauseIcon,
   PlayIcon,
   Redo2Icon,
@@ -39,6 +38,7 @@ import type { GlyphChanges } from '@/lib/edit/history'
 import type { LoadedFont } from '@/lib/font/load'
 import { GLYPHS_PER_PAGE, pageCount, type FontFormat } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
+import { SECTIONS } from '@/lib/sections'
 import {
   glyphSymbols,
   guessFirmware,
@@ -101,14 +101,14 @@ function HeaderButton({ label, icon, variant = 'outline', onClick }: HeaderButto
 interface FontEditorProps extends LoadedFont {
   /** Shown above the editor. */
   children?: ReactNode
-  onOpenAnother: () => void
+  onHome: () => void
   onUnsavedChange: (hasUnsavedChanges: boolean) => void
 }
 
 export function FontEditor(props: FontEditorProps) {
-  const { name, font: original, children, onOpenAnother, onUnsavedChange } = props
+  const { name, font: original, children, onHome, onUnsavedChange } = props
   const { font, canUndo, canRedo, dispatch } = useFontHistory(original)
-  const [exported, setExported] = useState(original)
+  const [exported, setExported] = useState(original.format === 'new' ? null : original)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const isCompact = useCompact()
   const [firmware, setFirmware] = useState<Firmware>(
@@ -197,7 +197,12 @@ export function FontEditor(props: FontEditorProps) {
 
   return (
     <>
-      <AppHeader title={name} badge={FORMAT_LABELS[font.format]}>
+      <AppHeader
+        section={SECTIONS.font.label}
+        title={name}
+        badge={FORMAT_LABELS[font.format]}
+        onHome={onHome}
+      >
         <Button
           variant="ghost"
           size="icon-sm"
@@ -229,7 +234,6 @@ export function FontEditor(props: FontEditorProps) {
           icon={<CopyIcon />}
           onClick={() => setDialog('copy')}
         />
-        <HeaderButton label="Open another" icon={<FolderOpenIcon />} onClick={onOpenAnother} />
         <HeaderButton
           label="Export"
           icon={<DownloadIcon />}

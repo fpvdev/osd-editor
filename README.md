@@ -1,4 +1,4 @@
-# OSD Editor
+<img src=".github/banner.svg" alt="FPVdev OSD Editor" width="100%">
 
 A browser app for HD FPV OSD fonts. It works with Walksnail Avatar, HDZero and wtfos fonts for Betaflight, INAV and ArduPilot. Everything runs locally, so your files are never uploaded.
 

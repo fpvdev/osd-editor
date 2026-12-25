@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Screen } from '@/lib/osd/screen'
 import { cn } from '@/lib/utils'
@@ -43,17 +44,26 @@ export function PreviewHeader({ title, description }: PreviewHeaderProps) {
 
 interface PreviewColumnsProps {
   preview: ReactNode
+  isUpdating: boolean
   children: ReactNode
 }
 
 /** Only the settings are scrolled when there is not enough space. */
-export function PreviewColumns({ preview, children }: PreviewColumnsProps) {
+export function PreviewColumns({ preview, isUpdating, children }: PreviewColumnsProps) {
   return (
     <div className="flex min-h-0 flex-col gap-3 max-sm:gap-1.5 beside:grid beside:grid-rows-[minmax(0,1fr)] beside:grid-cols-[minmax(0,1fr)_19rem] beside:gap-6">
       <div className="min-w-0 shrink-0 max-sm:-mx-2 beside:max-w-[calc((100svh-10rem)*53/30)] stacked:mx-auto stacked:w-full stacked:max-w-[max(20rem,48svh*53/30)]">
-        {preview}
+        <div className="relative">
+          {preview}
+          {isUpdating && (
+            // The delay keeps quick updates from flashing.
+            <div className="pointer-events-none absolute right-2 bottom-2 animate-in rounded-full bg-black/60 p-1.5 text-white delay-100 fill-mode-backwards fade-in">
+              <Spinner aria-label="Updating the preview" />
+            </div>
+          )}
+        </div>
       </div>
-      <div className="-mx-4 -mb-4 grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 max-sm:gap-1.5 max-sm:pb-2 low:gap-2 beside:-m-1 beside:p-1 stacked:grid-flow-dense stacked:grid-cols-2 stacked:gap-x-6">
+      <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 max-sm:gap-1.5 max-sm:pb-2 low:gap-2 beside:-m-1 beside:p-1 stacked:grid-flow-dense stacked:grid-cols-2 stacked:gap-x-6">
         {children}
       </div>
     </div>

@@ -69,7 +69,7 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
       ])
     }
   }, [font, firmware, glyphs, icons, hasIcons, style, family, isColored])
-  const { value: changes, finish } = useSteps(redraw)
+  const { value: changes, isBusy, finish } = useSteps(redraw)
   const preview = useMemo(() => (changes ? applyChanges(font, changes) : font), [font, changes])
 
   const apply = () => {
@@ -89,6 +89,7 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
 
         <PreviewColumns
           preview={<OsdPreview font={preview} firmware={firmware} screen={screen} isPlaying />}
+          isUpdating={isBusy || (!isReady && !failed)}
         >
           <TypefaceSelect value={typeface} failed={failed} onChange={setTypeface} />
           <fieldset>

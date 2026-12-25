@@ -17,6 +17,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { useIconPack } from '@/hooks/use-icon-pack'
 import { useLoadedFamily } from '@/hooks/use-loaded-family'
 import { useLoadedLogo } from '@/hooks/use-loaded-logo'
+import { usePreviewScreen } from '@/hooks/use-preview-screen'
 import { useSteps } from '@/hooks/use-steps'
 import type { CompassId } from '@/lib/edit/compasses'
 import type { CrosshairId } from '@/lib/edit/crosshairs'
@@ -81,13 +82,12 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
   const [logo, setLogo] = useState<Logo>('')
   const [logoColor, setLogoColor] = useState(DEFAULT_TEXT_STYLE.colors[0])
   const [effect, setEffect] = useState(DEFAULT_TEXT_STYLE.effect)
-  const [screenId, setScreenId] = useState('flight')
   const { pack, failed } = useIconPack(icons.id)
   const { family, failed: typefaceFailed } = useLoadedFamily(DEFAULT_TYPEFACE)
 
   const screens = osdScreens(firmware).filter(({ id, hasLogo }) => id !== 'text' || hasLogo)
+  const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
   const screen = screens.find(({ id }) => id === screenId) ?? screens[0]
-  const logoScreen = screens.find(({ hasLogo }) => hasLogo)
   const isColored = hasColorPages(firmware, pageCount(font))
 
   const drawnLogo = useLoadedLogo(logo, DEFAULT_TYPEFACE)
@@ -133,7 +133,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
     effect,
     isColored,
   ])
-  const { value: changes, finish } = useSteps(redraw)
+  const { value: changes, isBusy, finish } = useSteps(redraw)
   const preview = useMemo(() => (changes ? applyChanges(font, changes) : font), [font, changes])
 
   const apply = () => {
@@ -151,28 +151,47 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
 
         <PreviewColumns
           preview={<OsdPreview font={preview} firmware={firmware} screen={screen} isPlaying />}
+          isUpdating={isBusy || (!redraw && !failed && !typefaceFailed)}
         >
           <IconPackSelect
-            title={<SectionTitle label="Redraw icons" value={icons} onChange={setIcons} />}
+            title={
+              <SectionTitle label="Redraw icons" value={icons} onChange={leaveLogo(setIcons)} />
+            }
             value={icons.isOn ? icons.id : null}
-            onChange={(id) => setIcons({ ...icons, id, isOn: true })}
+            onChange={leaveLogo((id) => setIcons({ ...icons, id, isOn: true }))}
           />
           <CrosshairSelect
             title={
-              <SectionTitle label="Redraw crosshair" value={crosshair} onChange={setCrosshair} />
+              <SectionTitle
+                label="Redraw crosshair"
+                value={crosshair}
+                onChange={leaveLogo(setCrosshair)}
+              />
             }
             value={crosshair.isOn ? crosshair.id : null}
-            onChange={(id) => setCrosshair({ ...crosshair, id, isOn: true })}
+            onChange={leaveLogo((id) => setCrosshair({ ...crosshair, id, isOn: true }))}
           />
           <HorizonSelect
-            title={<SectionTitle label="Redraw horizon" value={horizon} onChange={setHorizon} />}
+            title={
+              <SectionTitle
+                label="Redraw horizon"
+                value={horizon}
+                onChange={leaveLogo(setHorizon)}
+              />
+            }
             value={horizon.isOn ? horizon.id : null}
-            onChange={(id) => setHorizon({ ...horizon, id, isOn: true })}
+            onChange={leaveLogo((id) => setHorizon({ ...horizon, id, isOn: true }))}
           />
           <CompassSelect
-            title={<SectionTitle label="Redraw compass" value={compass} onChange={setCompass} />}
+            title={
+              <SectionTitle
+                label="Redraw compass"
+                value={compass}
+                onChange={leaveLogo(setCompass)}
+              />
+            }
             value={compass.isOn ? compass.id : null}
-            onChange={(id) => setCompass({ ...compass, id, isOn: true })}
+            onChange={leaveLogo((id) => setCompass({ ...compass, id, isOn: true }))}
           />
           {logoScreen && (
             <LogoField
