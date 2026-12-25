@@ -22,7 +22,7 @@ import { usePreviewScreen } from '@/hooks/use-preview-screen'
 import { useSteps } from '@/hooks/use-steps'
 import type { CompassStyle } from '@/lib/edit/compasses'
 import type { CrosshairStyle } from '@/lib/edit/crosshairs'
-import type { Drawing, FontDesign, GraphicsDesign } from '@/lib/edit/design'
+import { pageColors, type Drawing, type FontDesign, type GraphicsDesign } from '@/lib/edit/design'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import type { HorizonStyle } from '@/lib/edit/horizons'
 import type { IconStyle } from '@/lib/edit/icon-packs'
@@ -115,7 +115,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
       ...DEFAULT_TEXT_STYLE,
       family,
       effect,
-      colors: isColored ? DEFAULT_TEXT_STYLE.colors.with(0, color) : [color],
+      colors: isColored ? pageColors(font).with(0, color) : [color],
     })
     const marks: [MarkStyles, Section<unknown>][] = [
       [{ crosshair: crosshair.id }, crosshair],

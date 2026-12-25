@@ -42,6 +42,9 @@ interface DrawnIcon {
 /** What is known about the glyphs drawn here, so that they can be redrawn without guessing. */
 const drawnIcons = new WeakMap<Uint8ClampedArray, DrawnIcon>()
 
+export const toColor = (hex: string) =>
+  [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as Color
+
 const BRIGHT_FROM = 110
 const SAME_COLOR = 0.4
 const PLAIN_CHROMA = 0.2
@@ -272,6 +275,48 @@ export function recolorWords(words: Uint8ClampedArray, color: Color) {
     )
   }
   return result
+}
+
+function replaceColor(pixels: Uint8ClampedArray, from: Color, to: Color) {
+  const result = new Uint8ClampedArray(pixels)
+  const brightest = Math.max(...from)
+  for (let i = 0; i < pixels.length; i += 4) {
+    const color: Color = [pixels[i], pixels[i + 1], pixels[i + 2]]
+    if (!isSameColor(color, from)) continue
+    const brightness = Math.max(...color) / brightest
+    result.set(
+      to.map((value) => value * brightness),
+      i,
+    )
+  }
+  return result
+}
+
+/** Changes the color of the pictures on one page. Parts with other colors stay as they are. */
+export function recolorPictures(
+  font: OsdFont,
+  firmware: Firmware,
+  page: number,
+  from: Color,
+  to: Color,
+): GlyphChanges {
+  const changes: GlyphChanges = new Map()
+  const first = page * GLYPHS_PER_PAGE
+  font.glyphs.slice(first, first + GLYPHS_PER_PAGE).forEach((glyph, offset) => {
+    if (textGlyph(firmware, first + offset)) return
+    const recolored = replaceColor(glyph, from, to)
+    const drawn = drawnIcons.get(glyph)
+    if (drawn) {
+      const { icon, picture, words } = drawn
+      drawnIcons.set(recolored, {
+        icon,
+        picture: picture && replaceColor(picture, from, to),
+        words: words && replaceColor(words, from, to),
+      })
+    }
+    changes.set(first + offset, recolored)
+  })
+  return changes
 }
 
 /** Lists the captions that a new font needs under its pictures. */

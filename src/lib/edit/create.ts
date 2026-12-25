@@ -10,7 +10,10 @@ import { newWords, renderTextIcons, wordTint } from './text-icons'
 
 export const NEW_FONT_PAGES: Record<Firmware, number> = { betaflight: 4, inav: 2, ardupilot: 1 }
 
-/** Builds a font from the bundled drawings, with the default marks and without any words. */
+/**
+ * Builds a font from the bundled drawings, with the default marks and without any words.
+ * The colors of the style are for the extra pages.
+ */
 export function* createPictures(
   firmware: Firmware,
   tile: TileSize,
@@ -33,7 +36,8 @@ export function* createPictures(
     const page = firmware === 'inav' ? 0 : Math.floor(index / GLYPHS_PER_PAGE)
     const art = symbolArt(firmware, index)!
     const tint = icons.accents && !art.captions && wordTint(firmware, index)
-    const plainColor = page === 0 && art.isIcon ? iconColor : PAGE_COLORS[page]
+    const markColor = art.isIcon ? iconColor : PAGE_COLORS[0]
+    const plainColor = page === 0 ? markColor : style.colors[page]
     const color = tint ? `rgb(${tint.join(' ')})` : plainColor
     context.fillStyle = color
     context.strokeStyle = color

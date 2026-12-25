@@ -1,10 +1,11 @@
+import type { OsdFont } from '../font/types'
 import type { CompassStyle } from './compasses'
 import type { CrosshairStyle } from './crosshairs'
 import type { HorizonStyle } from './horizons'
 import type { IconStyle } from './icon-packs'
 import type { Logo } from './logo'
 import type { Effect } from './render'
-import type { TextGroup, TextStyle } from './text'
+import { PAGE_COLORS, type TextGroup, type TextStyle } from './text'
 import type { Typeface } from './typefaces'
 
 export interface TextDesign {
@@ -33,3 +34,6 @@ export interface FontDesign {
   text?: TextDesign
   graphics?: GraphicsDesign
 }
+
+/** The colors of the Betaflight pages, as far as they are known. */
+export const pageColors = ({ design }: OsdFont) => design?.text?.style.colors ?? PAGE_COLORS

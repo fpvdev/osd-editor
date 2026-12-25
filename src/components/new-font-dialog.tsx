@@ -88,11 +88,12 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   const screens = osdScreens(firmware)
   const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
 
+  const { stretch, thickness, colors: pageColors } = textStyle
   const drawPictures = useMemo(
     () =>
       family && pack
         ? function* (): Steps<Draft> {
-            const style = { ...DEFAULT_TEXT_STYLE, family, effect }
+            const style = { ...DEFAULT_TEXT_STYLE, family, effect, colors: pageColors }
             return {
               font: yield* createPictures(firmware, FHD_TILE, style, pack, colors.icons),
               firmware,
@@ -101,7 +102,7 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
             }
           }
         : null,
-    [firmware, family, pack, colors.icons, effect],
+    [firmware, family, pack, colors.icons, effect, pageColors],
   )
   const write = useCallback(
     function* (draft: Draft): Steps<Draft> {
@@ -111,7 +112,6 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
     },
     [textStyle],
   )
-  const { stretch, thickness } = textStyle
   const decorate = useCallback(
     function* (draft: Draft): Steps<Draft> {
       const { font, firmware, family } = draft
@@ -122,7 +122,7 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
         stretch,
         thickness,
         effect,
-        colors: isColored ? DEFAULT_TEXT_STYLE.colors.with(0, color) : [color],
+        colors: isColored ? pageColors.with(0, color) : [color],
       })
       const marks: [MarkStyles, string][] = [
         [{ crosshair }, colors.crosshair],
@@ -136,7 +136,7 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
       }
       return { ...draft, font: applyChanges(font, new Map(changes)) }
     },
-    [crosshair, horizon, compass, drawnLogo, colors, effect, stretch, thickness],
+    [crosshair, horizon, compass, drawnLogo, colors, pageColors, effect, stretch, thickness],
   )
   const { value: pictures, isBusy: isDrawing, finish: finishPictures } = useSteps(drawPictures)
   const writePictures = useMemo(() => pictures && (() => write(pictures)), [pictures, write])

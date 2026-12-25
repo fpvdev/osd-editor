@@ -77,28 +77,30 @@ const BETAFLIGHT_PAGES = ['Normal', 'Info', 'Warning', 'Critical']
 export const symbolCode = (firmware: Firmware, index: number) =>
   firmware === 'inav' ? index : index % GLYPHS_PER_PAGE
 
-export interface DirectionArrow {
-  index: number
-  /** Clockwise from up. */
-  degrees: number
+export interface GlyphSet {
+  kind: 'arrow' | 'battery'
+  /** Degrees clockwise from up for arrows, 0 to 6 for batteries. */
+  glyphs: { index: number; value: number }[]
 }
 
-/** Lists all the arrows that turn together with this one. Empty when the glyph is not one of them. */
-export function directionArrows(firmware: Firmware, index: number): DirectionArrow[] {
+/** Finds the glyphs that show one icon in different states, such as an arrow that turns. */
+export function glyphSet(firmware: Firmware, index: number): GlyphSet | null {
   const { first, step } = ARROWS[firmware]
-  const sets = [{ first, count: 16, degreesAt: (offset: number) => step(offset) * 22.5 }]
+  const sets: { kind: GlyphSet['kind']; first: string; values: number[] }[] = [
+    { kind: 'arrow', first, values: Array.from({ length: 16 }, (_, i) => step(i) * 22.5) },
+    { kind: 'battery', first: 'SYM_BATT_FULL', values: [6, 5, 4, 3, 2, 1, 0] },
+  ]
   if (firmware === 'inav') {
-    sets.push({ first: 'SYM_DECORATION', count: 8, degreesAt: (offset) => offset * 45 })
+    const values = Array.from({ length: 8 }, (_, i) => i * 45)
+    sets.push({ kind: 'arrow', first: 'SYM_DECORATION', values })
   }
-  for (const { first, count, degreesAt } of sets) {
+  for (const { kind, first, values } of sets) {
     const position = symbolCode(firmware, index) - symbolByName(firmware, first)
-    if (position < 0 || position >= count) continue
-    return Array.from({ length: count }, (_, offset) => ({
-      index: index - position + offset,
-      degrees: degreesAt(offset),
-    }))
+    if (position < 0 || position >= values.length) continue
+    const start = index - position
+    return { kind, glyphs: values.map((value, offset) => ({ index: start + offset, value })) }
   }
-  return []
+  return null
 }
 
 export const formatHex = (code: number) => code.toString(16).toUpperCase().padStart(2, '0')

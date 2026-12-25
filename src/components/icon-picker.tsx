@@ -15,6 +15,7 @@ import {
   type IconPackId,
   type IconStyle,
 } from '@/lib/edit/icon-packs'
+import type { GlyphSet } from '@/lib/symbols'
 import { cn } from '@/lib/utils'
 
 const MAX_RESULTS = 150
@@ -55,12 +56,14 @@ interface IconPickerProps {
   drawn: IconDrawings | null
   /** Name of the icon. */
   selected: string | null
+  /** Icons that are shown before the others. */
+  first?: GlyphSet['kind']
   onStyleChange: (style: IconStyle) => void
   onSelect: (icon: LibraryIcon) => void
 }
 
 export function IconPicker(props: IconPickerProps) {
-  const { style, drawn, selected, onStyleChange, onSelect } = props
+  const { style, drawn, selected, first, onStyleChange, onSelect } = props
   const [library, setLibrary] = useState<IconLibrary | null>(null)
   const [failed, setFailed] = useState<IconStyle | null>(null)
   const [query, setQuery] = useState('')
@@ -86,10 +89,11 @@ export function IconPicker(props: IconPickerProps) {
     if (same) onSelect(same)
   }
 
+  const rank = ({ states }: LibraryIcon) => Number(first !== undefined && states?.kind === first)
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const icons =
     words.length === 0
-      ? library?.suggested
+      ? library?.suggested.toSorted((a, b) => rank(b) - rank(a))
       : library?.all
           .filter(({ name }) => words.every((word) => name.includes(word)))
           .slice(0, MAX_RESULTS)

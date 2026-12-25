@@ -1,4 +1,12 @@
-import { arrowName, drawPackIcon, loadIconPack, type IconPack, type IconStyle } from './icon-packs'
+import type { GlyphSet } from '../symbols'
+import {
+  arrowName,
+  batteryName,
+  drawPackIcon,
+  loadIconPack,
+  type IconPack,
+  type IconStyle,
+} from './icon-packs'
 import { ICON_SIZE, loadIcons, strokeIcon } from './icons'
 import { UNIT_HEIGHT, UNIT_WIDTH } from './render'
 import { PACK_SHAPES } from './template'
@@ -9,8 +17,8 @@ export interface LibraryIcon {
   height: number
   /** Uses the fill and stroke colors of the context. */
   draw: (context: CanvasRenderingContext2D, isColorful: boolean) => void
-  /** The same arrow in another direction, clockwise from up. Missing when it is not an arrow. */
-  pointTo?: (degrees: number) => LibraryIcon
+  /** The same icon in other states: arrows by degrees and batteries by level. */
+  states?: { kind: GlyphSet['kind']; at: (value: number) => LibraryIcon }
 }
 
 export interface IconLibrary {
@@ -40,7 +48,7 @@ function packIcon(pack: IconPack, name: string): LibraryIcon {
     draw: (context, isColorful) => drawPackIcon(context, pack, name, isColorful),
   }
   if (!(name in ARROW_DEGREES)) return icon
-  const pointTo = (degrees: number): LibraryIcon => ({
+  const at = (degrees: number): LibraryIcon => ({
     ...icon,
     draw: (context, isColorful) => {
       context.translate(size / 2, size / 2)
@@ -49,7 +57,7 @@ function packIcon(pack: IconPack, name: string): LibraryIcon {
       icon.draw(context, isColorful)
     },
   })
-  return { ...icon, pointTo }
+  return { ...icon, states: { kind: 'arrow', at } }
 }
 
 function packShape(pack: IconPack, name: string): LibraryIcon {
@@ -63,8 +71,15 @@ function packShape(pack: IconPack, name: string): LibraryIcon {
       PACK_SHAPES[name](pen)
     },
   }
-  if (!name.startsWith('arrow-')) return icon
-  return { ...icon, pointTo: (degrees) => packShape(pack, arrowName(degrees)) }
+  if (name.startsWith('arrow-')) {
+    const at = (degrees: number) => packShape(pack, arrowName(degrees))
+    return { ...icon, states: { kind: 'arrow', at } }
+  }
+  if (name.startsWith('battery-level-')) {
+    const at = (level: number) => packShape(pack, batteryName(level))
+    return { ...icon, states: { kind: 'battery', at } }
+  }
+  return icon
 }
 
 const packIcons = (pack: IconPack): LibraryIcon[] => [

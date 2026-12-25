@@ -1,10 +1,10 @@
 import { GLYPHS_PER_PAGE, pageCount, FontError, type OsdFont, type TileSize } from '../font/types'
-import { symbolByName, type DirectionArrow, type Firmware } from '../symbols'
+import { symbolByName, type Firmware, type GlyphSet } from '../symbols'
 import { finishSteps } from '../steps'
+import { pageColors } from './design'
 import type { GlyphChanges } from './history'
 import type { LibraryIcon } from './icon-library'
 import { renderTiles, tint, UNIT_HEIGHT, UNIT_WIDTH, type Effect } from './render'
-import { PAGE_COLORS } from './text'
 
 export interface ImageSource {
   kind: 'image'
@@ -121,18 +121,18 @@ export function renderPicture(
   return finishSteps(steps)
 }
 
-/** Replaces a set of arrows with the chosen one, each pointing in its own direction. */
-export function placeArrows(
+/** Replaces a whole set, such as all direction arrows, with the states of one icon. */
+export function placeSet(
   font: OsdFont,
-  pointTo: (degrees: number) => LibraryIcon,
-  arrows: DirectionArrow[],
+  iconAt: (value: number) => LibraryIcon,
+  { glyphs }: GlyphSet,
   style: PictureStyle,
   onAllPages: boolean,
 ): GlyphChanges {
   return new Map(
-    arrows.flatMap(({ index, degrees }) => {
+    glyphs.flatMap(({ index, value }) => {
       const area = { first: index, columns: 1, rows: 1 }
-      return [...placePicture(font, { kind: 'icon', ...pointTo(degrees) }, area, style, onAllPages)]
+      return [...placePicture(font, { kind: 'icon', ...iconAt(value) }, area, style, onAllPages)]
     }),
   )
 }
@@ -149,7 +149,7 @@ export function placePicture(
   const ownPage = Math.floor(area.first / GLYPHS_PER_PAGE)
   const pages = onAllPages ? Array.from({ length: pageCount(font) }, (_, page) => page) : [ownPage]
   for (const page of pages) {
-    const color = style.color && page !== ownPage ? PAGE_COLORS[page] : style.color
+    const color = style.color && page !== ownPage ? pageColors(font)[page] : style.color
     const isColorful = page === 0 || pages.length === 1
     renderPicture(font.tile, source, area, { ...style, color, isColorful }).forEach(
       (pixels, offset) => {

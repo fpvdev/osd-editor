@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useLoadedFamily } from '@/hooks/use-loaded-family'
 import { useSteps } from '@/hooks/use-steps'
-import type { FontDesign } from '@/lib/edit/design'
+import { pageColors, type FontDesign } from '@/lib/edit/design'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import {
   DEFAULT_TEXT_STYLE,
@@ -22,7 +22,7 @@ import {
   textGlyphs,
   type TextGroup,
 } from '@/lib/edit/text'
-import { findTextIcons, renderTextIcons } from '@/lib/edit/text-icons'
+import { findTextIcons, recolorPictures, renderTextIcons, toColor } from '@/lib/edit/text-icons'
 import { DEFAULT_TYPEFACE, type Typeface } from '@/lib/edit/typefaces'
 import { GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
@@ -67,9 +67,25 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
     const colors = isColored ? style.colors : style.colors.map(() => style.colors[0])
     const textStyle = { ...style, family, colors }
     return function* (): Steps<GlyphChanges> {
+      const current = pageColors(font)
+      // Icons have a color of their own on the first page only.
+      const newPages = [1, 2, 3].filter((page) => isColored && colors[page] !== current[page])
+      const pictures: GlyphChanges = new Map(
+        newPages.flatMap((page) => [
+          ...recolorPictures(font, firmware, page, toColor(current[page]), toColor(colors[page])),
+        ]),
+      )
+      yield
+      const words = (hasIcons ? icons : []).map((icon) =>
+        newPages.includes(Math.floor(icon.index / GLYPHS_PER_PAGE))
+          ? { ...icon, color: null }
+          : icon,
+      )
+      const recolored = applyChanges(font, pictures)
       return new Map([
+        ...pictures,
         ...(yield* renderText(font, glyphs, textStyle)),
-        ...(yield* renderTextIcons(font, firmware, hasIcons ? icons : [], textStyle)),
+        ...(yield* renderTextIcons(recolored, firmware, words, textStyle)),
       ])
     }
   }, [font, firmware, glyphs, icons, hasIcons, style, family, isColored])
@@ -86,7 +102,7 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
       <PreviewDialogContent>
         <PreviewHeader
           title="Text typeface"
-          description="Redraw the characters of this font and the words in its icons. Pictures stay as they are."
+          description="Redraw the characters of this font and the words in its icons. Pictures only follow the colors of the message pages."
         />
 
         <PreviewColumns

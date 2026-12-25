@@ -1,18 +1,11 @@
 import { GLYPHS_PER_PAGE, type OsdFont, type TileSize } from '../font/types'
-import type { Firmware } from '../symbols'
+import { symbolCode, type Firmware } from '../symbols'
 import type { Steps } from '../steps'
 import { applyChanges, type GlyphChanges } from './history'
 import type { IconPack } from './icon-packs'
 import { renderTiles, UNIT_WIDTH } from './render'
 import { COMPASS_LETTER_HEIGHT, compassDrawing } from './compasses'
-import {
-  CAPTIONED_ICON,
-  drawArtwork,
-  NORTH_COLOR,
-  symbolArt,
-  type Color,
-  type MarkStyles,
-} from './template'
+import { CAPTIONED_ICON, drawArtwork, NORTH_COLOR, symbolArt, type MarkStyles } from './template'
 import { isBlank, textGlyph, type TextStyle } from './text'
 import {
   captionWords,
@@ -21,6 +14,7 @@ import {
   newCaptions,
   renderTextIcons,
   recolorWords,
+  toColor,
   wordTint,
   type TextIcon,
 } from './text-icons'
@@ -92,9 +86,6 @@ export function* redrawIcons(
   return new Map([...changes, ...(yield* renderTextIcons(redrawn, firmware, withoutWords, style))])
 }
 
-const toColor = (hex: string) =>
-  [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as Color
-
 function moveRows(pixels: Uint8ClampedArray, tile: TileSize, rows: number) {
   const offset = rows * tile.width * 4
   const result = new Uint8ClampedArray(pixels.length)
@@ -103,18 +94,42 @@ function moveRows(pixels: Uint8ClampedArray, tile: TileSize, rows: number) {
   return result
 }
 
+export interface MarkSet {
+  part: keyof MarkStyles
+  indexes: number[]
+}
+
+/** Finds the crosshair, horizon or compass that a glyph belongs to, on the same color page. */
+export function markSet(font: OsdFont, firmware: Firmware, index: number): MarkSet | null {
+  const part = symbolArt(firmware, index)?.part
+  if (!part) return null
+  const first = index - symbolCode(firmware, index)
+  const found = font.glyphs.flatMap((_, other) => {
+    const isOnPage = other - symbolCode(firmware, other) === first
+    const art = isOnPage ? symbolArt(firmware, other) : null
+    return art?.part === part ? [{ index: other, column: art.column }] : []
+  })
+  return { part, indexes: found.sort((a, b) => a.column - b.column).map(({ index }) => index) }
+}
+
+interface MarkOptions {
+  redrawsLetters?: boolean
+  /** Limits the change to some of the glyphs. */
+  includes?: (index: number) => boolean
+}
+
 /** Replaces the marks that have a style. By default letters of the compass are only moved. */
 export function* redrawMarks(
   font: OsdFont,
   firmware: Firmware,
   marks: MarkStyles,
   style: TextStyle,
-  { redrawsLetters = false } = {},
+  { redrawsLetters = false, includes }: MarkOptions = {},
 ): Steps<GlyphChanges> {
   const { tile, glyphs } = font
   const indexes = glyphs.flatMap((_, index) => {
     const part = symbolArt(firmware, index)?.part
-    return part && marks[part] ? [index] : []
+    return part && marks[part] && (includes?.(index) ?? true) ? [index] : []
   })
   const letters = new Map(
     (marks.compass && !redrawsLetters ? findTextIcons(firmware, font) : [])
