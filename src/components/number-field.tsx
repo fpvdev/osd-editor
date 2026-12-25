@@ -8,6 +8,7 @@ interface NumberFieldProps {
   min: number
   max: number
   isInteger?: boolean
+  format?: (value: number) => string
   className?: string
   onChange: (value: number) => void
 }
@@ -15,6 +16,7 @@ interface NumberFieldProps {
 /** Applies the number when the field is left or Enter is pressed. */
 export function NumberField(props: NumberFieldProps) {
   const { id, label, value, min, max, isInteger = true, className, onChange } = props
+  const { format = String } = props
   const [draft, setDraft] = useState<string | null>(null)
 
   const finish = () => {
@@ -31,7 +33,7 @@ export function NumberField(props: NumberFieldProps) {
       aria-label={label}
       inputMode={min < 0 ? undefined : 'decimal'}
       autoComplete="off"
-      value={draft ?? String(value)}
+      value={draft ?? format(value)}
       onFocus={(event) => event.target.select()}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={finish}

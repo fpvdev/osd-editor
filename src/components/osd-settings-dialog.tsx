@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { Changes } from '@/hooks/use-layout'
+import type { Changes } from '@/hooks/use-param-changes'
 import { SYMBOL_OPTIONS, symbolSet } from '@/lib/ardupilot/goggles'
 import { param, type Params } from '@/lib/ardupilot/params'
 import { FIRMWARES, type Firmware } from '@/lib/symbols'

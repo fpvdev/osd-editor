@@ -1,6 +1,6 @@
 <img src=".github/banner.svg" alt="FPVdev OSD Editor" width="100%">
 
-A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, and arranges ArduPilot OSD screens. Everything runs locally, so your files are never uploaded.
+A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges ArduPilot OSD screens, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
 
 **[Open the app](https://fpvdev.github.io/osd-editor/)**
 
@@ -43,6 +43,20 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 | DJI O3 / O4 with a UHD font | 60 × 22 |
 | HDZero | 30 × 16 or 50 × 18, by `OSDn_TXT_RES` |
 | wtfos | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` |
+
+### ArduPilot Parameter Editor
+
+- **Open** a parameter file or read all parameters from a flight controller over USB
+- **Search** by name and description, with ArduPilot 4.7 descriptions, ranges and units built in
+- **Pick values** from lists and options from checkboxes instead of numbers
+- **Compare** with a file, a flight controller or a recent file, see only the differences, and take the values you select
+- **See what is not default**: a flight controller also sends the default values
+- **Write** only the parameters you select, with a check of each value and an optional backup. Calibration of another vehicle is not selected
+- **Move between versions**: names and units from ArduPilot 4.4 to 4.7 are converted, and parameters that the firmware does not have are skipped
+- **Export** everything, only the changes, or only what is not default
+- **Continue** later: files are saved in your browser as you edit, with undo and redo
+
+### USB connection
 
 USB works in Chrome, Edge and Firefox 151 or newer on a computer. Close Mission Planner and other programs that use the port, and remove the propellers. Nothing is written while the vehicle is armed.
 
@@ -89,6 +103,9 @@ npm run dev
 | `npm run update-icons` | Rebuild the icon packs from the icon libraries |
 | `npm run update-symbols` | Refresh symbol codes from the firmware sources on GitHub |
 | `npm run update-osd-reference -- <path to ArduPilot>` | Draw test frames with the original ArduPilot code, needs a C++ compiler |
+| `npm run update-param-docs -- <path to ArduPilot>` | Rebuild the parameter descriptions and show which names and units have changed, needs Python |
+
+After an update of ArduPilot, add the renamed parameters from the report to `src/lib/ardupilot/versions.ts`, so that files still move between versions.
 
 Symbol codes come from [Betaflight](https://github.com/betaflight/betaflight/blob/master/src/main/drivers/osd_symbols.h), [INAV](https://github.com/iNavFlight/inav/blob/master/src/main/drivers/osd_symbols.h) and [ArduPilot](https://github.com/ArduPilot/ardupilot/blob/master/libraries/AP_OSD/AP_OSD_Backend.h). If ArduPilot is set to use Betaflight or INAV symbols in `MSP_OPTIONS`, pick that firmware in the editor.
 
@@ -100,7 +117,7 @@ Issues and pull requests are welcome. If a font does not open, please attach the
 
 ## Acknowledgements
 
-- [ArduPilot](https://github.com/ArduPilot/ardupilot), whose OSD code is ported here (GPL-3.0)
+- [ArduPilot](https://github.com/ArduPilot/ardupilot), whose OSD code and parameter descriptions are used here (GPL-3.0)
 - [msp-osd](https://github.com/fpv-wtf/msp-osd)
 - [hd_fpv_osd_font_tool](https://github.com/shellixyz/hd_fpv_osd_font_tool)
 - [hdzero-osd-font-library](https://github.com/hd-zero/hdzero-osd-font-library)

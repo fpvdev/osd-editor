@@ -35,9 +35,10 @@ import { Toggle } from '@/components/ui/toggle'
 import { ViewOptions } from '@/components/view-options'
 import { ViewFontDialog } from '@/components/view-font-dialog'
 import { canConnect, type FlightControllerState } from '@/hooks/use-flight-controller'
-import { useLayout, type Changes } from '@/hooks/use-layout'
+import { useParamChanges, type Changes } from '@/hooks/use-param-changes'
 import { useStoredChoice, useStoredText } from '@/hooks/use-stored-choice'
 import { isDialogOpen, isTyping } from '@/hooks/use-undo-keys'
+import { useUnsavedWarning } from '@/hooks/use-unsaved-warning'
 import { useViewFont } from '@/hooks/use-view-font'
 import type { ElementId } from '@/lib/ardupilot/draw'
 import { SCENES, type SceneId } from '@/lib/ardupilot/flight'
@@ -52,6 +53,7 @@ import {
   resolutionOf,
   symbolSet,
 } from '@/lib/ardupilot/goggles'
+import { isOsdParam } from '@/lib/ardupilot/file'
 import { ELEMENT_LABELS } from '@/lib/ardupilot/labels'
 import {
   alignElements,
@@ -62,7 +64,7 @@ import {
   type Measures,
 } from '@/lib/ardupilot/layout'
 import { elementOf, param, SCREENS } from '@/lib/ardupilot/params'
-import type { Layout } from '@/lib/ardupilot/recent'
+import type { ParamFile } from '@/lib/ardupilot/recent'
 import { SECTIONS } from '@/lib/sections'
 import { FIRMWARES, type Firmware } from '@/lib/symbols'
 import { cn, IS_MAC } from '@/lib/utils'
@@ -102,12 +104,12 @@ const PRESSED = 'aria-pressed:border-primary/50 aria-pressed:text-primary'
 type OpenDialog = 'font' | 'settings' | 'device' | 'export'
 
 interface ScreenEditorProps {
-  layout: Layout
+  layout: ParamFile
   device: FlightControllerState
   isSaveFailed: boolean
   /** Shown above the editor. */
   children?: ReactNode
-  onChange: (layout: Layout) => void
+  onChange: (layout: ParamFile) => void
   onRename: (name: string) => void
   onHome: () => void
   onSection: () => void
@@ -116,7 +118,7 @@ interface ScreenEditorProps {
 export function ScreenEditor(props: ScreenEditorProps) {
   const { layout, device, isSaveFailed, children, onChange, onRename, onHome, onSection } = props
   const { name, source, isNew } = layout
-  const { base, params, changes, history, apply, step, canUndo, canRedo } = useLayout(layout)
+  const { base, params, changes, history, apply, step, canUndo, canRedo } = useParamChanges(layout)
   const isOn = (screen: number) => param(params, `OSD${screen}_ENABLE`) !== 0
   const [screen, setScreen] = useState(() => SCREENS.find(isOn) ?? SCREENS[0])
   const [scene, setScene] = useState<SceneId>('flight')
@@ -131,7 +133,6 @@ export function ScreenEditor(props: ScreenEditorProps) {
   const [copied, setCopied] = useState<{ id: ElementId; x: number; y: number }[]>([])
   const [dragged, setDragged] = useState<Changes | null>(null)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
-  const [exported, setExported] = useState(history)
 
   const symbols = symbolSet(params)
   const viewFont = useViewFont(symbols)
@@ -159,13 +160,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
     [name, source, isNew, history, onChange],
   )
 
-  const isAtRisk = isSaveFailed && history !== exported
-  useEffect(() => {
-    if (!isAtRisk) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isAtRisk])
+  const { isAtRisk, markExported } = useUnsavedWarning(isSaveFailed, history)
 
   const moveBy = (distance: [number, number]) =>
     moveElements(params, screen, selection, measures, display, distance)
@@ -235,6 +230,9 @@ export function ScreenEditor(props: ScreenEditorProps) {
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
+  const addedScreens = SCREENS.filter(
+    (screen) => changes.get(`OSD${screen}_ENABLE`) && !base.get(`OSD${screen}_ENABLE`),
+  )
   const cut = [...measures].filter(([, { isCut }]) => isCut).map(([id]) => id)
   const outside = supported ? outsideResolution(measures, resolution) : []
   const resolutionName = `OSD${screen}_TXT_RES`
@@ -476,7 +474,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
           device={device}
           name={name}
           layout={params}
-          onWritten={() => setExported(history)}
+          onWritten={markExported}
           onClose={() => setDialog(null)}
         />
       )}
@@ -486,9 +484,32 @@ export function ScreenEditor(props: ScreenEditorProps) {
           source={source}
           base={base}
           changes={changes}
-          onExported={() => setExported(history)}
+          scopes={[
+            {
+              id: 'osd',
+              label: 'OSD only',
+              note: 'All OSD parameters. The rest of the aircraft stays as it is.',
+              filter: isOsdParam,
+            },
+            {
+              id: 'changes',
+              label: 'Changes only',
+              note: 'Only what you changed here.',
+              filter: (name) => changes.has(name),
+            },
+            { id: 'all', label: 'Whole file', note: 'The file you opened, with your changes.' },
+          ]}
+          onExported={markExported}
           onClose={() => setDialog(null)}
-        />
+        >
+          {addedScreens.length > 0 && (
+            <p className="text-pretty text-muted-foreground">
+              Screen {addedScreens.join(', ')} was off, and the flight controller shows the
+              parameters of its elements only after it is on. Write the file, refresh the parameters
+              and write the file again.
+            </p>
+          )}
+        </ParamsExportDialog>
       )}
     </>
   )

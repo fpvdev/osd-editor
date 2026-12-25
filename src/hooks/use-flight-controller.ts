@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { compareOsd, needsRestart } from '@/lib/ardupilot/device'
+import type { ParamChange } from '@/lib/ardupilot/device'
 import type { Params } from '@/lib/ardupilot/params'
 import {
   ConnectionError,
@@ -26,6 +26,13 @@ export const STATUS_LABELS = {
   reading: 'Reading parameters',
   writing: 'Writing',
   restarting: 'Restarting the flight controller',
+}
+
+export interface DeviceParams {
+  params: Params
+  /** Older firmware does not send them. */
+  defaults: Params | undefined
+  board: string | null
 }
 
 export interface WriteResult {
@@ -77,11 +84,11 @@ export function useFlightController() {
 
   const read = async (connected: FlightController) => {
     update({ status: 'reading', progress: 0 })
-    const params = await connected.readParams((done, total) =>
+    const { params, defaults } = await connected.readParams((done, total) =>
       update({ progress: total ? done / total : 0 }),
     )
     update({ status: 'ready', progress: null, params })
-    return params
+    return { params, defaults }
   }
 
   /** Runs one operation. Returns null when it fails, or when the user has canceled it. */
@@ -106,7 +113,7 @@ export function useFlightController() {
     }
   }
 
-  const connect = async () => {
+  const connect = async (): Promise<DeviceParams | null> => {
     update({ error: null, result: null })
     if (!controller.current) {
       // It fails when the user closes the list of ports.
@@ -122,23 +129,27 @@ export function useFlightController() {
         use(await FlightController.connect(port.current!, signal))
       }
       const connected = controller.current!
-      return { params: await read(connected), board: connected.board }
+      return { ...(await read(connected)), board: connected.board }
     })
   }
 
-  /** Writes what is different in the layout. Returns whether all of it is written. */
-  const write = (layout: Params) =>
+  /** Returns whether all changes are written. Even a failed write gives what was confirmed. */
+  const write = (
+    changes: ParamChange[],
+    needsRestart: (name: string) => boolean,
+    onConfirmed?: (written: Params) => void,
+  ) =>
     run(async () => {
       const connected = controller.current
       if (!connected || !state.params) return false
       update({ status: 'writing', progress: 0, error: null, result: null })
       const params = new Map(state.params)
+      const confirmed = new Map<string, number>()
       const result: WriteResult = {
         written: 0,
         failures: [],
         needsRestart: state.result?.needsRestart ?? false,
       }
-      const { changes } = compareOsd(params, layout)
       const queue = [...changes]
       const writeNext = async () => {
         for (let change = queue.shift(); change; change = queue.shift()) {
@@ -152,6 +163,7 @@ export function useFlightController() {
           if (failure) result.failures.push(failure)
           else {
             params.set(name, to)
+            confirmed.set(name, to)
             result.written++
             if (needsRestart(name)) result.needsRestart = true
           }
@@ -166,6 +178,7 @@ export function useFlightController() {
           throw cause
         })
       } finally {
+        if (confirmed.size > 0) onConfirmed?.(confirmed)
         if (!connected.isClosed) update({ status: 'ready', progress: null, params, result })
       }
       return result.failures.length === 0

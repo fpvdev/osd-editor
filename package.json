@@ -11,6 +11,7 @@
     "test": "vitest run",
     "update-icons": "node scripts/update-icons.ts",
     "update-osd-reference": "node scripts/update-osd-reference.ts",
+    "update-param-docs": "node scripts/update-param-docs.ts",
     "update-symbols": "node scripts/update-symbols.ts"
   },
   "dependencies": {
@@ -46,5 +47,5 @@
     "vitest": "^5.1.2"
   },
   "license": "GPL-3.0-or-later",
-  "description": "Browser editor for HD FPV OSD fonts and ArduPilot OSD screens"
+  "description": "Browser editor for HD FPV OSD fonts, ArduPilot OSD screens and parameters"
 }

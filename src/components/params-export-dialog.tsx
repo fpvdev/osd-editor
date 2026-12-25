@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { DownloadIcon } from 'lucide-react'
 import { ChangeList } from '@/components/change-list'
 import { Button } from '@/components/ui/button'
@@ -11,47 +11,39 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { isQGroundControl, parseParams, writeParams, type ExportScope } from '@/lib/ardupilot/file'
-import { SCREENS, type Params } from '@/lib/ardupilot/params'
+import { countParams, isQGroundControl, writeParams } from '@/lib/ardupilot/file'
+import type { Params } from '@/lib/ardupilot/params'
 import { cleanName, download } from '@/lib/export'
 
-const SCOPES: { id: ExportScope; label: string; note: string }[] = [
-  {
-    id: 'osd',
-    label: 'OSD only',
-    note: 'All OSD parameters. The rest of the aircraft stays as it is.',
-  },
-  { id: 'changes', label: 'Changes only', note: 'Only what you changed here.' },
-  { id: 'all', label: 'Whole file', note: 'The file you opened, with your changes.' },
-]
+export interface ExportScope {
+  id: string
+  label: string
+  note: string
+  /** Without it the whole file is written. */
+  filter?: (name: string) => boolean
+}
 
 interface ParamsExportDialogProps {
   name: string
   source: string
   base: Params
   changes: Params
+  scopes: ExportScope[]
+  /** Shown under the list of changes. */
+  children?: ReactNode
   onExported: () => void
   onClose: () => void
 }
 
 export function ParamsExportDialog(props: ParamsExportDialogProps) {
-  const { name, source, base, changes, onExported, onClose } = props
-  const [scope, setScope] = useState<ExportScope>('osd')
-  const text = useMemo(() => writeParams(source, changes, scope), [source, changes, scope])
-  const count = useMemo(() => {
-    try {
-      return parseParams(text).size
-    } catch {
-      return changes.size
-    }
-  }, [text, changes])
+  const { name, source, base, changes, scopes, children, onExported, onClose } = props
+  const [scopeId, setScopeId] = useState(scopes[0].id)
+  const scope = scopes.find(({ id }) => id === scopeId) ?? scopes[0]
+  const text = useMemo(() => writeParams(source, changes, scope.filter), [source, changes, scope])
+  const count = useMemo(() => countParams(text), [text])
   const isQgc = useMemo(() => isQGroundControl(source), [source])
   const fileName = `${cleanName(name)}.${isQgc ? 'params' : 'param'}`
-  const isEmpty = scope === 'changes' && changes.size === 0
-
-  const added = SCREENS.filter(
-    (screen) => changes.get(`OSD${screen}_ENABLE`) && !base.get(`OSD${screen}_ENABLE`),
-  )
+  const isEmpty = count === 0
   const listed = [...changes].map(([name, to]) => ({ name, from: base.get(name), to }))
 
   const save = () => {
@@ -75,25 +67,19 @@ export function ParamsExportDialog(props: ParamsExportDialogProps) {
           variant="outline"
           spacing={0}
           aria-label="What to export"
-          value={scope}
-          onValueChange={(value) => value && setScope(value as ExportScope)}
+          value={scope.id}
+          onValueChange={(value) => value && setScopeId(value)}
         >
-          {SCOPES.map(({ id, label }) => (
+          {scopes.map(({ id, label }) => (
             <ToggleGroupItem key={id} value={id}>
               {label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <p className="text-muted-foreground">{SCOPES.find(({ id }) => id === scope)?.note}</p>
+        <p className="text-muted-foreground">{scope.note}</p>
 
         {listed.length > 0 && <ChangeList changes={listed} />}
-        {added.length > 0 && (
-          <p className="text-pretty text-muted-foreground">
-            Screen {added.join(', ')} was off, and the flight controller shows the parameters of its
-            elements only after it is on. Write the file, refresh the parameters and write the file
-            again.
-          </p>
-        )}
+        {children}
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

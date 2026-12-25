@@ -34,7 +34,8 @@ const TEXT_LENGTH = 50
 const BOARD_TEXT = /^(.+) [\dA-F]{8} [\dA-F]{8} [\dA-F]*$/
 
 const FILE = { close: 1, open: 4, read: 5, readAll: 15, ok: 128, fail: 129 }
-const FILE_NAME = '@PARAM/param.pck'
+/** Older firmware cannot add the default values. */
+const FILE_NAMES = ['@PARAM/param.pck?withdefaults=1', '@PARAM/param.pck']
 const FILE_ERROR_END = 6
 const CHUNK_LENGTH = 239
 const CHUNKS_AT_ONCE = 4
@@ -145,7 +146,12 @@ export class FlightController {
 
   /** Reads all parameters, not only the ones of the OSD, so that they can be saved as a file. */
   async readParams(onProgress: (done: number, total: number) => void) {
-    return (await this.readFile(onProgress)) ?? this.readList(onProgress)
+    return (
+      (await this.readFile(onProgress)) ?? {
+        params: await this.readList(onProgress),
+        defaults: undefined,
+      }
+    )
   }
 
   /**
@@ -194,7 +200,9 @@ export class FlightController {
     }
 
     await this.askFile(FILE.close, '')
-    if (!(await this.askFile(FILE.open, FILE_NAME))) return null
+    let isOpen = false
+    for (const name of FILE_NAMES) isOpen ||= await this.askFile(FILE.open, name)
+    if (!isOpen) return null
     this.listeners.add(listen)
     try {
       let known = 0
@@ -222,8 +230,9 @@ export class FlightController {
           onProgress(params.size, count)
         }
       }
-      const { params, count } = join()
-      return end !== Infinity && missing().length === 0 && params.size >= count ? params : null
+      const { params, defaults, count } = join()
+      const isWhole = end !== Infinity && missing().length === 0 && params.size >= count
+      return isWhole ? { params, defaults } : null
     } finally {
       this.listeners.delete(listen)
       if (!this.isClosed) this.sendFile(FILE.close, 0, 0)

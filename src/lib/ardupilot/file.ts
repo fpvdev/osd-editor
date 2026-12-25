@@ -1,8 +1,7 @@
+import type { History } from '../history'
 import { paramType, type Params } from './params'
 
 export class ParamsError extends Error {}
-
-export type ExportScope = 'osd' | 'changes' | 'all'
 
 const VALUE = String.raw`([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)`
 /** Mission Planner and MAVProxy have a name and a value. */
@@ -55,6 +54,8 @@ function readLine(text: string): Line | null {
 
 const splitLines = (text: string) => text.split(/\r?\n/)
 
+export const countParams = (text: string) => splitLines(text).filter(readLine).length
+
 /** Reads the files of Mission Planner, QGroundControl and MAVProxy. */
 export function parseParams(text: string): Params {
   const params = new Map<string, number>()
@@ -64,8 +65,11 @@ export function parseParams(text: string): Params {
   }
 
   if (params.size === 0) throw new ParamsError('There are no parameters in this file.')
-  const hasScreens = [...params.keys()].some((name) => /^OSD\d_/.test(name))
-  if (hasScreens) return params
+  return params
+}
+
+export function checkScreens(params: Params) {
+  if ([...params.keys()].some((name) => /^OSD\d_/.test(name))) return
   throw new ParamsError(
     params.get('OSD_TYPE') === 0
       ? 'The OSD is off in this file. Set OSD_TYPE, restart the flight controller and save the parameters again.'
@@ -78,20 +82,45 @@ export const isQGroundControl = (source: string) =>
 
 export const isOsdParam = (name: string) => name.startsWith('OSD') || name === 'MSP_OPTIONS'
 
-/** Writes the changes into the text of the opened file, so that the rest of it stays the same. */
-export function writeParams(source: string, changes: Params, scope: ExportScope): string {
-  const isIncluded = {
-    all: () => true,
-    osd: isOsdParam,
-    changes: (name: string) => changes.has(name),
-  }[scope]
+/** Makes the written values a part of the source. The history keeps the same steps. */
+export function acceptChanges(source: string, history: History<Params>, written: Params) {
+  const base = parseParams(source)
+  const rebase = (changes: Params): Params => {
+    const next = new Map(changes)
+    for (const [name, value] of written) {
+      const before = changes.get(name) ?? base.get(name)
+      if (before === undefined || before === value) next.delete(name)
+      else next.set(name, before)
+    }
+    return next
+  }
+  return {
+    source: writeParams(source, written),
+    history: {
+      past: history.past.map(rebase),
+      present: rebase(history.present),
+      future: history.future.map(rebase),
+    },
+  }
+}
+
+/**
+ * Writes the changes into the text of the opened file, so that the rest of it stays the same.
+ * Without a filter all of the file is written.
+ */
+export function writeParams(
+  source: string,
+  changes: Params,
+  filter?: (name: string) => boolean,
+): string {
+  const isIncluded = filter ?? (() => true)
   const left = new Map(changes)
   const lines: string[] = []
   let add: Line['add'] = (name, value) => `${name},${value}`
   for (const text of splitLines(source)) {
     const line = readLine(text)
     if (!line) {
-      if (scope === 'all' || /^#.*Vehicle/i.test(text)) lines.push(text)
+      if (!filter || /^#.*Vehicle/i.test(text)) lines.push(text)
       continue
     }
     add = line.add

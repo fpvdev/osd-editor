@@ -1,17 +1,19 @@
+import type { ParamDocs } from './docs'
 import { ELEMENT_IDS, type ElementId } from './draw'
 import { isOsdParam } from './file'
 import { param, type Params } from './params'
+import { adaptParams, isLatest } from './versions'
 
 export interface ParamChange {
   name: string
   from: number | undefined
   to: number
+  /** The name in the other version of ArduPilot that the value comes from. */
+  origin?: string
 }
 
 export const toSource = (params: Iterable<[string, number]>) =>
   [...params].map(([name, value]) => `${name},${value}`).join('\n') + '\n'
-
-export const osdParams = (params: Params) => [...params].filter(([name]) => isOsdParam(name))
 
 /** ArduPilot lists the other parameters of the OSD and of a screen only after these are on. */
 const switchOf = (name: string) => {
@@ -22,14 +24,38 @@ const switchOf = (name: string) => {
 const RESTART_NAMES = ['OSD_TYPE', 'OSD_TYPE2', 'MSP_OPTIONS']
 export const needsRestart = (name: string) => RESTART_NAMES.includes(name)
 
+/** ArduPilot keeps numbers as 32-bit floats, so a file can have more digits. */
+export const isSameValue = (a: number | undefined, b: number | undefined) =>
+  a === b || (a !== undefined && b !== undefined && Math.fround(a) === Math.fround(b))
+
+/**
+ * Finds what to write, with the names and units of the version that the device has. Parameters that
+ * the version does not have are unsupported.
+ */
+export function compareParams(device: Params, wanted: Params, docs: ParamDocs | null) {
+  const changes: ParamChange[] = []
+  const hidden: ParamChange[] = []
+  const unsupported: string[] = []
+  for (const { name, value: to, origin } of adaptParams(wanted, device)) {
+    const from = device.get(name)
+    if (isSameValue(from, to)) continue
+    if (from !== undefined) changes.push({ name, from, to, origin })
+    else if (docs && isLatest(device) && !docs.get(name)) unsupported.push(origin ?? name)
+    // ArduPilot does not list the parameters of functions that are off. They come after the rest.
+    else hidden.push({ name, from, to, origin })
+  }
+  return { changes: [...changes, ...hidden], unsupported }
+}
+
 /** Finds what to write so that a flight controller gets the screens of a layout. */
 export function compareOsd(device: Params, layout: Params) {
   const changes: ParamChange[] = []
   const unsupported: ElementId[] = []
-  for (const [name, to] of osdParams(layout)) {
+  for (const [name, to] of layout) {
+    if (!isOsdParam(name)) continue
     const from = device.get(name)
     if (from !== undefined) {
-      if (Math.fround(from) !== Math.fround(to)) changes.push({ name, from, to })
+      if (!isSameValue(from, to)) changes.push({ name, from, to })
       continue
     }
     const isOn = (params: Params) => {

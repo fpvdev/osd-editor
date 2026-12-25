@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseParams, writeParams } from './file'
+import { acceptChanges, isOsdParam, parseParams, writeParams } from './file'
 
 const FILES = {
   'Mission Planner':
@@ -12,18 +12,38 @@ const FILES = {
 test.each(Object.entries(FILES))('reads and writes a file of %s', (_, source) => {
   const params = { ARMING_REQUIRE: 1, OSD_W_AVGCELLV: 3.6, OSD1_HOME_X: -1 }
   expect(Object.fromEntries(parseParams(source))).toEqual(params)
-  expect(writeParams(source, new Map(), 'all')).toBe(source)
+  expect(writeParams(source, new Map())).toBe(source)
 
   const changes = new Map([
     ['OSD1_HOME_X', 12],
     ['OSD4_FLAP_EN', 1],
   ])
-  const all = writeParams(source, changes, 'all')
+  const all = writeParams(source, changes)
   expect(Object.fromEntries(parseParams(all))).toEqual({
     ...params,
     OSD1_HOME_X: 12,
     OSD4_FLAP_EN: 1,
   })
-  expect(parseParams(writeParams(source, changes, 'osd')).has('ARMING_REQUIRE')).toBe(false)
-  expect([...parseParams(writeParams(source, changes, 'changes'))]).toEqual([...changes])
+  expect(parseParams(writeParams(source, changes, isOsdParam)).has('ARMING_REQUIRE')).toBe(false)
+  expect([...parseParams(writeParams(source, changes, (name) => changes.has(name)))]).toEqual([
+    ...changes,
+  ])
+})
+
+test('written values become the source, and undo gives the values before', () => {
+  const history = {
+    past: [new Map(), new Map([['A', 10]])],
+    present: new Map([
+      ['A', 10],
+      ['B', 5],
+    ]),
+    future: [],
+  }
+  const result = acceptChanges('A,0\nB,1\n', history, new Map([['A', 10]]))
+  expect(result.source).toBe('A,10\nB,1\n')
+  expect(result.history).toEqual({
+    past: [new Map([['A', 0]]), new Map()],
+    present: new Map([['B', 5]]),
+    future: [],
+  })
 })

@@ -25,3 +25,21 @@ test('a parameter file is unpacked', () => {
 test('the beginning of a parameter file is unpacked', () => {
   expect(readParamFile(FILE.subarray(0, 25)).params.size).toBe(1)
 })
+
+test('default values are unpacked', () => {
+  const { params, defaults } = readParamFile(
+    new Uint8Array([
+      ...[0x1c, 0x67, 2, 0, 2, 0],
+      ...[0x12, 0x40, ...text('ALT_X'), 0x2c, 1, 0xff, 0xff],
+      ...[1, 0x04, ...text('Y'), 7],
+    ]),
+  )
+  expect([...params]).toEqual([
+    ['ALT_X', 300],
+    ['ALT_Y', 7],
+  ])
+  expect([...defaults!]).toEqual([
+    ['ALT_X', -1],
+    ['ALT_Y', 7],
+  ])
+})

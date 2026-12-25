@@ -1,5 +1,6 @@
 const HEADER_LENGTH = 6
 const MAGIC = 0x671b
+const MAGIC_WITH_DEFAULTS = 0x671c
 
 const TYPES: Record<number, { size: number; read: (view: DataView, at: number) => number }> = {
   1: { size: 1, read: (view, at) => view.getInt8(at) },
@@ -24,7 +25,9 @@ export function shorten(value: number) {
 export function readParamFile(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const params = new Map<string, number>()
-  if (bytes.length < HEADER_LENGTH || view.getUint16(0, true) !== MAGIC) return { params, count: 0 }
+  const magic = bytes.length < HEADER_LENGTH ? 0 : view.getUint16(0, true)
+  const defaults = magic === MAGIC_WITH_DEFAULTS ? new Map<string, number>() : undefined
+  if (magic !== MAGIC && !defaults) return { params, defaults, count: 0 }
 
   let name = ''
   let at = HEADER_LENGTH
@@ -37,10 +40,15 @@ export function readParamFile(bytes: Uint8Array) {
     const type = TYPES[bytes[at] & 0x0f]
     const shared = bytes[at + 1] & 0x0f
     const valueAt = at + 3 + (bytes[at + 1] >> 4)
-    if (!type || valueAt + type.size > bytes.length) break
+    // The default comes after the value when they are different.
+    const hasDefault = bytes[at] >> 4 !== 0
+    const end = valueAt + (type?.size ?? 0) * (hasDefault ? 2 : 1)
+    if (!type || end > bytes.length) break
     name = name.slice(0, shared) + String.fromCharCode(...bytes.subarray(at + 2, valueAt))
-    params.set(name, type.read(view, valueAt))
-    at = valueAt + type.size
+    const value = type.read(view, valueAt)
+    params.set(name, value)
+    defaults?.set(name, hasDefault ? type.read(view, valueAt + type.size) : value)
+    at = end
   }
-  return { params, count: view.getUint16(2, true) }
+  return { params, defaults, count: view.getUint16(2, true) }
 }

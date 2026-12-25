@@ -1,9 +1,9 @@
 import { startHistory, type History } from '../history'
-import { createRecent, type RecentItem, type Save } from '../recent'
+import { createRecent, type RecentItem } from '../recent'
 import type { Params } from './params'
 
 /** A parameter file with the changes made here. */
-export interface Layout {
+export interface ParamFile {
   name: string
   /** The text of the opened file. */
   source: string
@@ -11,39 +11,52 @@ export interface Layout {
   isNew: boolean
   /** Each state has the values that differ from the source. */
   history: History<Params>
+  /** Read from a flight controller, so written values are not changes anymore. */
+  isDevice?: boolean
+  /** Known only when a flight controller has sent them. */
+  defaults?: Params
 }
 
-interface StoredLayout extends Omit<Layout, 'history'> {
+interface StoredFile extends Omit<ParamFile, 'history'> {
   history?: History<Params>
   savedAt: number
 }
 
-export type SaveLayout = Save<Layout>
+function createParamRecent(database: string, storeName: string) {
+  const recent = createRecent<ParamFile, StoredFile, Omit<RecentItem, 'id'>>({
+    database,
+    storeName,
+    pack: async ({ name, source, isNew, isDevice, history, defaults }) => ({
+      name,
+      source,
+      isNew,
+      ...(isDevice && { isDevice }),
+      ...(defaults && { defaults }),
+      ...(history.past.length + history.future.length > 0 && { history }),
+    }),
+    content: ({ source }) => new TextEncoder().encode(source).buffer,
+    isEdited: ({ history }) => history !== undefined,
+    toItem: ({ name, savedAt, isNew, history }) => ({
+      name,
+      savedAt,
+      isWork: isNew || history !== undefined,
+    }),
+    isSame: (a, b) => a.history === b.history && a.name === b.name,
+  })
 
-const recent = createRecent<Layout, StoredLayout, Omit<RecentItem, 'id'>>({
-  database: 'osd-editor-layouts',
-  storeName: 'recent-layouts',
-  pack: async ({ name, source, isNew, history }) => ({
-    name,
-    source,
-    isNew,
-    ...(history.past.length + history.future.length > 0 && { history }),
-  }),
-  content: ({ source }) => new TextEncoder().encode(source).buffer,
-  isEdited: ({ history }) => history !== undefined,
-  toItem: ({ name, savedAt, isNew, history }) => ({
-    name,
-    savedAt,
-    isWork: isNew || history !== undefined,
-  }),
-  isSame: (a, b) => a.history === b.history && a.name === b.name,
-})
-
-export const { createAutosave, list: listRecent, remove: removeRecent } = recent
-
-export async function loadRecent(id: string): Promise<(Layout & { id: string }) | null> {
-  const stored = await recent.load(id)
-  if (!stored) return null
-  const { name, source, isNew, history = startHistory<Params>(new Map()) } = stored
-  return { id, name, source, isNew, history }
+  return {
+    ...recent,
+    async load(id: string): Promise<ParamFile | null> {
+      const stored = await recent.load(id)
+      if (!stored) return null
+      const { name, source, isNew, defaults, history = startHistory<Params>(new Map()) } = stored
+      const isDevice = stored.isDevice ?? defaults !== undefined
+      return { name, source, isNew, isDevice, history, defaults }
+    },
+  }
 }
+
+export type ParamRecent = ReturnType<typeof createParamRecent>
+
+export const recentLayouts = createParamRecent('osd-editor-layouts', 'recent-layouts')
+export const recentParams = createParamRecent('osd-editor-params', 'recent-params')

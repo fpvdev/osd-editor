@@ -14,7 +14,7 @@ interface RecentListProps<Item extends RecentItem> {
   disabled?: boolean
   /** These functions must stay the same between renders. */
   list: () => Promise<Item[]>
-  remove: (id: string) => Promise<void>
+  remove?: (id: string) => Promise<void>
   details?: (item: Item) => (string | undefined)[]
   onOpen: (id: string) => void
 }
@@ -36,7 +36,7 @@ export function RecentList<Item extends RecentItem>(props: RecentListProps<Item>
 
   const forget = (id: string) => {
     setItems((current) => current.filter((item) => item.id !== id))
-    remove(id).catch(() => {})
+    remove?.(id).catch(() => {})
   }
 
   if (items.length === 0) return null
@@ -60,16 +60,18 @@ export function RecentList<Item extends RecentItem>(props: RecentListProps<Item>
                 </span>
               </span>
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove ${item.name} from recent`}
-              title="Remove from recent"
-              className="absolute inset-y-0 right-1.5 my-auto text-muted-foreground"
-              onClick={() => forget(item.id)}
-            >
-              <XIcon />
-            </Button>
+            {remove && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove ${item.name} from recent`}
+                title="Remove from recent"
+                className="absolute inset-y-0 right-1.5 my-auto text-muted-foreground"
+                onClick={() => forget(item.id)}
+              >
+                <XIcon />
+              </Button>
+            )}
           </li>
         ))}
       </ul>

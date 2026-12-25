@@ -1,6 +1,7 @@
 import { Redirect, Route, Router, Switch } from 'wouter'
 import { ArdupilotSection } from '@/components/ardupilot-section'
 import { FontSection } from '@/components/font-section'
+import { ParamsSection } from '@/components/params-section'
 import { StartPage } from '@/components/start-page'
 import { useHashRoute } from '@/hooks/use-hash-route'
 import { SECTIONS } from '@/lib/sections'
@@ -17,6 +18,9 @@ export default function App() {
         </Route>
         <Route path={`${SECTIONS.ardupilot.path}/*?`}>
           <ArdupilotSection />
+        </Route>
+        <Route path={`${SECTIONS.params.path}/*?`}>
+          <ParamsSection />
         </Route>
         <Route path="/">
           {() => (hasSharedFont() ? <Redirect to={SECTIONS.font.path} replace /> : <StartPage />)}
