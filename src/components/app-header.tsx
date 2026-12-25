@@ -15,11 +15,13 @@ interface AppHeaderProps {
   onHome?: () => void
   /** Makes the name of the section a button that leads to its start page. */
   onSection?: () => void
+  /** Uses the whole width of the window. */
+  isWide?: boolean
   children?: ReactNode
 }
 
 export function AppHeader(props: AppHeaderProps) {
-  const { section, title, badge, onRename, onHome, onSection, children } = props
+  const { section, title, badge, onRename, onHome, onSection, isWide, children } = props
 
   useEffect(() => {
     document.title = `${section ?? 'OSD Editor'} - FPVdev`
@@ -42,7 +44,9 @@ export function AppHeader(props: AppHeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
+      <div
+        className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6', !isWide && 'max-w-7xl')}
+      >
         {onHome ? (
           <button
             type="button"

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import {
   AlignCenterHorizontalIcon,
   AlignCenterVerticalIcon,
@@ -6,12 +6,14 @@ import {
   AlignEndVerticalIcon,
   AlignStartHorizontalIcon,
   AlignStartVerticalIcon,
-  ArrowDownIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  EyeOffIcon,
   SearchIcon,
   TriangleAlertIcon,
+  type LucideIcon,
 } from 'lucide-react'
 import { NumberField } from '@/components/number-field'
 import { Button } from '@/components/ui/button'
@@ -30,21 +32,62 @@ import {
 import { elementOf, type Params } from '@/lib/ardupilot/params'
 import { cn } from '@/lib/utils'
 
-const ALIGNMENTS = [
-  { label: 'Align left', icon: AlignStartVerticalIcon, axis: 'x', edge: 'start' },
-  { label: 'Center horizontally', icon: AlignCenterVerticalIcon, axis: 'x', edge: 'center' },
-  { label: 'Align right', icon: AlignEndVerticalIcon, axis: 'x', edge: 'end' },
-  { label: 'Align top', icon: AlignStartHorizontalIcon, axis: 'y', edge: 'start' },
-  { label: 'Center vertically', icon: AlignCenterHorizontalIcon, axis: 'y', edge: 'center' },
-  { label: 'Align bottom', icon: AlignEndHorizontalIcon, axis: 'y', edge: 'end' },
+const AXES = [
+  {
+    axis: 'x',
+    name: 'X',
+    label: 'Column',
+    max: MAX_COLUMN,
+    back: { label: 'Move left', icon: ChevronLeftIcon, step: [-1, 0] },
+    forward: { label: 'Move right', icon: ChevronRightIcon, step: [1, 0] },
+    alignments: [
+      { label: 'Align left', icon: AlignStartVerticalIcon, edge: 'start' },
+      { label: 'Center horizontally', icon: AlignCenterVerticalIcon, edge: 'center' },
+      { label: 'Align right', icon: AlignEndVerticalIcon, edge: 'end' },
+    ],
+  },
+  {
+    axis: 'y',
+    name: 'Y',
+    label: 'Row',
+    max: MAX_ROW,
+    back: { label: 'Move up', icon: ChevronUpIcon, step: [0, -1] },
+    forward: { label: 'Move down', icon: ChevronDownIcon, step: [0, 1] },
+    alignments: [
+      { label: 'Align top', icon: AlignStartHorizontalIcon, edge: 'start' },
+      { label: 'Center vertically', icon: AlignCenterHorizontalIcon, edge: 'center' },
+      { label: 'Align bottom', icon: AlignEndHorizontalIcon, edge: 'end' },
+    ],
+  },
 ] as const
 
-const ARROWS = [
-  { label: 'Move left', icon: ArrowLeftIcon, step: [-1, 0] },
-  { label: 'Move right', icon: ArrowRightIcon, step: [1, 0] },
-  { label: 'Move up', icon: ArrowUpIcon, step: [0, -1] },
-  { label: 'Move down', icon: ArrowDownIcon, step: [0, 1] },
-] as const
+const SEGMENTS =
+  'flex h-8 items-stretch overflow-hidden rounded-lg border dark:border-input dark:bg-input/30'
+
+interface SegmentButtonProps {
+  label: string
+  title?: string
+  icon: LucideIcon
+  className?: string
+  onClick: () => void
+}
+
+function SegmentButton({ label, title, icon: Icon, className, onClick }: SegmentButtonProps) {
+  return (
+    <Button
+      variant="ghost"
+      aria-label={label}
+      title={title ?? label}
+      onClick={onClick}
+      className={cn(
+        'h-full rounded-none border-0 px-0 text-muted-foreground focus-visible:ring-inset',
+        className,
+      )}
+    >
+      <Icon />
+    </Button>
+  )
+}
 
 function problemOf({ isCut, overlaps }: Measure) {
   const problems = [
@@ -86,9 +129,9 @@ export function ElementPanel(props: ElementPanelProps) {
 
   return (
     <div className="flex min-h-0 flex-col gap-3 text-sm">
-      <div className="min-h-35 shrink-0 space-y-2 rounded-lg border p-3">
+      <div className="flex min-h-37 shrink-0 flex-col gap-3 rounded-lg border p-3">
         {selected.length === 0 ? (
-          <p className="text-pretty text-muted-foreground">
+          <p className="m-auto max-w-60 text-center text-pretty text-muted-foreground">
             Drag an element on the screen. Hold Shift or draw a frame to select several.
           </p>
         ) : (
@@ -98,62 +141,72 @@ export function ElementPanel(props: ElementPanelProps) {
                 <h2 className="truncate font-medium">
                   {single ? ELEMENT_LABELS[selected[0]] : `${selected.length} elements`}
                 </h2>
-                {single && (
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    OSD{screen}_{single.id}
-                  </p>
-                )}
+                <p className="truncate text-xs text-muted-foreground">
+                  {single ? (
+                    <span className="font-mono">
+                      OSD{screen}_{single.id}
+                    </span>
+                  ) : (
+                    'Move or align them together'
+                  )}
+                </p>
               </div>
-              <Button variant="outline" size="sm" onClick={() => onToggle(selected, false)}>
-                Hide
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Hide"
+                title="Hide from the screen"
+                onClick={() => onToggle(selected, false)}
+                className="-mt-1 -mr-1 text-muted-foreground"
+              >
+                <EyeOffIcon />
               </Button>
             </div>
-            <div className="flex items-center gap-2">
-              {single &&
-                (['X', 'Y'] as const).map((axis) => (
-                  <label key={axis} className="flex items-center gap-1.5 text-muted-foreground">
-                    {axis}
-                    <NumberField
-                      label={axis === 'X' ? 'Column' : 'Row'}
-                      value={axis === 'X' ? single.x : single.y}
-                      min={0}
-                      max={axis === 'X' ? MAX_COLUMN : MAX_ROW}
-                      className="h-7 w-11 px-1.5 text-center text-foreground tabular-nums"
-                      onChange={(value) => onPlace(selected[0], axis, value)}
+            <div className="grid grid-cols-2 gap-2">
+              {AXES.map(({ axis, name, label, max, back, forward, alignments }) => (
+                <Fragment key={axis}>
+                  <div className={SEGMENTS}>
+                    <SegmentButton
+                      {...back}
+                      className="w-9"
+                      onClick={() => onNudge([back.step[0], back.step[1]])}
                     />
-                  </label>
-                ))}
-              <div className="ml-auto flex">
-                {ARROWS.map(({ label, icon: Icon, step }) => (
-                  <Button
-                    key={label}
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={label}
-                    title={label}
-                    onClick={() => onNudge([step[0], step[1]])}
+                    <label className="flex min-w-0 flex-1 items-center justify-center gap-1 text-muted-foreground focus-within:bg-muted">
+                      {name}
+                      {single && (
+                        <NumberField
+                          label={label}
+                          value={single[axis]}
+                          min={0}
+                          max={max}
+                          className="h-full w-7 rounded-none border-0 bg-transparent px-0 text-center text-foreground tabular-nums focus-visible:ring-0 dark:bg-transparent"
+                          onChange={(value) => onPlace(selected[0], name, value)}
+                        />
+                      )}
+                    </label>
+                    <SegmentButton
+                      {...forward}
+                      className="w-9"
+                      onClick={() => onNudge([forward.step[0], forward.step[1]])}
+                    />
+                  </div>
+                  <div
+                    role="group"
+                    aria-label={single ? 'Align with the screen' : 'Align with each other'}
+                    className={SEGMENTS}
                   >
-                    <Icon />
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div
-              role="group"
-              aria-label={single ? 'Align with the screen' : 'Align with each other'}
-              className="-mx-1 flex justify-between"
-            >
-              {ALIGNMENTS.map(({ label, icon: Icon, axis, edge }) => (
-                <Button
-                  key={label}
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={label}
-                  title={`${label} ${single ? 'on the screen' : 'with each other'}`}
-                  onClick={() => onAlign(axis, edge)}
-                >
-                  <Icon />
-                </Button>
+                    {alignments.map(({ label, icon, edge }) => (
+                      <SegmentButton
+                        key={edge}
+                        label={label}
+                        title={`${label} ${single ? 'on the screen' : 'with each other'}`}
+                        icon={icon}
+                        className="flex-1"
+                        onClick={() => onAlign(axis, edge)}
+                      />
+                    ))}
+                  </div>
+                </Fragment>
               ))}
             </div>
             {problem && <p className="text-xs text-pretty text-destructive">{problem}</p>}
@@ -173,14 +226,14 @@ export function ElementPanel(props: ElementPanelProps) {
         />
       </div>
 
-      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
+      <div className="-mx-1 @container min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
         {groups.length === 0 && (
           <p className="text-muted-foreground">No elements match “{query.trim()}”.</p>
         )}
         {groups.map(({ label, ids }) => (
           <section key={label}>
             <h3 className="pb-1 text-xs text-muted-foreground">{label}</h3>
-            <ul>
+            <ul className="@md:grid @md:grid-cols-2 @md:gap-x-4">
               {ids.map((id) => {
                 const { isEnabled } = elementOf(params, screen, id)
                 const measure = measures.get(id)

@@ -1,9 +1,10 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import type { ElementId } from '@/lib/ardupilot/draw'
 import { PICTURE, type Area, type Display } from '@/lib/ardupilot/goggles'
 import { ELEMENT_LABELS } from '@/lib/ardupilot/labels'
 import type { Measures } from '@/lib/ardupilot/layout'
-import { cn } from '@/lib/utils'
+import { cn, IS_MAC } from '@/lib/utils'
 
 /** HDZero spreads texts of 30 columns over 50. */
 const STRETCH = 50 / 30
@@ -80,19 +81,21 @@ interface ScreenStageProps {
   onDrag: (step: [number, number]) => void
   onDrop: () => void
   onCancel: () => void
+  /** The content of the context menu for the selected elements. */
+  menu: ReactNode
   children: ReactNode
 }
 
 /** Lets the elements be selected and dragged over the picture. */
 export function ScreenStage(props: ScreenStageProps) {
-  const { display, hasGrid, hasCenter, measures, selection, children } = props
+  const { display, hasGrid, hasCenter, measures, selection, menu, children } = props
   const { onSelect, onDrag, onDrop, onCancel } = props
   const gesture = useRef<Gesture | null>(null)
   const [hovered, setHovered] = useState<ElementId | null>(null)
   const [frame, setFrame] = useState<Area | null>(null)
 
   /** In cells of the display, with fractions. */
-  const pointOf = (event: PointerEvent<HTMLElement>): Point => {
+  const pointOf = (event: MouseEvent<HTMLElement>): Point => {
     const bounds = event.currentTarget.getBoundingClientRect()
     const x = ((event.clientX - bounds.left) / bounds.width) * PICTURE.width
     const y = ((event.clientY - bounds.top) / bounds.height) * PICTURE.height
@@ -116,7 +119,8 @@ export function ScreenStage(props: ScreenStageProps) {
   }
 
   const start = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return
+    const isMenuClick = IS_MAC && event.ctrlKey
+    if (event.button !== 0 || isMenuClick) return
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = pointOf(event)
@@ -188,63 +192,77 @@ export function ScreenStage(props: ScreenStageProps) {
     onCancel()
   }
 
+  /** A long touch or a key opens the menu for what is already selected. */
+  const selectForMenu = (event: MouseEvent<HTMLElement>) => {
+    if (event.button !== 2 && !event.ctrlKey) return
+    const hit = elementAt(pointOf(event))
+    if (!hit) onSelect(new Set())
+    else if (!selection.has(hit)) onSelect(new Set([hit]))
+  }
+
   const isOverElement = hovered !== null && measures.has(hovered)
   return (
-    <div
-      tabIndex={0}
-      role="application"
-      aria-label="OSD screen. Drag the elements or move the selected ones with the arrow keys."
-      onPointerDown={start}
-      onPointerMove={move}
-      onPointerUp={finish}
-      onPointerCancel={cancel}
-      onPointerLeave={() => setHovered(null)}
-      className={cn(
-        'relative aspect-video w-full touch-none rounded-lg outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50',
-        isOverElement && 'cursor-move',
-      )}
-    >
-      {children}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
-        <Guides display={display} hasGrid={hasGrid} hasCenter={hasCenter} />
-        {[...measures].map(([id, { shown, overlaps }]) => {
-          const isSelected = selection.has(id)
-          const isNamed = id === hovered || (isSelected && selection.size === 1)
-          if (!shown || (!isNamed && !isSelected && overlaps.size === 0)) return null
-          return (
-            <div
-              key={id}
-              className={cn(
-                'absolute rounded-[3px] border',
-                isSelected
-                  ? 'border-primary bg-primary/10'
-                  : overlaps.size > 0
-                    ? 'border-dashed border-destructive'
-                    : 'border-white/70',
-              )}
-              style={boxStyle(display, shown)}
-            >
-              {isNamed && (
-                <span
+    <ContextMenu modal={false} onOpenChange={(isOpen) => isOpen && cancel()}>
+      <ContextMenuTrigger asChild>
+        <div
+          tabIndex={0}
+          role="application"
+          aria-label="OSD screen. Drag the elements or move the selected ones with the arrow keys."
+          onPointerDown={start}
+          onPointerMove={move}
+          onPointerUp={finish}
+          onPointerCancel={cancel}
+          onPointerLeave={() => setHovered(null)}
+          onContextMenu={selectForMenu}
+          className={cn(
+            'relative aspect-video w-full touch-none rounded-lg outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50',
+            isOverElement && 'cursor-move',
+          )}
+        >
+          {children}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
+            <Guides display={display} hasGrid={hasGrid} hasCenter={hasCenter} />
+            {[...measures].map(([id, { shown, overlaps }]) => {
+              const isSelected = selection.has(id)
+              const isNamed = id === hovered || (isSelected && selection.size === 1)
+              if (!shown || (!isNamed && !isSelected && overlaps.size === 0)) return null
+              return (
+                <div
+                  key={id}
                   className={cn(
-                    'absolute rounded bg-black/75 px-1.5 py-0.5 text-xs whitespace-nowrap text-white',
-                    shown.y < 2 ? 'top-full mt-1' : 'bottom-full mb-1',
-                    shown.x > display.columns / 2 ? 'right-0' : 'left-0',
+                    'absolute rounded-[3px] border',
+                    isSelected
+                      ? 'border-primary bg-primary/10'
+                      : overlaps.size > 0
+                        ? 'border-dashed border-destructive'
+                        : 'border-white/70',
                   )}
+                  style={boxStyle(display, shown)}
                 >
-                  {ELEMENT_LABELS[id]}
-                </span>
-              )}
-            </div>
-          )
-        })}
-        {frame && (
-          <div
-            className="absolute border border-primary bg-primary/10"
-            style={boxStyle(display, frame)}
-          />
-        )}
-      </div>
-    </div>
+                  {isNamed && (
+                    <span
+                      className={cn(
+                        'absolute rounded bg-black/75 px-1.5 py-0.5 text-xs whitespace-nowrap text-white',
+                        shown.y < 2 ? 'top-full mt-1' : 'bottom-full mb-1',
+                        shown.x > display.columns / 2 ? 'right-0' : 'left-0',
+                      )}
+                    >
+                      {ELEMENT_LABELS[id]}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+            {frame && (
+              <div
+                className="absolute border border-primary bg-primary/10"
+                style={boxStyle(display, frame)}
+              />
+            )}
+          </div>
+        </div>
+      </ContextMenuTrigger>
+      {menu}
+    </ContextMenu>
   )
 }

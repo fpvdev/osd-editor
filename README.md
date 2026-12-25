@@ -31,7 +31,7 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 - **Drag elements** with the mouse or move them with the arrow keys, one by one or in groups, with undo and redo
 - **Align** an element with the screen, or several elements with each other, over an optional grid and center lines
 - **Find problems**: elements that overlap or do not fit the goggles
-- **Copy a screen** to another one or fit it to another grid
+- **Copy** elements or a whole screen to another screen, or fit a screen to another grid
 - **Change** units, warnings, symbols and other OSD settings
 - **Preview with your font** from a file, a link or the recent fonts
 - **Export** the OSD parameters, only the changes, or the whole file

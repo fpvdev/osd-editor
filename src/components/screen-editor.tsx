@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
 import {
+  ClipboardPasteIcon,
+  CopyIcon,
   DownloadIcon,
+  EyeOffIcon,
   Grid3x3Icon,
   InfoIcon,
   PauseIcon,
@@ -21,6 +24,11 @@ import { ScreenCanvas } from '@/components/screen-canvas'
 import { ScreenOptions } from '@/components/screen-options'
 import { ScreenStage } from '@/components/screen-stage'
 import { Button } from '@/components/ui/button'
+import {
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuShortcut,
+} from '@/components/ui/context-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
@@ -29,7 +37,7 @@ import { ViewFontDialog } from '@/components/view-font-dialog'
 import { canConnect, type FlightControllerState } from '@/hooks/use-flight-controller'
 import { useLayout, type Changes } from '@/hooks/use-layout'
 import { useStoredChoice, useStoredText } from '@/hooks/use-stored-choice'
-import { isDialogOpen } from '@/hooks/use-undo-keys'
+import { isDialogOpen, isTyping } from '@/hooks/use-undo-keys'
 import { useViewFont } from '@/hooks/use-view-font'
 import type { ElementId } from '@/lib/ardupilot/draw'
 import { SCENES, type SceneId } from '@/lib/ardupilot/flight'
@@ -53,10 +61,11 @@ import {
   moveElements,
   type Measures,
 } from '@/lib/ardupilot/layout'
-import { param, SCREENS } from '@/lib/ardupilot/params'
+import { elementOf, param, SCREENS } from '@/lib/ardupilot/params'
 import type { Layout } from '@/lib/ardupilot/recent'
 import { SECTIONS } from '@/lib/sections'
 import { FIRMWARES, type Firmware } from '@/lib/symbols'
+import { cn, IS_MAC } from '@/lib/utils'
 
 const NO_SELECTION: Set<ElementId> = new Set()
 
@@ -67,7 +76,9 @@ const NUDGES: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 }
 /** They use the keys on their own. */
-const CONTROLS = 'input, textarea, [role="tab"], [role="combobox"], [role="listbox"]'
+const CONTROLS = '[role="tab"], [role="combobox"], [role="listbox"], [role="menu"]'
+
+const shortcut = (key: string) => (IS_MAC ? `⌘${key}` : `Ctrl+${key}`)
 
 const nameOf = (firmware: Firmware) => FIRMWARES.find(({ id }) => id === firmware)?.label
 const listNames = (ids: ElementId[]) => ids.map((id) => ELEMENT_LABELS[id].toLowerCase()).join(', ')
@@ -82,6 +93,9 @@ const outsideResolution = (measures: Measures, resolution: number) => {
     )
     .map(([id]) => id)
 }
+
+/** The picture is as wide as its height allows, with a few lines of notes under it. */
+const PICTURE_WIDTH = 'lg:[--picture:max(28rem,(100svh-12.125rem)*16/9)]'
 
 const PRESSED = 'aria-pressed:border-primary/50 aria-pressed:text-primary'
 
@@ -114,6 +128,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const [selected, setSelected] = useState(NO_SELECTION)
+  const [copied, setCopied] = useState<{ id: ElementId; x: number; y: number }[]>([])
   const [dragged, setDragged] = useState<Changes | null>(null)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [exported, setExported] = useState(history)
@@ -168,20 +183,39 @@ export function ScreenEditor(props: ScreenEditorProps) {
     }
   }
 
+  const hide = () => toggle([...selection], false)
+  const copy = () =>
+    setCopied([...selection].map((id) => ({ ...elementOf(params, screen, id), id })))
+  const paste = () => {
+    apply(
+      copied.flatMap(({ id, x, y }): [string, number][] => [
+        [`OSD${screen}_${id}_EN`, 1],
+        [`OSD${screen}_${id}_X`, x],
+        [`OSD${screen}_${id}_Y`, y],
+      ]),
+    )
+    setSelected(new Set(copied.map(({ id }) => id)))
+  }
+
   const drop = () => {
     if (dragged) apply(dragged)
     setDragged(null)
   }
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    const isInControl = event.target instanceof Element && event.target.closest(CONTROLS)
-    if (event.defaultPrevented || isInControl || isDialogOpen()) return
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+    if (event.defaultPrevented || isTyping(event.target) || isDialogOpen()) return
+    if (event.metaKey || event.ctrlKey) {
+      const key = event.key.toLowerCase()
+      const hasText = !window.getSelection()?.isCollapsed
+      if (key === 'a') setSelected(new Set(measures.keys()))
+      else if (key === 'c' && selection.size > 0 && !hasText) copy()
+      else if (key === 'v' && copied.length > 0) paste()
+      else return
       event.preventDefault()
-      setSelected(new Set(measures.keys()))
       return
     }
-    if (event.metaKey || event.ctrlKey || event.altKey || selection.size === 0) return
+    const isInControl = event.target instanceof Element && event.target.closest(CONTROLS)
+    if (event.altKey || isInControl || selection.size === 0) return
     const direction = NUDGES[event.key]
     if (direction) {
       event.preventDefault()
@@ -189,7 +223,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
       nudge([direction[0] * distance, direction[1] * distance])
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
-      toggle([...selection], false)
+      hide()
     } else if (event.key === 'Escape') {
       setDragged(null)
       setSelected(NO_SELECTION)
@@ -229,6 +263,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
         onRename={onRename}
         onHome={onHome}
         onSection={onSection}
+        isWide
       >
         <UndoButtons canUndo={canUndo} canRedo={canRedo} onStep={step} />
         <HeaderButton label="Font" icon={<TypeIcon />} onClick={() => setDialog('font')} />
@@ -247,7 +282,12 @@ export function ScreenEditor(props: ScreenEditorProps) {
           onClick={() => setDialog('export')}
         />
       </AppHeader>
-      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+      <main
+        className={cn(
+          'mx-auto px-4 py-4 sm:px-6 lg:max-w-[calc(var(--picture)+38.5rem)]',
+          PICTURE_WIDTH,
+        )}
+      >
         {children}
         <div className="flex flex-wrap items-center gap-3 pb-4">
           <Tabs value={String(screen)} onValueChange={(value) => setScreen(Number(value))}>
@@ -322,7 +362,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 lg:grid lg:gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+        <div className="flex flex-col gap-3 lg:grid lg:gap-6 lg:grid-cols-[minmax(0,var(--picture))_minmax(19rem,1fr)] lg:items-start">
           <div className="top-18 max-lg:contents lg:sticky lg:space-y-3">
             <div className="relative -mx-4 bg-background px-4 max-lg:tall:sticky max-lg:top-14 max-lg:z-20 max-lg:py-2">
               <ScreenStage
@@ -335,6 +375,25 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 onDrag={(distance) => setDragged(moveBy(distance))}
                 onDrop={drop}
                 onCancel={() => setDragged(null)}
+                menu={
+                  <ContextMenuContent>
+                    <ContextMenuItem disabled={selection.size === 0} onSelect={copy}>
+                      <CopyIcon />
+                      Copy
+                      <ContextMenuShortcut>{shortcut('C')}</ContextMenuShortcut>
+                    </ContextMenuItem>
+                    <ContextMenuItem disabled={copied.length === 0} onSelect={paste}>
+                      <ClipboardPasteIcon />
+                      Paste
+                      <ContextMenuShortcut>{shortcut('V')}</ContextMenuShortcut>
+                    </ContextMenuItem>
+                    <ContextMenuItem disabled={selection.size === 0} onSelect={hide}>
+                      <EyeOffIcon />
+                      Hide
+                      <ContextMenuShortcut>{IS_MAC ? '⌫' : 'Del'}</ContextMenuShortcut>
+                    </ContextMenuItem>
+                  </ContextMenuContent>
+                }
               >
                 {viewFont.font ? (
                   <ScreenCanvas
@@ -383,7 +442,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
             )}
           </div>
 
-          <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-8.625rem)] lg:max-h-[50rem] lg:flex-col [&>*]:lg:h-full">
+          <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-8.625rem)] lg:flex-col [&>*]:lg:h-full">
             <ElementPanel
               params={shownParams}
               screen={screen}
