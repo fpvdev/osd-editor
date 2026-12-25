@@ -22,7 +22,7 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
     return (
       <Input
         autoFocus
-        aria-label="Font name"
+        aria-label="Name"
         maxLength={MAX_LENGTH}
         value={draft}
         onFocus={(event) => event.target.select()}

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { CircleAlertIcon, ExternalLinkIcon } from 'lucide-react'
+import { CircleAlertIcon } from 'lucide-react'
 import { Redirect, useLocation } from 'wouter'
-import { AppHeader } from '@/components/app-header'
 import { FontChoiceDialog } from '@/components/font-choice-dialog'
 import { FontEditor, type SaveState } from '@/components/font-editor'
-import { GitHubIcon } from '@/components/github-icon'
 import { OpenFont } from '@/components/open-font'
+import { StartHeader } from '@/components/start-header'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -18,10 +17,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useFontChoice } from '@/hooks/use-font-choice'
-import { isDialogOpen } from '@/hooks/use-font-history'
+import { isDialogOpen } from '@/hooks/use-undo-keys'
 import { startHistory } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
 import { createAutosave, loadRecent, type FontDocument } from '@/lib/font/recent'
@@ -29,7 +27,6 @@ import { FontError } from '@/lib/font/types'
 import { SECTIONS } from '@/lib/sections'
 import { guessFirmware } from '@/lib/symbols'
 
-const REPOSITORY = 'https://github.com/fpvdev/osd-editor'
 const { label, path: START_PATH } = SECTIONS.font
 const EDITOR_PATH = `${START_PATH}/edit`
 const URL_PARAM = 'url'
@@ -201,7 +198,8 @@ export function FontSection() {
           saveState={saveState}
           onChange={save}
           onRename={(name) => setOpened({ ...opened, name })}
-          onHome={() => confirmLeave(goToStart)}
+          onHome={() => confirmLeave(() => navigate('/?'))}
+          onSection={() => confirmLeave(goToStart)}
           onRiskChange={setIsAtRisk}
         >
           {notice}
@@ -209,26 +207,9 @@ export function FontSection() {
       ) : (
         <>
           {isEditorAddress && <Redirect to={loading ? START_PATH : `${START_PATH}?`} replace />}
-          <AppHeader section={label}>
+          <StartHeader section={label}>
             {loading && <Spinner aria-label="Loading font" />}
-            <Button
-              variant="ghost"
-              className="-mr-2 px-2 font-normal text-muted-foreground"
-              asChild
-            >
-              <a
-                href={REPOSITORY}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Source code on GitHub"
-                title="Source code on GitHub"
-              >
-                <GitHubIcon />
-                <span className="max-sm:hidden">GitHub</span>
-                <ExternalLinkIcon className="size-3.5 max-sm:hidden" />
-              </a>
-            </Button>
-          </AppHeader>
+          </StartHeader>
           <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
             {notice}
             <OpenFont

@@ -3,21 +3,26 @@ import { EditableTitle } from '@/components/editable-title'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
+const LINK =
+  'cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+
 interface AppHeaderProps {
-  section: string
+  section?: string
   title?: string
   badge?: string
   onRename?: (title: string) => void
-  /** Makes the logo a button. */
+  /** Makes the logo a button that leads to the choice of a tool. */
   onHome?: () => void
+  /** Makes the name of the section a button that leads to its start page. */
+  onSection?: () => void
   children?: ReactNode
 }
 
 export function AppHeader(props: AppHeaderProps) {
-  const { section, title, badge, onRename, onHome, children } = props
+  const { section, title, badge, onRename, onHome, onSection, children } = props
 
   useEffect(() => {
-    document.title = `${section} - FPVdev`
+    document.title = `${section ?? 'OSD Editor'} - FPVdev`
   }, [section])
 
   const logo = (
@@ -28,10 +33,11 @@ export function AppHeader(props: AppHeaderProps) {
         alt="FPVdev"
         className={cn('h-[26px] w-[130px]', title && 'max-sm:hidden')}
       />
-      <span className={cn('text-sm text-muted-foreground', title && 'hidden xl:inline')}>
-        {section}
-      </span>
     </>
+  )
+  const sectionClass = cn(
+    'shrink-0 text-sm text-muted-foreground',
+    title ? 'hidden xl:inline' : 'max-[359px]:hidden',
   )
 
   return (
@@ -40,15 +46,27 @@ export function AppHeader(props: AppHeaderProps) {
         {onHome ? (
           <button
             type="button"
-            aria-label="Back to the start page"
-            title="Back to the start page"
+            aria-label="Choose another tool"
+            title="Choose another tool"
             onClick={onHome}
-            className="flex shrink-0 cursor-pointer items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className={cn('shrink-0', LINK)}
           >
             {logo}
           </button>
         ) : (
-          <div className="flex shrink-0 items-center gap-3">{logo}</div>
+          <div className="shrink-0">{logo}</div>
+        )}
+        {section && onSection ? (
+          <button
+            type="button"
+            title="Back to the start page"
+            onClick={onSection}
+            className={cn(sectionClass, LINK, 'transition-colors hover:text-foreground')}
+          >
+            {section}
+          </button>
+        ) : (
+          section && <span className={sectionClass}>{section}</span>
         )}
         {title && onRename && (
           <>

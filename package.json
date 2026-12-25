@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "update-icons": "node scripts/update-icons.ts",
+    "update-osd-reference": "node scripts/update-osd-reference.ts",
     "update-symbols": "node scripts/update-symbols.ts"
   },
   "dependencies": {
@@ -44,6 +45,6 @@
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
-  "license": "MIT",
-  "description": "Browser editor for HD FPV OSD fonts"
+  "license": "GPL-3.0-or-later",
+  "description": "Browser editor for HD FPV OSD fonts and ArduPilot OSD screens"
 }

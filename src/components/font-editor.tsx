@@ -5,11 +5,9 @@ import {
   DownloadIcon,
   PauseIcon,
   PlayIcon,
-  Redo2Icon,
   SearchIcon,
   ShapesIcon,
   TypeIcon,
-  Undo2Icon,
 } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
 import { CopyDialog } from '@/components/copy-dialog'
@@ -18,6 +16,7 @@ import { FirmwareSelect } from '@/components/firmware-select'
 import { GlyphGrid } from '@/components/glyph-grid'
 import { GlyphInspector } from '@/components/glyph-inspector'
 import { GraphicsDialog } from '@/components/graphics-dialog'
+import { HeaderButton, UndoButtons } from '@/components/header-buttons'
 import { OsdPreview } from '@/components/osd-preview'
 import { PictureDialog } from '@/components/picture-dialog'
 import { TextDialog } from '@/components/text-dialog'
@@ -77,22 +76,6 @@ const FORMAT_LABELS: Record<FontFormat, string> = {
 
 type OpenDialog = 'text' | 'graphics' | 'picture' | 'copy' | 'copy-glyph' | 'export'
 
-interface HeaderButtonProps {
-  label: string
-  icon: ReactNode
-  variant?: 'default' | 'outline'
-  onClick: () => void
-}
-
-function HeaderButton({ label, icon, variant = 'outline', onClick }: HeaderButtonProps) {
-  return (
-    <Button variant={variant} size="sm" aria-label={label} title={label} onClick={onClick}>
-      {icon}
-      <span className="hidden lg:inline">{label}</span>
-    </Button>
-  )
-}
-
 export type SaveState = 'saving' | 'saved' | 'failed'
 
 interface FontEditorProps extends FontDocument {
@@ -102,12 +85,13 @@ interface FontEditorProps extends FontDocument {
   onChange: (font: FontDocument) => void
   onRename: (name: string) => void
   onHome: () => void
+  onSection: () => void
   /** Called with true while leaving the font would lose something. */
   onRiskChange: (isAtRisk: boolean) => void
 }
 
 export function FontEditor(props: FontEditorProps) {
-  const { name, children, saveState, onChange, onRename, onHome, onRiskChange } = props
+  const { name, children, saveState, onChange, onRename, onHome, onSection, onRiskChange } = props
   const { history, font, canUndo, canRedo, dispatch } = useFontHistory(props.history)
   const original = history.past[0] ?? font
   // A created font has no file until it is exported.
@@ -207,27 +191,9 @@ export function FontEditor(props: FontEditorProps) {
         badge={FORMAT_LABELS[font.format]}
         onRename={onRename}
         onHome={onHome}
+        onSection={onSection}
       >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Undo"
-          title="Undo"
-          disabled={!canUndo}
-          onClick={() => dispatch({ type: 'undo' })}
-        >
-          <Undo2Icon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Redo"
-          title="Redo"
-          disabled={!canRedo}
-          onClick={() => dispatch({ type: 'redo' })}
-        >
-          <Redo2Icon />
-        </Button>
+        <UndoButtons canUndo={canUndo} canRedo={canRedo} onStep={(type) => dispatch({ type })} />
         <HeaderButton label="Typeface" icon={<TypeIcon />} onClick={() => setDialog('text')} />
         <HeaderButton
           label="Graphics"

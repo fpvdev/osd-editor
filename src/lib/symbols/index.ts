@@ -108,9 +108,13 @@ export const formatHex = (code: number) => code.toString(16).toUpperCase().padSt
 export const glyphSymbols = (firmware: Firmware, index: number): GlyphSymbol[] =>
   SYMBOLS[firmware].get(symbolCode(firmware, index)) ?? []
 
+// INAV fonts have { | } in their ASCII places, and ArduPilot draws the compass with them.
+const INAV_BRACKETS = [0x7b, 0x7c, 0x7d]
+
 /** The ASCII character a glyph stands for, or null when the firmware draws an icon there. */
 export function glyphCharacter(firmware: Firmware, index: number): string | null {
   const code = symbolCode(firmware, index)
+  if (firmware === 'inav' && INAV_BRACKETS.includes(index)) return String.fromCharCode(index)
   if (code <= 0x20 || code >= 0x60) return null
   const character = String.fromCharCode(code)
   const isIcon = glyphSymbols(firmware, index).length > 0 && !/[0-9A-Z]/.test(character)

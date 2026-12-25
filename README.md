@@ -1,10 +1,12 @@
 <img src=".github/banner.svg" alt="FPVdev OSD Editor" width="100%">
 
-A browser app for HD FPV OSD fonts. It works with Walksnail Avatar, HDZero and wtfos fonts for Betaflight, INAV and ArduPilot. Everything runs locally, so your files are never uploaded.
+A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, and arranges ArduPilot OSD screens. Everything runs locally, so your files are never uploaded.
 
 **[Open the app](https://fpvdev.github.io/osd-editor/)**
 
 ## Features
+
+### OSD Font Editor
 
 - **Open** a font from a file or a ZIP archive, by drag and drop, or from a link
 - **Continue** later: fonts are saved in your browser as you edit, with undo and redo
@@ -20,6 +22,29 @@ A browser app for HD FPV OSD fonts. It works with Walksnail Avatar, HDZero and w
 - **Export** to Walksnail Avatar, HDZero and wtfos / HaloOS
 - Search glyphs by name, code or firmware constant
 - Share a font with `?url=<link to font>`
+
+### ArduPilot OSD Editor
+
+- **Open** a parameter file from Mission Planner, QGroundControl or MAVProxy, or start a new layout
+- **Connect a flight controller** over USB to read its screens and write only what you changed, with a check of each value and an optional backup
+- **See the screens** exactly as ArduPilot 4.7 draws them, on the grid of your goggles, in flight, with warnings and on the ground
+- **Drag elements** with the mouse or move them with the arrow keys, one by one or in groups, with undo and redo
+- **Align** an element with the screen, or several elements with each other, over an optional grid and center lines
+- **Find problems**: elements that overlap or do not fit the goggles
+- **Copy a screen** to another one or fit it to another grid
+- **Change** units, warnings, symbols and other OSD settings
+- **Preview with your font** from a file, a link or the recent fonts
+- **Export** the OSD parameters, only the changes, or the whole file
+- **Continue** later: layouts are saved in your browser as you edit
+
+| Goggles | Grid |
+| --- | --- |
+| DJI O3 / O4, Walksnail Avatar | 53 × 20 for any `OSDn_TXT_RES` |
+| DJI O3 / O4 with a UHD font | 60 × 22 |
+| HDZero | 30 × 16 or 50 × 18, by `OSDn_TXT_RES` |
+| wtfos | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` |
+
+USB works in Chrome, Edge and Firefox 151 or newer on a computer. Close Mission Planner and other programs that use the port, and remove the propellers. Nothing is written while the vehicle is armed.
 
 ## Installing a font on the goggles
 
@@ -63,6 +88,7 @@ npm run dev
 | `npm run lint` | Run the linter |
 | `npm run update-icons` | Rebuild the icon packs from the icon libraries |
 | `npm run update-symbols` | Refresh symbol codes from the firmware sources on GitHub |
+| `npm run update-osd-reference -- <path to ArduPilot>` | Draw test frames with the original ArduPilot code, needs a C++ compiler |
 
 Symbol codes come from [Betaflight](https://github.com/betaflight/betaflight/blob/master/src/main/drivers/osd_symbols.h), [INAV](https://github.com/iNavFlight/inav/blob/master/src/main/drivers/osd_symbols.h) and [ArduPilot](https://github.com/ArduPilot/ardupilot/blob/master/libraries/AP_OSD/AP_OSD_Backend.h). If ArduPilot is set to use Betaflight or INAV symbols in `MSP_OPTIONS`, pick that firmware in the editor.
 
@@ -74,6 +100,7 @@ Issues and pull requests are welcome. If a font does not open, please attach the
 
 ## Acknowledgements
 
+- [ArduPilot](https://github.com/ArduPilot/ardupilot), whose OSD code is ported here (GPL-3.0)
 - [msp-osd](https://github.com/fpv-wtf/msp-osd)
 - [hd_fpv_osd_font_tool](https://github.com/shellixyz/hd_fpv_osd_font_tool)
 - [hdzero-osd-font-library](https://github.com/hd-zero/hdzero-osd-font-library)
@@ -83,4 +110,4 @@ Fonts opened in the app belong to their authors and keep their own licenses.
 
 ## License
 
-[MIT](LICENSE)
+[GPL-3.0-or-later](LICENSE)
