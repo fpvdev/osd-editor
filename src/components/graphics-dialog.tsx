@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CompassSelect } from '@/components/compass-select'
 import { CrosshairSelect } from '@/components/crosshair-select'
-import { CheckField, ColorField, EffectField } from '@/components/fields'
+import { CheckField, EffectField } from '@/components/fields'
 import { HorizonSelect } from '@/components/horizon-select'
 import { IconPackSelect } from '@/components/icon-pack-select'
 import { LogoField } from '@/components/logo-field'
@@ -12,6 +12,7 @@ import {
   PreviewFooter,
   PreviewHeader,
 } from '@/components/preview-dialog'
+import type { StyleFieldProps } from '@/components/style-select'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useIconPack } from '@/hooks/use-icon-pack'
@@ -19,12 +20,12 @@ import { useLoadedFamily } from '@/hooks/use-loaded-family'
 import { useLoadedLogo } from '@/hooks/use-loaded-logo'
 import { usePreviewScreen } from '@/hooks/use-preview-screen'
 import { useSteps } from '@/hooks/use-steps'
-import type { CompassId } from '@/lib/edit/compasses'
-import type { CrosshairId } from '@/lib/edit/crosshairs'
+import type { CompassStyle } from '@/lib/edit/compasses'
+import type { CrosshairStyle } from '@/lib/edit/crosshairs'
 import type { Drawing, FontDesign, GraphicsDesign } from '@/lib/edit/design'
 import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
-import type { HorizonId } from '@/lib/edit/horizons'
-import type { IconPackId } from '@/lib/edit/icon-packs'
+import type { HorizonStyle } from '@/lib/edit/horizons'
+import type { IconStyle } from '@/lib/edit/icon-packs'
 import { isEmptyLogo, redrawLogo, type Logo } from '@/lib/edit/logo'
 import { redrawIcons, redrawMarks } from '@/lib/edit/redraw-graphics'
 import type { MarkStyles } from '@/lib/edit/template'
@@ -58,40 +59,37 @@ const shownId = <Id,>({ id, isOn, saved }: Section<Id>) => (isOn || saved ? id :
 
 const drawingOf = <Id,>({ id, color, isOn, saved }: Section<Id>) => (isOn ? { id, color } : saved)
 
-interface SectionTitleProps<Id> {
-  label: string
-  value: Section<Id>
-  onChange: (value: Section<Id>) => void
-}
-
-function SectionTitle<Id>({ label, value, onChange }: SectionTitleProps<Id>) {
-  return (
-    <div className="-my-1 flex items-center justify-between gap-2">
+/** Connects a section to its field. Every choice turns the section on. */
+function fieldProps<Id>(
+  label: string,
+  value: Section<Id>,
+  onChange: (value: Section<Id>) => void,
+): StyleFieldProps<Id> {
+  return {
+    title: (
       <CheckField
         checked={value.isOn}
         onChange={(isOn) => onChange({ ...value, ...(!isOn && value.saved), isOn })}
       >
         {label}
       </CheckField>
-      <ColorField
-        isSmall
-        label="Color"
-        value={value.color}
-        onChange={(color) => onChange({ ...value, color, isOn: true })}
-      />
-    </div>
-  )
+    ),
+    value: shownId(value),
+    color: value.color,
+    onChange: (id) => onChange({ ...value, id, isOn: true }),
+    onColorChange: (color) => onChange({ ...value, color, isOn: true }),
+  }
 }
 
 export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDialogProps) {
   const saved = font.design?.graphics
   const typeface = font.design?.text?.typeface ?? DEFAULT_TYPEFACE
-  const [icons, setIcons] = useState<Section<IconPackId>>(section('outline', saved?.icons))
-  const [crosshair, setCrosshair] = useState<Section<CrosshairId>>(
+  const [icons, setIcons] = useState<Section<IconStyle>>(section('outline', saved?.icons))
+  const [crosshair, setCrosshair] = useState<Section<CrosshairStyle>>(
     section('diagonal', saved?.crosshair),
   )
-  const [horizon, setHorizon] = useState<Section<HorizonId>>(section('dashes', saved?.horizon))
-  const [compass, setCompass] = useState<Section<CompassId>>(section('ticks', saved?.compass))
+  const [horizon, setHorizon] = useState<Section<HorizonStyle>>(section('dashes', saved?.horizon))
+  const [compass, setCompass] = useState<Section<CompassStyle>>(section('ticks', saved?.compass))
   const [logo, setLogo] = useState<Logo>(saved?.logo ?? '')
   const [logoColor, setLogoColor] = useState(saved?.logoColor ?? DEFAULT_TEXT_STYLE.colors[0])
   const [effect, setEffect] = useState(saved?.effect ?? DEFAULT_TEXT_STYLE.effect)
@@ -181,46 +179,12 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
           preview={<OsdPreview font={preview} firmware={firmware} screen={screen} isPlaying />}
           isUpdating={isBusy || (!redraw && !failed && !typefaceFailed)}
         >
-          <IconPackSelect
-            title={
-              <SectionTitle label="Redraw icons" value={icons} onChange={leaveLogo(setIcons)} />
-            }
-            value={shownId(icons)}
-            onChange={leaveLogo((id) => setIcons({ ...icons, id, isOn: true }))}
-          />
+          <IconPackSelect {...fieldProps('Redraw icons', icons, leaveLogo(setIcons))} />
           <CrosshairSelect
-            title={
-              <SectionTitle
-                label="Redraw crosshair"
-                value={crosshair}
-                onChange={leaveLogo(setCrosshair)}
-              />
-            }
-            value={shownId(crosshair)}
-            onChange={leaveLogo((id) => setCrosshair({ ...crosshair, id, isOn: true }))}
+            {...fieldProps('Redraw crosshair', crosshair, leaveLogo(setCrosshair))}
           />
-          <HorizonSelect
-            title={
-              <SectionTitle
-                label="Redraw horizon"
-                value={horizon}
-                onChange={leaveLogo(setHorizon)}
-              />
-            }
-            value={shownId(horizon)}
-            onChange={leaveLogo((id) => setHorizon({ ...horizon, id, isOn: true }))}
-          />
-          <CompassSelect
-            title={
-              <SectionTitle
-                label="Redraw compass"
-                value={compass}
-                onChange={leaveLogo(setCompass)}
-              />
-            }
-            value={shownId(compass)}
-            onChange={leaveLogo((id) => setCompass({ ...compass, id, isOn: true }))}
-          />
+          <HorizonSelect {...fieldProps('Redraw horizon', horizon, leaveLogo(setHorizon))} />
+          <CompassSelect {...fieldProps('Redraw compass', compass, leaveLogo(setCompass))} />
           {logoScreen && (
             <LogoField
               value={logo}

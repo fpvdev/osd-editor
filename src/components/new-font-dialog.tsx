@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { CompassSelect } from '@/components/compass-select'
 import { CrosshairSelect } from '@/components/crosshair-select'
-import { ColorField } from '@/components/fields'
+import { EffectField } from '@/components/fields'
 import { FirmwareSelect } from '@/components/firmware-select'
 import { HorizonSelect } from '@/components/horizon-select'
 import { IconPackSelect } from '@/components/icon-pack-select'
@@ -12,7 +12,9 @@ import {
   PreviewDialogContent,
   PreviewFooter,
   PreviewHeader,
+  SettingsTabs,
 } from '@/components/preview-dialog'
+import { TextStyleFields } from '@/components/text-style-fields'
 import { TypefaceSelect } from '@/components/typeface-select'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -21,13 +23,13 @@ import { useLoadedFamily } from '@/hooks/use-loaded-family'
 import { useLoadedLogo } from '@/hooks/use-loaded-logo'
 import { usePreviewScreen } from '@/hooks/use-preview-screen'
 import { useSteps } from '@/hooks/use-steps'
-import { createFont } from '@/lib/edit/create'
-import type { CompassId } from '@/lib/edit/compasses'
-import type { CrosshairId } from '@/lib/edit/crosshairs'
+import { createPictures, NEW_FONT_PAGES, writeWords } from '@/lib/edit/create'
+import type { CompassStyle } from '@/lib/edit/compasses'
+import type { CrosshairStyle } from '@/lib/edit/crosshairs'
 import type { FontDesign } from '@/lib/edit/design'
 import { applyChanges } from '@/lib/edit/history'
-import type { HorizonId } from '@/lib/edit/horizons'
-import type { IconPackId } from '@/lib/edit/icon-packs'
+import type { HorizonStyle } from '@/lib/edit/horizons'
+import type { IconStyle } from '@/lib/edit/icon-packs'
 import { redrawLogo, type Logo } from '@/lib/edit/logo'
 import { redrawMarks } from '@/lib/edit/redraw-graphics'
 import type { MarkStyles } from '@/lib/edit/template'
@@ -43,6 +45,7 @@ import { hasColorPages, type Firmware } from '@/lib/symbols'
 const findScreen = (screens: Screen[], screenId: string) =>
   screens.find(({ id }) => id === screenId) ?? screens[0]
 
+const LOGO_TAB = 'logo'
 const DEFAULT_COLOR = DEFAULT_TEXT_STYLE.colors[0]
 
 const DEFAULT_COLORS = {
@@ -53,25 +56,12 @@ const DEFAULT_COLORS = {
   logo: DEFAULT_COLOR,
 }
 
-interface ColorTitleProps {
-  label: string
-  color: string
-  onChange: (color: string) => void
-}
-
-function ColorTitle({ label, color, onChange }: ColorTitleProps) {
-  return (
-    <div className="-my-1 flex items-center justify-between gap-2">
-      <span className="text-sm font-medium">{label}</span>
-      <ColorField isSmall label="Color" value={color} onChange={onChange} />
-    </div>
-  )
-}
-
 interface Draft {
   font: OsdFont
   firmware: Firmware
   family: string
+  /** Whether the icons have colors of their own. */
+  isColorful: boolean
 }
 
 interface NewFontDialogProps {
@@ -80,14 +70,17 @@ interface NewFontDialogProps {
 }
 
 export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
+  const [tab, setTab] = useState('font')
   const [firmware, setFirmware] = useState<Firmware>('betaflight')
   const [typeface, setTypeface] = useState(DEFAULT_TYPEFACE)
-  const [packId, setPackId] = useState<IconPackId>('outline')
-  const [crosshair, setCrosshair] = useState<CrosshairId>('diagonal')
-  const [horizon, setHorizon] = useState<HorizonId>('dashes')
-  const [compass, setCompass] = useState<CompassId>('ticks')
+  const [textStyle, setTextStyle] = useState(DEFAULT_TEXT_STYLE)
+  const [packId, setPackId] = useState<IconStyle>('outline')
+  const [crosshair, setCrosshair] = useState<CrosshairStyle>('diagonal')
+  const [horizon, setHorizon] = useState<HorizonStyle>('dashes')
+  const [compass, setCompass] = useState<CompassStyle>('ticks')
   const [logo, setLogo] = useState<Logo>('YOUR LOGO')
   const [colors, setColors] = useState(DEFAULT_COLORS)
+  const [effect, setEffect] = useState(DEFAULT_TEXT_STYLE.effect)
   const { family, isReady, failed: typefaceFailed } = useLoadedFamily(typeface)
   const drawnLogo = useLoadedLogo(logo, typeface)
   const { pack, failed: iconsFailed } = useIconPack(packId)
@@ -95,26 +88,40 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   const screens = osdScreens(firmware)
   const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
 
-  const createBase = useMemo(
+  const drawPictures = useMemo(
     () =>
       family && pack
         ? function* (): Steps<Draft> {
-            const style = { ...DEFAULT_TEXT_STYLE, family }
+            const style = { ...DEFAULT_TEXT_STYLE, family, effect }
             return {
-              font: yield* createFont(firmware, FHD_TILE, style, pack, colors.icons),
+              font: yield* createPictures(firmware, FHD_TILE, style, pack, colors.icons),
               firmware,
               family,
+              isColorful: Boolean(pack.accents),
             }
           }
         : null,
-    [firmware, family, pack, colors.icons],
+    [firmware, family, pack, colors.icons, effect],
   )
+  const write = useCallback(
+    function* (draft: Draft): Steps<Draft> {
+      const { font, firmware, family, isColorful } = draft
+      const style = { ...textStyle, family }
+      return { ...draft, font: yield* writeWords(font, firmware, style, isColorful) }
+    },
+    [textStyle],
+  )
+  const { stretch, thickness } = textStyle
   const decorate = useCallback(
-    function* ({ font, firmware, family }: Draft): Steps<Draft> {
+    function* (draft: Draft): Steps<Draft> {
+      const { font, firmware, family } = draft
       const isColored = hasColorPages(firmware, pageCount(font))
       const styleOf = (color: string) => ({
         ...DEFAULT_TEXT_STYLE,
         family,
+        stretch,
+        thickness,
+        effect,
         colors: isColored ? DEFAULT_TEXT_STYLE.colors.with(0, color) : [color],
       })
       const marks: [MarkStyles, string][] = [
@@ -127,32 +134,31 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
         const options = { redrawsLetters: true }
         changes.push(...(yield* redrawMarks(font, firmware, mark, styleOf(color), options)))
       }
-      return { font: applyChanges(font, new Map(changes)), firmware, family }
+      return { ...draft, font: applyChanges(font, new Map(changes)) }
     },
-    [crosshair, horizon, compass, drawnLogo, colors],
+    [crosshair, horizon, compass, drawnLogo, colors, effect, stretch, thickness],
   )
-  const { value: base, isBusy: isBaseBusy, finish: finishBase } = useSteps(createBase)
-  const decorateBase = useMemo(() => base && (() => decorate(base)), [base, decorate])
-  const { value: draft, isBusy: isDraftBusy } = useSteps(decorateBase)
+  const { value: pictures, isBusy: isDrawing, finish: finishPictures } = useSteps(drawPictures)
+  const writePictures = useMemo(() => pictures && (() => write(pictures)), [pictures, write])
+  const { value: written, isBusy: isWriting } = useSteps(writePictures)
+  const decorateWritten = useMemo(() => written && (() => decorate(written)), [written, decorate])
+  const { value: draft, isBusy: isDecorating } = useSteps(decorateWritten)
   const isLoading = (!isReady && !typefaceFailed) || (!pack && !iconsFailed)
   const shownScreens = osdScreens(draft?.firmware ?? firmware)
 
-  const colorTitle = (label: string, part: keyof typeof colors) => (
-    <ColorTitle
-      label={label}
-      color={colors[part]}
-      onChange={leaveLogo((color) => setColors({ ...colors, [part]: color }))}
-    />
-  )
+  const colorProps = (part: keyof typeof colors) => ({
+    color: colors[part],
+    onColorChange: leaveLogo((color: string) => setColors({ ...colors, [part]: color })),
+  })
 
   const create = () => {
-    const finished = finishBase()
+    const finished = finishPictures()
     if (!finished) return
-    const { font, firmware } = finishSteps(decorate(finished))
+    const { font, firmware } = finishSteps(decorate(finishSteps(write(finished))))
     const design: FontDesign = {
       text: {
         typeface,
-        style: DEFAULT_TEXT_STYLE,
+        style: textStyle,
         groups: TEXT_GROUPS.map(({ id }) => id),
       },
       graphics: {
@@ -162,10 +168,90 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
         compass: { id: compass, color: colors.compass },
         logo,
         logoColor: colors.logo,
-        effect: DEFAULT_TEXT_STYLE.effect,
+        effect,
       },
     }
     onCreate({ name: 'My font', font: { ...font, design }, firmware })
+  }
+
+  const pages = NEW_FONT_PAGES[firmware]
+  const colorPages = hasColorPages(firmware, pages) ? pages : null
+  const tabs = [
+    {
+      id: 'font',
+      label: 'Font',
+      content: (
+        <>
+          <TypefaceSelect
+            value={typeface}
+            failed={typefaceFailed}
+            onChange={leaveLogo(setTypeface)}
+          />
+          <TextStyleFields
+            value={textStyle}
+            onChange={leaveLogo(setTextStyle)}
+            firmware={firmware}
+            colorPages={colorPages}
+            shownPages={Array.from({ length: colorPages ?? 0 }, (_, page) => page)}
+          />
+        </>
+      ),
+    },
+    {
+      id: 'graphics',
+      label: 'Graphics',
+      content: (
+        <>
+          <IconPackSelect {...colorProps('icons')} value={packId} onChange={leaveLogo(setPackId)} />
+          <CrosshairSelect
+            {...colorProps('crosshair')}
+            value={crosshair}
+            onChange={leaveLogo(setCrosshair)}
+          />
+          <HorizonSelect
+            {...colorProps('horizon')}
+            value={horizon}
+            onChange={leaveLogo(setHorizon)}
+          />
+          <CompassSelect
+            {...colorProps('compass')}
+            value={compass}
+            onChange={leaveLogo(setCompass)}
+          />
+          <EffectField value={effect} onChange={setEffect} />
+        </>
+      ),
+    },
+  ]
+  if (logoScreen) {
+    tabs.push({
+      id: LOGO_TAB,
+      label: 'Logo',
+      content: (
+        <div className="min-w-0 stacked:col-span-2">
+          <LogoField
+            value={logo}
+            color={colors.logo}
+            onEdit={() => setScreenId(logoScreen.id)}
+            onChange={setLogo}
+            onColorChange={(logo) => setColors({ ...colors, logo })}
+          />
+        </div>
+      ),
+    })
+  }
+
+  const changeFirmware = (next: Firmware) => {
+    const nextLogo = osdScreens(next).find(({ hasLogo }) => hasLogo)
+    leaveLogo(setFirmware)(next)
+    if (tab !== LOGO_TAB) return
+    if (nextLogo) setScreenId(nextLogo.id)
+    else setTab('font')
+  }
+
+  const changeTab = (id: string) => {
+    leaveLogo(setTab)(id)
+    if (id === LOGO_TAB && logoScreen) setScreenId(logoScreen.id)
   }
 
   return (
@@ -189,46 +275,13 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
               <div className="aspect-[53/30] rounded-lg bg-muted" />
             )
           }
-          isUpdating={isLoading || isBaseBusy || isDraftBusy}
+          isUpdating={isLoading || isDrawing || isWriting || isDecorating}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 stacked:col-span-2">
             <span className="mr-auto text-sm font-medium">Firmware</span>
-            <FirmwareSelect value={firmware} onChange={leaveLogo(setFirmware)} className="w-36" />
+            <FirmwareSelect value={firmware} onChange={changeFirmware} className="w-36" />
           </div>
-          <TypefaceSelect
-            value={typeface}
-            failed={typefaceFailed}
-            onChange={leaveLogo(setTypeface)}
-          />
-          <IconPackSelect
-            title={colorTitle('Icon style', 'icons')}
-            value={packId}
-            onChange={leaveLogo(setPackId)}
-          />
-          <CrosshairSelect
-            title={colorTitle('Crosshair', 'crosshair')}
-            value={crosshair}
-            onChange={leaveLogo(setCrosshair)}
-          />
-          <HorizonSelect
-            title={colorTitle('Horizon', 'horizon')}
-            value={horizon}
-            onChange={leaveLogo(setHorizon)}
-          />
-          <CompassSelect
-            title={colorTitle('Compass', 'compass')}
-            value={compass}
-            onChange={leaveLogo(setCompass)}
-          />
-          {logoScreen && (
-            <LogoField
-              value={logo}
-              color={colors.logo}
-              onEdit={() => setScreenId(logoScreen.id)}
-              onChange={setLogo}
-              onColorChange={(logo) => setColors({ ...colors, logo })}
-            />
-          )}
+          <SettingsTabs tabs={tabs} value={tab} onChange={changeTab} />
           {iconsFailed && (
             <p className="text-sm text-destructive">Could not load the icons. Try again.</p>
           )}

@@ -1,7 +1,7 @@
-import type { CompassId } from './compasses'
-import type { CrosshairId } from './crosshairs'
-import type { HorizonId } from './horizons'
-import type { IconPackId } from './icon-packs'
+import type { CompassStyle } from './compasses'
+import type { CrosshairStyle } from './crosshairs'
+import type { HorizonStyle } from './horizons'
+import type { IconStyle } from './icon-packs'
 import type { Logo } from './logo'
 import type { Effect } from './render'
 import type { TextGroup, TextStyle } from './text'
@@ -13,16 +13,16 @@ export interface TextDesign {
   groups: TextGroup[]
 }
 
-export interface Drawing<Id> {
-  id: Id
+export interface Drawing<Style> {
+  id: Style
   color: string
 }
 
 export interface GraphicsDesign {
-  icons?: Drawing<IconPackId>
-  crosshair?: Drawing<CrosshairId>
-  horizon?: Drawing<HorizonId>
-  compass?: Drawing<CompassId>
+  icons?: Drawing<IconStyle>
+  crosshair?: Drawing<CrosshairStyle>
+  horizon?: Drawing<HorizonStyle>
+  compass?: Drawing<CompassStyle>
   logo?: Logo
   logoColor?: string
   effect: Effect

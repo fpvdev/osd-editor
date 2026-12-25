@@ -77,6 +77,30 @@ const BETAFLIGHT_PAGES = ['Normal', 'Info', 'Warning', 'Critical']
 export const symbolCode = (firmware: Firmware, index: number) =>
   firmware === 'inav' ? index : index % GLYPHS_PER_PAGE
 
+export interface DirectionArrow {
+  index: number
+  /** Clockwise from up. */
+  degrees: number
+}
+
+/** Lists all the arrows that turn together with this one. Empty when the glyph is not one of them. */
+export function directionArrows(firmware: Firmware, index: number): DirectionArrow[] {
+  const { first, step } = ARROWS[firmware]
+  const sets = [{ first, count: 16, degreesAt: (offset: number) => step(offset) * 22.5 }]
+  if (firmware === 'inav') {
+    sets.push({ first: 'SYM_DECORATION', count: 8, degreesAt: (offset) => offset * 45 })
+  }
+  for (const { first, count, degreesAt } of sets) {
+    const position = symbolCode(firmware, index) - symbolByName(firmware, first)
+    if (position < 0 || position >= count) continue
+    return Array.from({ length: count }, (_, offset) => ({
+      index: index - position + offset,
+      degrees: degreesAt(offset),
+    }))
+  }
+  return []
+}
+
 export const formatHex = (code: number) => code.toString(16).toUpperCase().padStart(2, '0')
 
 export const glyphSymbols = (firmware: Firmware, index: number): GlyphSymbol[] =>

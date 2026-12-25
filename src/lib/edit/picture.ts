@@ -1,8 +1,8 @@
 import { GLYPHS_PER_PAGE, pageCount, FontError, type OsdFont, type TileSize } from '../font/types'
-import { symbolByName, type Firmware } from '../symbols'
+import { symbolByName, type DirectionArrow, type Firmware } from '../symbols'
 import { finishSteps } from '../steps'
 import type { GlyphChanges } from './history'
-import { ICON_SIZE, strokeIcon, type IconNode } from './icons'
+import type { LibraryIcon } from './icon-library'
 import { renderTiles, tint, UNIT_HEIGHT, UNIT_WIDTH, type Effect } from './render'
 import { PAGE_COLORS } from './text'
 
@@ -13,7 +13,7 @@ export interface ImageSource {
   file: File
 }
 
-export type PictureSource = ImageSource | { kind: 'icon'; name: string; node: IconNode }
+export type PictureSource = ImageSource | ({ kind: 'icon' } & LibraryIcon)
 
 export interface PictureArea {
   first: number
@@ -27,6 +27,8 @@ export interface PictureStyle {
   offsetY: number
   /** Null keeps the colors of the image. */
   color: string | null
+  /** Whether icons may have colors of their own. */
+  isColorful?: boolean
   effect: Effect
 }
 
@@ -91,8 +93,8 @@ export function renderPicture(
 ): Uint8ClampedArray[] {
   const width = columns * UNIT_WIDTH
   const height = rows * UNIT_HEIGHT
-  const sourceWidth = source.kind === 'icon' ? ICON_SIZE : source.image.naturalWidth
-  const sourceHeight = source.kind === 'icon' ? ICON_SIZE : source.image.naturalHeight
+  const sourceWidth = source.kind === 'icon' ? source.width : source.image.naturalWidth
+  const sourceHeight = source.kind === 'icon' ? source.height : source.image.naturalHeight
   const scale = Math.min(width / sourceWidth, height / sourceHeight) * style.scale
 
   const steps = renderTiles(
@@ -104,8 +106,8 @@ export function renderPicture(
       context.scale(scale, scale)
       context.translate(-sourceWidth / 2, -sourceHeight / 2)
       if (source.kind === 'icon') {
-        context.strokeStyle = style.color ?? '#ffffff'
-        strokeIcon(context, source.node)
+        context.fillStyle = context.strokeStyle = style.color ?? '#ffffff'
+        source.draw(context, style.isColorful ?? true)
         return
       }
       context.imageSmoothingQuality = 'high'
@@ -117,6 +119,22 @@ export function renderPicture(
     { columns, rows },
   )
   return finishSteps(steps)
+}
+
+/** Replaces a set of arrows with the chosen one, each pointing in its own direction. */
+export function placeArrows(
+  font: OsdFont,
+  pointTo: (degrees: number) => LibraryIcon,
+  arrows: DirectionArrow[],
+  style: PictureStyle,
+  onAllPages: boolean,
+): GlyphChanges {
+  return new Map(
+    arrows.flatMap(({ index, degrees }) => {
+      const area = { first: index, columns: 1, rows: 1 }
+      return [...placePicture(font, { kind: 'icon', ...pointTo(degrees) }, area, style, onAllPages)]
+    }),
+  )
 }
 
 /** Places a picture into the font, optionally on every color page in the color of that page. */
@@ -132,10 +150,13 @@ export function placePicture(
   const pages = onAllPages ? Array.from({ length: pageCount(font) }, (_, page) => page) : [ownPage]
   for (const page of pages) {
     const color = style.color && page !== ownPage ? PAGE_COLORS[page] : style.color
-    renderPicture(font.tile, source, area, { ...style, color }).forEach((pixels, offset) => {
-      const index = area.first + (page - ownPage) * GLYPHS_PER_PAGE + offset
-      if (index < font.glyphs.length) changes.set(index, pixels)
-    })
+    const isColorful = page === 0 || pages.length === 1
+    renderPicture(font.tile, source, area, { ...style, color, isColorful }).forEach(
+      (pixels, offset) => {
+        const index = area.first + (page - ownPage) * GLYPHS_PER_PAGE + offset
+        if (index < font.glyphs.length) changes.set(index, pixels)
+      },
+    )
   }
   return changes
 }

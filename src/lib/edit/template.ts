@@ -1,11 +1,15 @@
 import { glyphSymbols, arrowAngle, symbolCode, type Firmware } from '../symbols'
-import { COMPASS_LETTER_HEIGHT, COMPASSES, type CompassId } from './compasses'
-import { CROSSHAIR_LINE, crosshairDrawing, type CrosshairId } from './crosshairs'
-import { horizonDrawing, type HorizonId } from './horizons'
+import { COMPASS_LETTER_HEIGHT, compassDrawing, type CompassStyle } from './compasses'
+import { crosshairDrawing, type CrosshairStyle } from './crosshairs'
+import { horizonDrawing, type HorizonStyle } from './horizons'
 import {
+  ARROW_ANGLES,
+  arrowName,
+  batteryName,
   drawLayers,
   drawPackIcon,
   mix,
+  withoutColors,
   type IconLayer,
   type LayerOptions,
   type IconPack,
@@ -39,9 +43,9 @@ export const CAPTION_PLACE = { x: CENTER_X, top: 26, baseline: 33, capHeight: 7 
 export type Color = [red: number, green: number, blue: number]
 
 export interface MarkStyles {
-  crosshair?: CrosshairId
-  horizon?: HorizonId
-  compass?: CompassId
+  crosshair?: CrosshairStyle
+  horizon?: HorizonStyle
+  compass?: CompassStyle
 }
 
 export interface Pen extends MarkStyles {
@@ -52,6 +56,8 @@ export interface Pen extends MarkStyles {
   icons?: IconPack
   /** Whether parts of the drawing may have a color of their own. */
   isColorful: boolean
+  /** Whether drawings from outside keep their colors where the app would use one of its own. */
+  keepsColors?: boolean
   /** Leaves out the letters of the compass. */
   isWithoutLetters?: boolean
 }
@@ -135,7 +141,7 @@ const inColor =
     context.save()
     context.fillStyle = color
     context.strokeStyle = color
-    draw({ ...pen, color, isColorful: false })
+    draw({ ...pen, color, isColorful: false, keepsColors: true })
     context.restore()
   }
 
@@ -192,12 +198,12 @@ const rotated =
 
 const iconAt =
   (name: string, x: number, y: number, size: number): Draw =>
-  ({ context, icons, isColorful }) => {
+  ({ context, icons, isColorful, keepsColors }) => {
     if (!icons) return
     context.save()
     context.translate(x - size / 2, y - size / 2)
     context.scale(size / icons.size, size / icons.size)
-    drawPackIcon(context, icons, name, isColorful)
+    drawPackIcon(context, icons, name, isColorful, isColorful || keepsColors)
     context.restore()
   }
 
@@ -235,33 +241,75 @@ const packShape =
     })
   }
 
+/** Prefers the drawing of the icon pack, which `place` puts into the glyph. */
+const drawnShape =
+  (name: string, fallback: Draw, place?: (context: CanvasRenderingContext2D) => void): Draw =>
+  (pen) => {
+    const { context, icons, isColorful, keepsColors } = pen
+    const layers = icons?.shapes?.[name]
+    if (!layers) return fallback(pen)
+    context.save()
+    place?.(context)
+    const shown = isColorful || keepsColors ? layers : withoutColors(layers)
+    drawLayers(context, shown, { size: UNIT_HEIGHT })
+    context.restore()
+  }
+
+export const batteryColor = (level: number) => (level > 2 ? GREEN : level > 1 ? YELLOW : RED)
+
 const battery = (level: number): Draw => {
-  const color = level > 2 ? GREEN : level > 1 ? YELLOW : RED
+  const color = batteryColor(level)
   const draw = packShape(({ look }, isColorful) => ({
     layers: batteryLayers(look, level, isColorful ? color : undefined),
     accent: mix(color, 'black', 65),
   }))
-  return level === 0 ? inColor(RED, draw) : draw
+  const shape = drawnShape(batteryName(level), draw)
+  return level === 0 ? inColor(RED, shape) : shape
 }
 
 const arrow = (degrees: number): Draw =>
-  packShape(({ look, accents, depth }) => ({
-    layers: arrowLayers(look, degrees, Boolean(depth)),
-    accent: accents?.['arrow-up'],
-    isUpright: true,
-  }))
+  drawnShape(
+    arrowName(degrees),
+    packShape(({ look, accents, depth }) => ({
+      layers: arrowLayers(look, degrees, Boolean(depth)),
+      accent: accents?.['arrow-up'],
+      isUpright: true,
+    })),
+  )
 
-const flap = packShape(({ look, accents }) => ({
-  layers: flapLayers(look),
-  accent: accents?.plane,
-}))
+const flap = drawnShape(
+  'flap',
+  packShape(({ look, accents }) => ({
+    layers: flapLayers(look),
+    accent: accents?.plane,
+  })),
+)
+
+const range = (count: number) => Array.from({ length: count }, (_, i) => i)
+
+/** Drawings that every icon pack has in addition to its icons. */
+export const PACK_SHAPES: Record<string, Draw> = {
+  ...Object.fromEntries(
+    range(BATTERY_LEVELS + 1).map((level) => [batteryName(level), battery(level)]),
+  ),
+  flap,
+  ...Object.fromEntries(ARROW_ANGLES.map((degrees) => [arrowName(degrees), arrow(degrees)])),
+}
 
 const TRIANGLE_HEIGHT = 8
 
 const triangleUp = (tip: number): Draw =>
-  packShape(({ look }) => ({ layers: triangleLayers(look, tip, TRIANGLE_HEIGHT) }))
+  drawnShape(
+    'vario-up',
+    packShape(({ look }) => ({ layers: triangleLayers(look, tip, TRIANGLE_HEIGHT) })),
+    (context) => context.translate(0, tip - 2),
+  )
 const triangleDown = (tip: number): Draw =>
-  packShape(({ look }) => ({ layers: triangleLayers(look, tip, -TRIANGLE_HEIGHT) }))
+  drawnShape(
+    'vario-down',
+    packShape(({ look }) => ({ layers: triangleLayers(look, tip, -TRIANGLE_HEIGHT) })),
+    (context) => context.translate(0, tip - TRIANGLE_HEIGHT - 2),
+  )
 
 const chevrons = (count: number, degrees: number): Draw =>
   rotated(
@@ -319,14 +367,14 @@ const horizonBar = horizon(false)
 const compassMark =
   (part: 'line' | 'middle' | 'point'): Draw =>
   ({ context, compass = 'ticks' }) =>
-    context.fill(new Path2D(COMPASSES[compass][part]))
+    context.fill(new Path2D(compassDrawing(compass)[part]))
 const compassLine =
   (part: 'line' | 'middle'): Art =>
   () => ({ draw: compassMark(part), part: 'compass', column: 0, row: 0 })
 
 const compassPoint = (letter: string, color?: string): Art => {
   const drawLetter: Draw = (pen) => {
-    const { baseline } = COMPASSES[pen.compass ?? 'ticks']
+    const { baseline } = compassDrawing(pen.compass ?? 'ticks')
     if (!pen.isWithoutLetters) {
       label(letter, CENTER_X, baseline, COMPASS_LETTER_HEIGHT, 20)(pen)
     }
@@ -349,16 +397,17 @@ const progress = (fill: number, left: number, right: number): Draw =>
   )
 
 const crosshair =
-  (id: CrosshairId): Draw =>
+  (style: CrosshairStyle): Draw =>
   (pen) => {
     const { context } = pen
-    const { lines, dot: radius } = crosshairDrawing(id)
+    const { lines, thickness, fill, dot: radius } = crosshairDrawing(style)
     if (lines) {
-      context.lineWidth = CROSSHAIR_LINE
+      context.lineWidth = thickness
       context.lineCap = 'round'
       context.lineJoin = 'round'
       context.stroke(new Path2D(lines))
     }
+    if (fill) context.fill(new Path2D(fill))
     if (radius) dot(CROSSHAIR_X, CENTER_Y, radius)(pen)
   }
 

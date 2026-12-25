@@ -4,7 +4,7 @@ import type { Steps } from '../steps'
 import { applyChanges, type GlyphChanges } from './history'
 import type { IconPack } from './icon-packs'
 import { renderTiles, UNIT_WIDTH } from './render'
-import { COMPASS_LETTER_HEIGHT, COMPASSES } from './compasses'
+import { COMPASS_LETTER_HEIGHT, compassDrawing } from './compasses'
 import {
   CAPTIONED_ICON,
   drawArtwork,
@@ -146,7 +146,7 @@ export function* redrawMarks(
 
       const scale = tile.width / UNIT_WIDTH
       const { top, baseline } = icon.caption
-      const center = COMPASSES[marks.compass].baseline - COMPASS_LETTER_HEIGHT / 2
+      const center = compassDrawing(marks.compass).baseline - COMPASS_LETTER_HEIGHT / 2
       const rows = Math.round((center - (top + baseline) / 2) * scale)
       const { color: plainColor, isColorful } = colorOf(index)
       const isNorth = symbolArt(firmware, index)?.letter === 'N'

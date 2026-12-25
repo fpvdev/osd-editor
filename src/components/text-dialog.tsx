@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CheckField, ColorField, EffectField, SliderField } from '@/components/fields'
+import { CheckField } from '@/components/fields'
 import { OsdPreview } from '@/components/osd-preview'
 import {
   PreviewColumns,
@@ -7,6 +7,7 @@ import {
   PreviewFooter,
   PreviewHeader,
 } from '@/components/preview-dialog'
+import { TextStyleFields } from '@/components/text-style-fields'
 import { TypefaceSelect } from '@/components/typeface-select'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -26,8 +27,7 @@ import { DEFAULT_TYPEFACE, type Typeface } from '@/lib/edit/typefaces'
 import { GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
 import { osdScreens } from '@/lib/osd'
 import type { Steps } from '@/lib/steps'
-import { hasColorPages, pageLabel, type Firmware } from '@/lib/symbols'
-import { formatPercent } from '@/lib/utils'
+import { hasColorPages, type Firmware } from '@/lib/symbols'
 
 interface TextDialogProps {
   font: OsdFont
@@ -81,10 +81,6 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
     if (finished) onApply(finished, { text: { typeface, style, groups } })
   }
 
-  const update = (patch: Partial<typeof style>) => setStyle((current) => ({ ...current, ...patch }))
-  const setColor = (page: number, color: string) =>
-    update({ colors: style.colors.with(page, color) })
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <PreviewDialogContent>
@@ -116,65 +112,13 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
               ))}
             </div>
           </fieldset>
-          <SliderField
-            label="Height"
-            value={style.capHeight}
-            min={8}
-            max={30}
-            step={0.5}
-            onChange={(capHeight) => update({ capHeight })}
+          <TextStyleFields
+            value={style}
+            onChange={setStyle}
+            firmware={firmware}
+            colorPages={isColored ? pages : null}
+            shownPages={redrawnPages}
           />
-          <SliderField
-            label="Width"
-            value={style.stretch}
-            min={0.5}
-            max={1.6}
-            step={0.05}
-            format={formatPercent}
-            onChange={(stretch) => update({ stretch })}
-          />
-          <SliderField
-            label="Extra weight"
-            value={style.thickness}
-            min={0}
-            max={4}
-            step={0.25}
-            onChange={(thickness) => update({ thickness })}
-          />
-          <SliderField
-            label="Vertical position"
-            value={style.offsetY}
-            min={-8}
-            max={8}
-            step={0.5}
-            onChange={(offsetY) => update({ offsetY })}
-          />
-          <EffectField value={style.effect} onChange={(effect) => update({ effect })} />
-          {isColored ? (
-            <fieldset hidden={redrawnPages.length === 0}>
-              <legend className="mb-2.5 text-sm font-medium">Text colors</legend>
-              <div className="grid grid-cols-2 gap-2.5">
-                {redrawnPages.map((page) => (
-                  <ColorField
-                    key={page}
-                    label={pageLabel(firmware, page, pages)}
-                    value={style.colors[page]}
-                    onChange={(color) => setColor(page, color)}
-                  />
-                ))}
-              </div>
-            </fieldset>
-          ) : (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">Text color</span>
-              <ColorField
-                isSmall
-                label="Color"
-                value={style.colors[0]}
-                onChange={(color) => setColor(0, color)}
-              />
-            </div>
-          )}
         </PreviewColumns>
 
         <PreviewFooter screens={screens} screen={screen} onScreenChange={setScreenId}>

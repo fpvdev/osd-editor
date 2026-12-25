@@ -1,4 +1,4 @@
-import { GLYPHS_PER_PAGE, type OsdFont, type TileSize } from '../font/types'
+import { GLYPHS_PER_PAGE, pageCount, type OsdFont, type TileSize } from '../font/types'
 import { hasColorPages, type Firmware } from '../symbols'
 import type { Steps } from '../steps'
 import { applyChanges } from './history'
@@ -6,26 +6,27 @@ import type { IconPack } from './icon-packs'
 import { renderTiles } from './render'
 import { drawArtwork, symbolArt } from './template'
 import { PAGE_COLORS, renderText, textGlyphs, type TextStyle } from './text'
-import { newCaptions, renderTextIcons, wordTint } from './text-icons'
+import { newWords, renderTextIcons, wordTint } from './text-icons'
 
-const PAGES: Record<Firmware, number> = { betaflight: 4, inav: 2, ardupilot: 1 }
+export const NEW_FONT_PAGES: Record<Firmware, number> = { betaflight: 4, inav: 2, ardupilot: 1 }
 
-/** Builds a complete font from a typeface and the bundled drawings, with the default marks. */
-export function* createFont(
+/** Builds a font from the bundled drawings, with the default marks and without any words. */
+export function* createPictures(
   firmware: Firmware,
   tile: TileSize,
   style: TextStyle,
   icons: IconPack,
   iconColor: string,
 ): Steps<OsdFont> {
-  const count = PAGES[firmware] * GLYPHS_PER_PAGE
+  const count = NEW_FONT_PAGES[firmware] * GLYPHS_PER_PAGE
   const blank = new Uint8ClampedArray(tile.width * tile.height * 4)
   const font: OsdFont = { format: 'new', tile, glyphs: Array(count).fill(blank) }
   const text = textGlyphs(firmware, font, { everyPage: true })
   const characters = new Set(text.map(({ index }) => index))
-  const indexes = font.glyphs.flatMap((_, index) =>
-    !characters.has(index) && symbolArt(firmware, index) ? [index] : [],
-  )
+  const indexes = font.glyphs.flatMap((_, index) => {
+    const art = characters.has(index) ? null : symbolArt(firmware, index)
+    return art && !art.textColumns ? [index] : []
+  })
 
   const drawings = yield* renderTiles(tile, indexes.length, style.effect, (context, position) => {
     const index = indexes[position]
@@ -38,19 +39,26 @@ export function* createFont(
     context.strokeStyle = color
     drawArtwork(art, { context, text: style, color, icons, isColorful: page === 0 })
   })
-  const pictures = applyChanges(
-    font,
-    new Map(indexes.map((index, position) => [index, drawings[position]])),
-  )
-  const textStyle = hasColorPages(firmware, PAGES[firmware])
+  return applyChanges(font, new Map(indexes.map((index, position) => [index, drawings[position]])))
+}
+
+/** Writes all the characters and the words in icons to a font made of pictures. */
+export function* writeWords(
+  font: OsdFont,
+  firmware: Firmware,
+  style: TextStyle,
+  isColorful: boolean,
+): Steps<OsdFont> {
+  const count = font.glyphs.length
+  const textStyle = hasColorPages(firmware, pageCount(font))
     ? style
     : { ...style, colors: [style.colors[0]] }
-  const captions = newCaptions(firmware, count, Boolean(icons.accents))
+  const words = newWords(firmware, count, isColorful)
   return applyChanges(
-    pictures,
+    font,
     new Map([
-      ...(yield* renderText(pictures, text, textStyle)),
-      ...(yield* renderTextIcons(pictures, firmware, captions, textStyle)),
+      ...(yield* renderText(font, textGlyphs(firmware, font, { everyPage: true }), textStyle)),
+      ...(yield* renderTextIcons(font, firmware, words, textStyle)),
     ]),
   )
 }

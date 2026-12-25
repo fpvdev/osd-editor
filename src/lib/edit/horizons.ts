@@ -1,5 +1,4 @@
-interface HorizonDrawing {
-  label: string
+export interface HorizonDrawing {
   /** Bars along the horizon, measured from the center of a glyph that is 24 units wide. */
   bars?: [from: number, to: number][]
   thickness?: number
@@ -22,14 +21,16 @@ export const HORIZONS = {
   },
   dots: { label: 'Dots', dots: [0], radius: 2 },
   fine: { label: 'Fine dots', dots: [-6, 6], radius: 1.5 },
-} satisfies Record<string, HorizonDrawing>
+} satisfies Record<string, HorizonDrawing & { label: string }>
 
 export type HorizonId = keyof typeof HORIZONS
 
-export const horizonDrawing = (id: HorizonId): Required<HorizonDrawing> => ({
+export type HorizonStyle = HorizonId | HorizonDrawing
+
+export const horizonDrawing = (style: HorizonStyle): Required<HorizonDrawing> => ({
   bars: [],
   thickness: 0,
   dots: [],
   radius: 0,
-  ...HORIZONS[id],
+  ...(typeof style === 'string' ? HORIZONS[style] : style),
 })

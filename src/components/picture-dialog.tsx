@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SearchIcon } from 'lucide-react'
 import { CheckField, ColorField, EffectField, SliderField } from '@/components/fields'
 import { FileDrop } from '@/components/file-drop'
+import { IconPicker } from '@/components/icon-picker'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,10 +14,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { GlyphChanges } from '@/lib/edit/history'
-import { loadIcons, type IconNode, type IconSet } from '@/lib/edit/icons'
+import type { IconStyle } from '@/lib/edit/icon-packs'
 import {
   loadImage,
   pictureArea,
+  placeArrows,
   placePicture,
   type PictureArea,
   type PictureSource,
@@ -25,14 +26,9 @@ import {
 } from '@/lib/edit/picture'
 import { DEFAULT_EFFECT } from '@/lib/edit/render'
 import { FontError, GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
-import { glyphTitle, hasColorPages, type Firmware } from '@/lib/symbols'
-import { cn, formatPercent } from '@/lib/utils'
+import { directionArrows, glyphTitle, hasColorPages, type Firmware } from '@/lib/symbols'
+import { formatPercent } from '@/lib/utils'
 
-const SUGGESTED_ICONS =
-  'battery battery-full battery-low battery-charging zap plug wifi signal antenna radio-tower satellite house map-pin navigation compass route flag mountain gauge fan drone plane wind thermometer clock timer hourglass video camera circle-dot crosshair triangle-exclamation-point skull rocket heart star shield lock power cpu hard-drive activity arrow-up arrow-down move-vertical rotate-cw rotate-ccw'.split(
-    ' ',
-  )
-const MAX_RESULTS = 150
 const MAX_COLUMNS = 24
 const MAX_ROWS = 8
 
@@ -49,95 +45,6 @@ const IMAGE_STYLE: PictureStyle = {
   offsetY: 0,
   color: null,
   effect: { ...DEFAULT_EFFECT, size: 0 },
-}
-
-function IconImage({ node }: { node: IconNode }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="size-5"
-    >
-      {node.map(([Tag, attributes], i) => {
-        const Element = Tag as 'path'
-        return <Element key={i} {...attributes} />
-      })}
-    </svg>
-  )
-}
-
-interface IconPickerProps {
-  selected: string | null
-  onSelect: (name: string, node: IconNode) => void
-}
-
-function IconPicker({ selected, onSelect }: IconPickerProps) {
-  const [icons, setIcons] = useState<IconSet | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [query, setQuery] = useState('')
-
-  useEffect(() => {
-    let isCurrent = true
-    loadIcons().then(
-      (set) => isCurrent && setIcons(set),
-      () => isCurrent && setFailed(true),
-    )
-    return () => {
-      isCurrent = false
-    }
-  }, [])
-
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const names = !icons
-    ? []
-    : words.length === 0
-      ? SUGGESTED_ICONS.filter((name) => icons[name])
-      : Object.keys(icons)
-          .filter((name) => words.every((word) => name.includes(word)))
-          .slice(0, MAX_RESULTS)
-
-  return (
-    <div className="space-y-3">
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          aria-label="Search icons"
-          placeholder="Search icons"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="pl-8"
-        />
-      </div>
-      <div className="grid h-44 auto-rows-max grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1 overflow-y-auto">
-        {icons &&
-          names.map((name) => (
-            <button
-              key={name}
-              type="button"
-              title={name}
-              aria-label={name}
-              aria-pressed={name === selected}
-              onClick={() => onSelect(name, icons[name])}
-              className={cn(
-                'grid h-9 cursor-pointer place-items-center rounded-md outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-                name === selected && 'bg-muted text-primary ring-1 ring-primary',
-              )}
-            >
-              <IconImage node={icons[name]} />
-            </button>
-          ))}
-      </div>
-      {failed && <p className="text-sm text-destructive">Could not load the icon library.</p>}
-      {icons && names.length === 0 && (
-        <p className="text-sm text-muted-foreground">No icons match “{query.trim()}”.</p>
-      )}
-    </div>
-  )
 }
 
 interface AreaCanvasProps {
@@ -206,14 +113,23 @@ export function PictureDialog({ font, firmware, index, onApply, onClose }: Pictu
   const [area, setArea] = useState(() => pictureArea(firmware, index))
   const [source, setSource] = useState<PictureSource | null>(null)
   const [style, setStyle] = useState(IMAGE_STYLE)
+  const drawnStyle = font.design?.graphics?.icons?.id
+  const [iconStyle, setIconStyle] = useState<IconStyle>(drawnStyle ?? 'outline')
   const [onAllPages, setOnAllPages] = useState(true)
+  const [onAllArrows, setOnAllArrows] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const hasPages = hasColorPages(firmware, pageCount(font))
-  const changes = useMemo<GlyphChanges>(
-    () => (source ? placePicture(font, source, area, style, hasPages && onAllPages) : new Map()),
-    [font, source, area, style, hasPages, onAllPages],
-  )
+  const arrows = useMemo(() => directionArrows(firmware, index), [firmware, index])
+  const isSingle = area.columns === 1 && area.rows === 1
+  const pointTo =
+    source?.kind === 'icon' && arrows.length > 0 && isSingle ? source.pointTo : undefined
+  const changes = useMemo<GlyphChanges>(() => {
+    if (!source) return new Map()
+    const everyPage = hasPages && onAllPages
+    if (pointTo && onAllArrows) return placeArrows(font, pointTo, arrows, style, everyPage)
+    return placePicture(font, source, area, style, everyPage)
+  }, [font, source, area, style, hasPages, onAllPages, pointTo, onAllArrows, arrows])
 
   const update = (patch: Partial<PictureStyle>) => setStyle((current) => ({ ...current, ...patch }))
   const choose = (next: PictureSource) => {
@@ -237,17 +153,15 @@ export function PictureDialog({ font, firmware, index, onApply, onClose }: Pictu
     if (next.first + next.columns * next.rows <= limit) setArea(next)
   }
 
-  const isWide = area.columns > 1 || area.rows > 1
-
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Replace {glyphTitle(firmware, area.first)}</DialogTitle>
           <DialogDescription>
-            {isWide
-              ? `This picture is made of ${area.columns} × ${area.rows} glyphs, ${area.columns * font.tile.width} × ${area.rows * font.tile.height} px.`
-              : `One glyph is ${font.tile.width} × ${font.tile.height} px.`}
+            {isSingle
+              ? `One glyph is ${font.tile.width} × ${font.tile.height} px.`
+              : `This picture is made of ${area.columns} × ${area.rows} glyphs, ${area.columns * font.tile.width} × ${area.rows * font.tile.height} px.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -272,7 +186,10 @@ export function PictureDialog({ font, firmware, index, onApply, onClose }: Pictu
               <TabsContent value="icons">
                 <IconPicker
                   selected={source?.kind === 'icon' ? source.name : null}
-                  onSelect={(name, node) => choose({ kind: 'icon', name, node })}
+                  drawn={typeof drawnStyle === 'object' ? drawnStyle : null}
+                  style={iconStyle}
+                  onStyleChange={setIconStyle}
+                  onSelect={(icon) => choose({ kind: 'icon', ...icon })}
                 />
               </TabsContent>
             </Tabs>
@@ -323,6 +240,11 @@ export function PictureDialog({ font, firmware, index, onApply, onClose }: Pictu
                 />
               )}
             </div>
+            {pointTo && (
+              <CheckField checked={onAllArrows} onChange={setOnAllArrows}>
+                Replace all {arrows.length} direction arrows
+              </CheckField>
+            )}
             {hasPages && (
               <CheckField checked={onAllPages} onChange={setOnAllPages}>
                 Replace on all four color pages

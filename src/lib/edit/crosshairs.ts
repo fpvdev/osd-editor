@@ -1,12 +1,12 @@
 /** Crosshairs are three glyphs wide: 72x36 units with the center at 36, 18. */
-interface CrosshairDrawing {
-  label: string
+export interface CrosshairDrawing {
   lines?: string
+  thickness?: number
+  /** Path of the filled parts. */
+  fill?: string
   /** Radius of the dot in the center. */
   dot?: number
 }
-
-export const CROSSHAIR_LINE = 2
 
 export const CROSSHAIRS = {
   diagonal: {
@@ -29,8 +29,16 @@ export const CROSSHAIRS = {
   },
   chevron: { label: 'Chevron', lines: 'M27 27L36 18L45 27M7 18H17M55 18H65' },
   wings: { label: 'Wings', lines: 'M8 18H26L31 24L36 18L41 24L46 18H64' },
-} satisfies Record<string, CrosshairDrawing>
+} satisfies Record<string, CrosshairDrawing & { label: string }>
 
 export type CrosshairId = keyof typeof CROSSHAIRS
 
-export const crosshairDrawing = (id: CrosshairId): CrosshairDrawing => CROSSHAIRS[id]
+export type CrosshairStyle = CrosshairId | CrosshairDrawing
+
+export const crosshairDrawing = (style: CrosshairStyle): Required<CrosshairDrawing> => ({
+  lines: '',
+  thickness: 2,
+  fill: '',
+  dot: 0,
+  ...(typeof style === 'string' ? CROSSHAIRS[style] : style),
+})

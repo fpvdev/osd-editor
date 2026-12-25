@@ -1,15 +1,16 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { TileSelect } from '@/components/tile-select'
+import { useEffect, useRef } from 'react'
+import { StyleSelect, type StyleFieldProps } from '@/components/style-select'
 import { useIconPack } from '@/hooks/use-icon-pack'
-import { drawPackIcon, ICON_PACKS, type IconPackId } from '@/lib/edit/icon-packs'
+import { ICONS_TASK } from '@/lib/edit/ask-ai'
+import { drawPackIcon, ICON_PACKS, type IconStyle } from '@/lib/edit/icon-packs'
 
 const SAMPLES = ['house', 'satellite']
 const SAMPLE_SIZE = 20
 const SAMPLE_GAP = 4
 const PIXEL_RATIO = 3
 
-function PackSamples({ id }: { id: IconPackId }) {
-  const { pack } = useIconPack(id)
+function PackSamples({ style }: { style: IconStyle }) {
+  const { pack } = useIconPack(style)
   const canvas = useRef<HTMLCanvasElement>(null)
   const width = SAMPLES.length * (SAMPLE_SIZE + SAMPLE_GAP) - SAMPLE_GAP
 
@@ -38,23 +39,23 @@ function PackSamples({ id }: { id: IconPackId }) {
   )
 }
 
-const OPTIONS = ICON_PACKS.map(({ id, label }) => ({
-  id,
-  label,
-  content: (
-    <>
-      <PackSamples id={id} />
-      <span className="max-sm:hidden short:hidden">{label}</span>
-    </>
-  ),
-}))
+const OPTIONS = ICON_PACKS.map(({ id, label }) => ({ id, label }))
 
-interface IconPackSelectProps {
-  title?: ReactNode
-  value: IconPackId | null
-  onChange: (id: IconPackId) => void
-}
-
-export function IconPackSelect(props: IconPackSelectProps) {
-  return <TileSelect label="Icon style" options={OPTIONS} className="grid-cols-4" {...props} />
+export function IconPackSelect(props: StyleFieldProps<IconStyle>) {
+  return (
+    <StyleSelect
+      label="Icon style"
+      task={ICONS_TASK}
+      options={OPTIONS}
+      sample={(style, label) => (
+        <>
+          <PackSamples style={style} />
+          <span className="max-sm:hidden short:hidden">{label}</span>
+        </>
+      )}
+      className="grid-cols-4"
+      customClassName="grid-cols-5 gap-1.5 **:data-[slot=toggle-group-item]:text-xs"
+      {...props}
+    />
+  )
 }

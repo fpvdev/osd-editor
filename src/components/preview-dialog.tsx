@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Screen } from '@/lib/osd/screen'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +27,9 @@ const COMPACT =
 /** The settings spread out while they fit the height. --rest is what the dialog takes without gaps. */
 const SETTINGS_GAP =
   'gap-[clamp(0.5rem,(100svh-var(--rest))/6,1.5rem)] [--rest:42.5rem] max-sm:gap-4 low:[--rest:41rem] short:[--rest:32.5rem] stacked:gap-x-6 stacked:gap-y-4'
+
+const TAB_GAP =
+  'gap-[clamp(0.5rem,(100svh-var(--rest))/4,1.5rem)] [--rest:44rem] max-sm:gap-4 low:[--rest:41.5rem] short:[--rest:33.5rem] stacked:gap-x-6 stacked:gap-y-4'
 
 export function PreviewDialogContent({ children }: { children: ReactNode }) {
   return <DialogContent className={cn(SIZE, COMPACT)}>{children}</DialogContent>
@@ -76,6 +79,44 @@ export function PreviewColumns({ preview, isUpdating, children }: PreviewColumns
         {children}
       </div>
     </div>
+  )
+}
+
+interface SettingsTabsProps {
+  tabs: { id: string; label: string; content: ReactNode }[]
+  value: string
+  onChange: (id: string) => void
+}
+
+/** Every tab is as high as the highest one, so that the dialog does not jump. */
+export function SettingsTabs({ tabs, value, onChange }: SettingsTabsProps) {
+  return (
+    <Tabs value={value} onValueChange={onChange} className="gap-4 low:gap-3 stacked:col-span-2">
+      <TabsList aria-label="Settings" className="w-full">
+        {tabs.map(({ id, label }) => (
+          <TabsTrigger key={id} value={id}>
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <div className="grid grid-cols-1">
+        {tabs.map(({ id, content }) => (
+          <TabsContent
+            key={id}
+            forceMount
+            // Unlike visibility, opacity is not inherited, so the fields do not fade out one by one.
+            inert={id !== value}
+            value={id}
+            className={cn(
+              'col-start-1 row-start-1 grid min-w-0 grid-cols-1 content-start data-[state=inactive]:opacity-0 stacked:grid-cols-2',
+              TAB_GAP,
+            )}
+          >
+            {content}
+          </TabsContent>
+        ))}
+      </div>
+    </Tabs>
   )
 }
 

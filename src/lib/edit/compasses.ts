@@ -1,10 +1,10 @@
-interface CompassDrawing {
-  label: string
+export interface CompassDrawing {
   /** Filled paths in units of a glyph. The middle one stands between two letters. */
   line: string
   middle: string
   /** Drawn together with a letter. */
   point: string
+  /** Bottom of the letter. */
   baseline: number
 }
 
@@ -57,6 +57,10 @@ export const COMPASSES = {
     point: 'M8 2h8l-4 4z',
     baseline: 26,
   },
-} satisfies Record<string, CompassDrawing>
+} satisfies Record<string, CompassDrawing & { label: string }>
 
 export type CompassId = keyof typeof COMPASSES
+export type CompassStyle = CompassId | CompassDrawing
+
+export const compassDrawing = (style: CompassStyle): CompassDrawing =>
+  typeof style === 'string' ? COMPASSES[style] : style

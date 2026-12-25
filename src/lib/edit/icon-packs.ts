@@ -20,6 +20,8 @@ export interface IconPack extends IconSet {
   accents?: Record<string, string>
   /** Thickness of raised icons. */
   depth?: number
+  /** Drawings to use instead of the shapes that the app draws itself. */
+  shapes?: Record<string, IconLayer[]>
 }
 
 export const ICON_PACKS = [
@@ -34,6 +36,22 @@ export const ICON_PACKS = [
 ] as const
 
 export type IconPackId = (typeof ICON_PACKS)[number]['id']
+
+export const DRAWN_ICON_SIZE = 24
+
+/** Clockwise from up. */
+export const ARROW_ANGLES = Array.from({ length: 16 }, (_, step) => step * 22.5)
+export const arrowName = (degrees: number) => `arrow-${degrees}-degrees`
+export const batteryName = (level: number) => `battery-level-${level}`
+const SHAPE = /^(arrow-[\d.]+-degrees|battery-level-\d|flap|vario-up|vario-down)$/
+
+/** Icons and shapes from outside of the app. The app draws those that are missing. */
+export interface IconDrawings {
+  look: IconPack['look']
+  icons: Record<string, IconLayer[]>
+}
+
+export type IconStyle = IconPackId | IconDrawings
 
 const GREEN = '#2fc24a'
 const CYAN = '#24a8d8'
@@ -62,11 +80,21 @@ const DEPTH_STEPS = 8
 
 let packs: Promise<Record<string, IconSet>> | undefined
 
-export async function loadIconPack(id: IconPackId): Promise<IconPack> {
+export async function loadIconPack(style: IconStyle): Promise<IconPack> {
   packs ??= import('./icon-packs.json').then((module) => module.default)
   packs.catch(() => (packs = undefined))
   const loaded = await packs
-  switch (id) {
+  if (typeof style === 'object') {
+    const { look, icons: drawn } = style
+    const icons = { ...loaded.outline.icons }
+    const shapes: Record<string, IconLayer[]> = {}
+    for (const [name, layers] of Object.entries(drawn)) {
+      if (SHAPE.test(name)) shapes[name] = layers
+      else icons[name] = layers
+    }
+    return { size: DRAWN_ICON_SIZE, look, icons, shapes }
+  }
+  switch (style) {
     case 'color':
       return { ...loaded.duotone, look: 'duotone', accents: ACCENTS }
     case 'raised':
@@ -74,7 +102,7 @@ export async function loadIconPack(id: IconPackId): Promise<IconPack> {
     case 'raised-color':
       return { ...loaded.duotone, look: 'duotone', accents: ACCENTS, depth: DEPTH }
     default:
-      return { ...loaded[id], look: id }
+      return { ...loaded[style], look: style }
   }
 }
 
@@ -176,12 +204,23 @@ export function drawLayers(
   }
 }
 
+/** Tells the sides and shadows from the face when an icon loses its own colors. */
+function isDark(color: string) {
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16))
+  return 0.3 * red + 0.59 * green + 0.11 * blue < 100
+}
+
+export const withoutColors = (layers: IconLayer[]): IconLayer[] =>
+  layers.map(({ color, ...layer }) => (color && isDark(color) ? { ...layer, soft: true } : layer))
+
 export function drawPackIcon(
   context: CanvasRenderingContext2D,
   { size, icons, accents, depth }: IconPack,
   name: string,
   isColorful: boolean,
+  keepsColors = isColorful,
 ) {
   const accent = isColorful ? accents?.[name] : undefined
-  drawLayers(context, icons[name], { size, depth, accent })
+  const layers = keepsColors ? icons[name] : withoutColors(icons[name])
+  drawLayers(context, layers, { size, depth, accent })
 }

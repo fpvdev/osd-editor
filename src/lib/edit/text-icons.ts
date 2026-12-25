@@ -283,6 +283,17 @@ export function newCaptions(firmware: Firmware, count: number, isColorful: boole
   })
 }
 
+/** Lists all the icons with words that a new font needs. */
+export function newWords(firmware: Firmware, count: number, isColorful: boolean): TextIcon[] {
+  const whole = Array.from({ length: count }, (_, index) => index).filter(
+    (index) => symbolArt(firmware, index)?.textColumns && !textGlyph(firmware, index),
+  )
+  return [
+    ...newCaptions(firmware, count, isColorful),
+    ...whole.map((index) => ({ index, color: isColorful ? wordTint(firmware, index) : null })),
+  ]
+}
+
 /** Draws one image over another, both with straight alpha. */
 function drawOver(base: Uint8ClampedArray, layer: Uint8ClampedArray) {
   for (let i = 0; i < base.length; i += 4) {
