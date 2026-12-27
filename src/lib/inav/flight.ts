@@ -171,8 +171,8 @@ const CHANGES: Record<SceneId, Partial<Readings>> = {
   },
   ground: {
     ...batteryAt(CELLS * 418),
-    roll: 12,
-    pitch: -20,
+    roll: 0,
+    pitch: 0,
     altitude: 0,
     altitudeAboveSea: 40800,
     verticalSpeed: 0,

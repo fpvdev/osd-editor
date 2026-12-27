@@ -175,8 +175,8 @@ const CHANGES: Record<SceneId, (time: number, params: Params) => Partial<Sensors
     restingVoltage: lowVoltage(params) + 0.05 * cellsOf(params),
   }),
   ground: (time, params) => ({
-    roll: 0.02,
-    pitch: 0.05,
+    roll: 0,
+    pitch: 0,
     altitude: 0,
     hasVelocity: false,
     velocityNorth: 0,
