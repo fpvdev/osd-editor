@@ -1,10 +1,10 @@
 import { useState } from 'react'
 
-import type { Screen } from '@/lib/osd/screen'
+import type { Preview } from '@/lib/osd/previews'
 
 const MAIN_SCREEN = 'flight'
 
-export function usePreviewScreen(screens: Screen[]) {
+export function usePreviewScreen(screens: Preview[]) {
   const [screenId, setScreenId] = useState(MAIN_SCREEN)
   const logoScreen = screens.find(({ hasLogo }) => hasLogo)
 

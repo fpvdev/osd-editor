@@ -16,12 +16,12 @@ import {
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import type { Screen } from '@/lib/osd/screen'
+import type { Preview } from '@/lib/osd/previews'
 import { cn } from '@/lib/utils'
 
 /** As wide as the window allows while the whole dialog still fits its height. */
 const SIZE =
-  'flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-[min(100vw-2rem,100rem,max(56rem,(100svh-15.5rem)*53/30+22.5rem))]'
+  'flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-[min(100vw-2rem,100rem,max(56rem,(100svh-15.5rem)*16/9+22.5rem))]'
 
 const COMPACT =
   'max-sm:gap-2 max-sm:**:data-[slot=dialog-description]:sr-only short:**:data-[slot=dialog-description]:sr-only'
@@ -61,7 +61,7 @@ interface PreviewColumnsProps {
 export function PreviewColumns({ preview, isUpdating, children }: PreviewColumnsProps) {
   return (
     <div className="flex min-h-0 flex-col gap-3 max-sm:gap-1.5 beside:grid beside:grid-rows-[minmax(0,1fr)] beside:grid-cols-[minmax(0,1fr)_19rem] beside:gap-6">
-      <div className="min-w-0 shrink-0 max-sm:-mx-2 beside:max-w-[calc((100svh-10rem)*53/30)] stacked:mx-auto stacked:w-full stacked:max-w-[max(20rem,48svh*53/30)]">
+      <div className="min-w-0 shrink-0 max-sm:-mx-2 beside:max-w-[calc((100svh-10rem)*16/9)] stacked:mx-auto stacked:w-full stacked:max-w-[max(20rem,48svh*16/9)]">
         <div className="relative">
           {preview}
           {isUpdating && (
@@ -123,8 +123,8 @@ export function SettingsTabs({ tabs, value, onChange }: SettingsTabsProps) {
 }
 
 interface PreviewFooterProps {
-  screens: Screen[]
-  screen: Screen
+  screens: Preview[]
+  screen: Preview
   onScreenChange: (id: string) => void
   /** The buttons of the dialog. */
   children: ReactNode

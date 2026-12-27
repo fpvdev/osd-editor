@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 
 import type { Changes } from '@/hooks/useParamChanges'
 import type { ElementId } from '@/lib/ardupilot/draw'
-import type { Display } from '@/lib/ardupilot/goggles'
 import {
   alignElements,
   enableElement,
@@ -12,6 +11,7 @@ import {
   type Edge,
 } from '@/lib/ardupilot/layout'
 import { elementOf, type Params } from '@/lib/ardupilot/params'
+import type { Display } from '@/lib/osd/display'
 
 type Distance = [columns: number, rows: number]
 

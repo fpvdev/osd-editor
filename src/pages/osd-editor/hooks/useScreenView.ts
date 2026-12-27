@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
 import { usePlaying } from '@/hooks/usePlaying'
-import type { SceneId } from '@/lib/ardupilot/flight'
-import { CAMERAS, GOGGLES } from '@/lib/ardupilot/goggles'
+import { GOGGLES } from '@/lib/ardupilot/goggles'
+import { CAMERAS } from '@/lib/osd/display'
+import type { SceneId } from '@/lib/osd/scenes'
 
 import { useStoredChoice, useStoredText } from './useStoredChoice'
 

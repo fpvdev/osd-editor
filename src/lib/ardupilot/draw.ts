@@ -4,6 +4,8 @@
  * ArduPilot (https://github.com/ArduPilot/ardupilot), licensed under GPL-3.0-or-later.
  * `npm run update-osd-reference` compares the result with the original code.
  */
+import type { DrawnElement, Write } from '../osd/display'
+
 import firmware from './firmware.json'
 import { format } from './format'
 import { elementOf, param, type Params } from './params'
@@ -11,15 +13,6 @@ import { GPS_STATUS, type Sensors } from './sensors'
 
 type SymbolName = keyof typeof firmware.symbols.ardupilot
 type Unit = 'altitude' | 'speed' | 'climb' | 'distance' | 'longDistance' | 'temperature'
-
-export interface Write {
-  x: number
-  y: number
-  /** Font page. */
-  page: number
-  /** One character per glyph code. */
-  text: string
-}
 
 /** Values that ArduPilot carries over from frame to frame. */
 export interface Memory {
@@ -964,7 +957,7 @@ export function drawScreen(
   sensors: Sensors,
   memory: Memory,
   isBlinkHidden: boolean,
-): { id: ElementId; writes: Write[] }[] {
+): DrawnElement<ElementId>[] {
   return ELEMENT_IDS.flatMap((id) => {
     const { isEnabled, x, y } = elementOf(params, screen, id)
 

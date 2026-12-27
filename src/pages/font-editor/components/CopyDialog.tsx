@@ -20,7 +20,7 @@ import { applyChanges, type GlyphChanges } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
 import { addRecent, loadRecent } from '@/lib/font/recent'
 import { FontError, GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
-import { osdScreens } from '@/lib/osd'
+import { osdPreviews } from '@/lib/osd/previews'
 import { glyphTitle, guessFirmware, pageLabel, type Firmware } from '@/lib/symbols'
 
 import { useCompact } from '../hooks/useCompact'
@@ -175,7 +175,7 @@ export function CopyDialog(props: CopyDialogProps) {
                 <OsdPreview
                   font={preview}
                   firmware={firmware}
-                  screen={osdScreens(firmware)[0]}
+                  preview={osdPreviews(firmware)[0]}
                   isPlaying
                 />
                 <div className="space-y-3">

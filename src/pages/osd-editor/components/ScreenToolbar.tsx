@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { PlayButton } from '@/components/PlayButton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
-import { SCENES, type SceneId } from '@/lib/ardupilot/flight'
 import { SCREENS } from '@/lib/ardupilot/params'
+import { SCENES, type SceneId } from '@/lib/osd/scenes'
 
 import type { ScreenView } from '../hooks/useScreenView'
 

@@ -20,8 +20,8 @@ import { DEFAULT_TEXT_STYLE, TEXT_GROUPS } from '@/lib/edit/text'
 import { DEFAULT_TYPEFACE } from '@/lib/edit/typefaces'
 import type { LoadedFont } from '@/lib/font/load'
 import { FHD_TILE, pageCount, type OsdFont } from '@/lib/font/types'
-import { osdScreens } from '@/lib/osd'
-import type { Screen } from '@/lib/osd/screen'
+import { osdPreviews } from '@/lib/osd/previews'
+import type { Preview } from '@/lib/osd/previews'
 import { finishSteps, type Steps } from '@/lib/steps'
 import { hasColorPages, type Firmware } from '@/lib/symbols'
 
@@ -45,7 +45,7 @@ import {
 import { TextStyleFields } from './TextStyleFields'
 import { TypefaceSelect } from './TypefaceSelect'
 
-const findScreen = (screens: Screen[], screenId: string) =>
+const findScreen = (screens: Preview[], screenId: string) =>
   screens.find(({ id }) => id === screenId) ?? screens[0]
 
 const LOGO_TAB = 'logo'
@@ -88,7 +88,7 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   const drawnLogo = useLoadedLogo(logo, typeface)
   const { pack, failed: iconsFailed } = useIconPack(packId)
 
-  const screens = osdScreens(firmware)
+  const screens = osdPreviews(firmware)
   const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
 
   const { stretch, thickness, colors: pageColors } = textStyle
@@ -161,7 +161,7 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   const decorateWritten = useMemo(() => written && (() => decorate(written)), [written, decorate])
   const { value: draft, isBusy: isDecorating } = useSteps(decorateWritten)
   const isLoading = (!isReady && !typefaceFailed) || (!pack && !iconsFailed)
-  const shownScreens = osdScreens(draft?.firmware ?? firmware)
+  const shownScreens = osdPreviews(draft?.firmware ?? firmware)
 
   const colorProps = (part: keyof typeof colors) => ({
     color: colors[part],
@@ -267,7 +267,7 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
   }
 
   const changeFirmware = (next: Firmware) => {
-    const nextLogo = osdScreens(next).find(({ hasLogo }) => hasLogo)
+    const nextLogo = osdPreviews(next).find(({ hasLogo }) => hasLogo)
 
     leaveLogo(setFirmware)(next)
 
@@ -304,11 +304,11 @@ export function NewFontDialog({ onCreate, onClose }: NewFontDialogProps) {
               <OsdPreview
                 font={draft.font}
                 firmware={draft.firmware}
-                screen={findScreen(shownScreens, screenId)}
+                preview={findScreen(shownScreens, screenId)}
                 isPlaying
               />
             ) : (
-              <div className="aspect-[53/30] rounded-lg bg-muted" />
+              <div className="aspect-video rounded-lg bg-muted" />
             )
           }
           isUpdating={isLoading || isDrawing || isWriting || isDecorating}

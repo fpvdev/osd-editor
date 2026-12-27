@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { AppHeader } from '@/components/AppHeader'
 import { HeaderButton, UndoButtons } from '@/components/HeaderButtons'
+import { OsdCanvas } from '@/components/OsdCanvas'
 import { ParamsExportDialog } from '@/components/ParamsExportDialog'
-import { ScreenCanvas } from '@/components/ScreenCanvas'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { canConnect, type FlightControllerState } from '@/hooks/useFlightController'
@@ -15,6 +15,7 @@ import { displayOf, FALLBACK_DISPLAY, gridLabel, symbolSet } from '@/lib/ardupil
 import { availableElements } from '@/lib/ardupilot/layout'
 import { param, SCREENS, type Params } from '@/lib/ardupilot/params'
 import type { ParamFile } from '@/lib/ardupilot/recent'
+import { createScene } from '@/lib/ardupilot/scene'
 import { nextVersionNote, screenWarnings } from '@/lib/ardupilot/screenNotices'
 import { SECTIONS } from '@/lib/sections'
 import { cn } from '@/lib/utils'
@@ -75,6 +76,11 @@ export function ScreenEditor(props: ScreenEditorProps) {
   const available = useMemo(() => availableElements(base), [base])
   const elements = useElements({ params, screen, display, apply })
   const { measures, shownParams, shownMeasures, selection } = elements
+
+  const scene = useMemo(
+    () => createScene(shownParams, screen, view.scene, display),
+    [shownParams, screen, view.scene, display],
+  )
 
   useElementKeys(elements)
 
@@ -158,12 +164,10 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 menu={<ElementMenu elements={elements} />}
               >
                 {viewFont.font ? (
-                  <ScreenCanvas
+                  <OsdCanvas
                     font={viewFont.font}
-                    params={shownParams}
-                    screen={screen}
-                    scene={view.scene}
-                    display={display}
+                    scene={scene}
+                    label={`OSD screen ${screen}`}
                     camera={view.camera}
                     isPlaying={view.isPlaying}
                   />

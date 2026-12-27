@@ -3,7 +3,8 @@ import { ChevronDownIcon } from 'lucide-react'
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { CAMERAS, GOGGLES, type CameraId, type GogglesId } from '@/lib/ardupilot/goggles'
+import { GOGGLES, type GogglesId } from '@/lib/ardupilot/goggles'
+import { CAMERAS, type CameraId } from '@/lib/osd/display'
 
 interface ViewOptionsProps {
   goggles: GogglesId

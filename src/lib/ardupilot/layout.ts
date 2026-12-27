@@ -1,92 +1,19 @@
 import {
-  createMemory,
-  drawScreen,
-  ELEMENT_IDS,
-  type ElementId,
-  type Memory,
-  type Write,
-} from './draw'
-import { chargedVoltage, SCENES, sensorsAt, widestSensors } from './flight'
-import { type Area, type Display, type Grid } from './goggles'
+  contains,
+  LINE,
+  placeGlyphs,
+  STRETCH,
+  writtenGlyphs,
+  type Area,
+  type Display,
+  type Grid,
+} from '../osd/display'
+import { SCENES } from '../osd/scenes'
+
+import { createMemory, drawScreen, ELEMENT_IDS, type ElementId, type Memory } from './draw'
+import { chargedVoltage, sensorsAt, widestSensors } from './flight'
 import { elementOf, param, paramNames, type Params } from './params'
 import type { Sensors } from './sensors'
-
-export interface Cell {
-  id: ElementId
-  /** Index in the font. */
-  glyph: number
-}
-
-type Drawn = { id: ElementId; writes: Write[] }[]
-
-const GLYPHS_PER_PAGE = 256
-const SPACE = 0x20
-const LINE = 0x100
-
-const contains = (area: Area, x: number, y: number) =>
-  x >= area.x && x < area.x + area.columns && y >= area.y && y < area.y + area.rows
-
-/** From scalerX of hdzero-goggle. */
-const STRETCH = 427 / 256
-const stretch = (x: number) => Math.floor(x * STRETCH)
-
-function* written({ writes }: Drawn[number]) {
-  for (const { x, y, page, text } of writes) {
-    for (let i = 0; i < text.length; i++) {
-      const code = text.charCodeAt(i)
-
-      yield { x: x + i, y, start: x, glyph: page * GLYPHS_PER_PAGE + code, isBlank: code === SPACE }
-    }
-  }
-}
-
-/** Returns the glyphs by their position on the display, which is y * columns + x. */
-export function placeGlyphs(drawn: Drawn, display: Display) {
-  const { columns, visible, isStretched } = display
-  const sent = new Map<number, Cell>()
-  const starts = new Set<number>()
-
-  for (const element of drawn) {
-    for (const { x, y, start, glyph } of written(element)) {
-      if (!contains(visible, x, y)) {
-        continue
-      }
-
-      sent.set(y * LINE + x, { id: element.id, glyph })
-      starts.add(y * LINE + start)
-    }
-  }
-
-  const placed = new Map<number, Cell>()
-
-  if (!isStretched) {
-    for (const [position, cell] of sent) {
-      placed.set(Math.floor(position / LINE) * columns + (position % LINE), cell)
-    }
-
-    return placed
-  }
-
-  for (let y = 0; y < visible.rows; y++) {
-    let next = 0
-
-    for (let x = 0; x < visible.columns; x++) {
-      if (starts.has(y * LINE + x)) {
-        next = stretch(x)
-      }
-
-      const cell = sent.get(y * LINE + x)
-
-      if (cell && next < columns) {
-        placed.set(y * columns + next, cell)
-      }
-
-      next++
-    }
-  }
-
-  return placed
-}
 
 export interface Measure {
   /** All cells the element can take, in the coordinates of the flight controller. */
@@ -151,7 +78,7 @@ export function measureScreen(params: Params, screen: number, display: Display) 
     for (const element of drawScreen(params, screen, sensors, memory, false)) {
       const measure = found.get(element.id)!
 
-      for (const { x, y, isBlank } of written(element)) {
+      for (const { x, y, isBlank } of writtenGlyphs(element)) {
         measure.cells.add(y * LINE + x)
 
         if (isBlank) {

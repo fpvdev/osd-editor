@@ -1,60 +1,12 @@
+import { createDisplay, HD_53, type Display, type Grid } from '../osd/display'
 import type { Firmware } from '../symbols'
 
 import { param, type Params } from './params'
-
-export interface Grid {
-  columns: number
-  rows: number
-}
-
-export interface Area extends Grid {
-  x: number
-  y: number
-}
-
-/** The picture all sizes below refer to. */
-export const PICTURE = { width: 1920, height: 1080 }
-
-/** Widths of the camera image on the picture. */
-export const CAMERAS = [
-  { id: 'wide', label: '16:9', width: 1920 },
-  { id: 'standard', label: '4:3', width: 1440 },
-] as const
-
-export type CameraId = (typeof CAMERAS)[number]['id']
-
-/** How goggles place characters on the picture. */
-export interface Display extends Grid {
-  left: number
-  top: number
-  cellWidth: number
-  cellHeight: number
-  /** The coordinates of the flight controller that are visible. */
-  visible: Area
-  /** Texts start further to the right than told, but keep the distance between characters. */
-  isStretched?: boolean
-}
-
-type DisplayOptions = Pick<Display, 'columns' | 'rows'> & Partial<Display>
-
-const createDisplay = (options: DisplayOptions): Display => {
-  const { columns, rows, cellWidth = 36, cellHeight = 54 } = options
-
-  return {
-    cellWidth,
-    cellHeight,
-    left: (PICTURE.width - columns * cellWidth) / 2,
-    top: (PICTURE.height - rows * cellHeight) / 2,
-    visible: { x: 0, y: 0, columns, rows },
-    ...options,
-  }
-}
 
 const SMALL_CELL = { cellWidth: 32, cellHeight: 48 }
 
 const SD = createDisplay({ columns: 30, rows: 16, cellWidth: 45, cellHeight: 67.5 })
 const HD_50 = createDisplay({ columns: 50, rows: 18 })
-const HD_53 = createDisplay({ columns: 53, rows: 20 })
 const HD_60 = createDisplay({ columns: 60, rows: 22, ...SMALL_CELL })
 
 /** From hdzero-vtx and hdzero-goggle. */

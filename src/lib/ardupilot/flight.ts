@@ -1,3 +1,4 @@
+import type { SceneId } from '../osd/scenes'
 import { simulate } from '../osd/telemetry'
 
 import { param, type Params } from './params'
@@ -156,14 +157,6 @@ function flightAt(time: number, params: Params): Sensors {
     radioMode: 5,
   }
 }
-
-export const SCENES = [
-  { id: 'flight', label: 'Flight', title: 'In flight' },
-  { id: 'warnings', label: 'Warnings', title: 'Low battery, bad signal and other warnings' },
-  { id: 'ground', label: 'Ground', title: 'On the ground, no GPS' },
-] as const
-
-export type SceneId = (typeof SCENES)[number]['id']
 
 const CHANGES: Record<SceneId, (time: number, params: Params) => Partial<Sensors>> = {
   flight: () => ({}),

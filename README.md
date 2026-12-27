@@ -10,7 +10,7 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 
 - **Open** a font from a file or a ZIP archive, by drag and drop, or from a link
 - **Continue** later: fonts are saved in your browser as you edit, with undo and redo
-- **Preview** it on animated OSD screens that cover every symbol of each firmware
+- **Preview** it on OSD screens that are drawn as the firmware draws them in flight and cover every symbol
 - **Replace any icon** with your own PNG or SVG, or with an icon from the built-in library in any of the styles
 - **Change the typeface** of all characters and of the words in icons, such as units and captions, with a search over 2,300 open-source typefaces from [Fontsource](https://fontsource.org) or your own TTF, OTF or WOFF
 - **Change the icon style** in one step: outline, bold, solid, two-tone, color, pixel, 3D or 3D color
@@ -100,16 +100,18 @@ npm install
 npm run dev
 ```
 
-| Command                                               | Description                                                                                  |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `npm run build`                                       | Type-check and build to `dist`                                                               |
-| `npm test`                                            | Run the tests                                                                                |
-| `npm run lint`                                        | Run the linter                                                                               |
-| `npm run format`                                      | Format the code with Prettier                                                                |
-| `npm run update-icons`                                | Rebuild the icon packs from the icon libraries                                               |
-| `npm run update-symbols`                              | Refresh symbol codes from the firmware sources on GitHub                                     |
-| `npm run update-osd-reference -- <path to ArduPilot>` | Draw test frames with the original ArduPilot code, needs a C++ compiler                      |
-| `npm run update-param-docs -- <path to ArduPilot>`    | Rebuild the parameter descriptions and show which names and units have changed, needs Python |
+| Command                                                       | Description                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `npm run build`                                               | Type-check and build to `dist`                                                               |
+| `npm test`                                                    | Run the tests                                                                                |
+| `npm run lint`                                                | Run the linter                                                                               |
+| `npm run format`                                              | Format the code with Prettier                                                                |
+| `npm run update-icons`                                        | Rebuild the icon packs from the icon libraries                                               |
+| `npm run update-symbols`                                      | Refresh symbol codes from the firmware sources on GitHub                                     |
+| `npm run update-betaflight-reference -- <path to Betaflight>` | Draw test frames with the original Betaflight code, needs clang                              |
+| `npm run update-inav-reference -- <path to INAV>`             | Draw test frames with the original INAV code, needs clang and Ruby                           |
+| `npm run update-osd-reference -- <path to ArduPilot>`         | Draw test frames with the original ArduPilot code, needs a C++ compiler                      |
+| `npm run update-param-docs -- <path to ArduPilot>`            | Rebuild the parameter descriptions and show which names and units have changed, needs Python |
 
 After an update of ArduPilot, add the renamed parameters from the report to `src/lib/ardupilot/versions.ts`, so that files still move between versions.
 
@@ -124,6 +126,7 @@ Issues and pull requests are welcome. If a font does not open, please attach the
 ## Acknowledgements
 
 - [ArduPilot](https://github.com/ArduPilot/ardupilot), whose OSD code and parameter descriptions are used here (GPL-3.0)
+- [Betaflight](https://github.com/betaflight/betaflight) and [INAV](https://github.com/iNavFlight/inav), whose OSD code is used here (GPL-3.0)
 - [msp-osd](https://github.com/fpv-wtf/msp-osd)
 - [hd_fpv_osd_font_tool](https://github.com/shellixyz/hd_fpv_osd_font_tool)
 - [hdzero-osd-font-library](https://github.com/hd-zero/hdzero-osd-font-library)

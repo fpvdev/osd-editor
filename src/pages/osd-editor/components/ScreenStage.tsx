@@ -2,9 +2,9 @@ import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } 
 
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import type { ElementId } from '@/lib/ardupilot/draw'
-import { PICTURE, type Area, type Display } from '@/lib/ardupilot/goggles'
 import { ELEMENT_LABELS } from '@/lib/ardupilot/labels'
 import type { Measures } from '@/lib/ardupilot/layout'
+import { PICTURE, type Area, type Display } from '@/lib/osd/display'
 import { cn, IS_MAC } from '@/lib/utils'
 
 /** HDZero spreads texts of 30 columns over 50. */

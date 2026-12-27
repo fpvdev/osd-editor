@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "update-betaflight-reference": "node scripts/update-betaflight-reference.ts",
     "update-icons": "node scripts/update-icons.ts",
+    "update-inav-reference": "node scripts/update-inav-reference.ts",
     "update-osd-reference": "node scripts/update-osd-reference.ts",
     "update-param-docs": "node scripts/update-param-docs.ts",
     "update-symbols": "node scripts/update-symbols.ts"

@@ -17,7 +17,7 @@ import {
 import { findTextIcons, recolorPictures, renderTextIcons, toColor } from '@/lib/edit/textIcons'
 import { DEFAULT_TYPEFACE, type Typeface } from '@/lib/edit/typefaces'
 import { GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
-import { osdScreens } from '@/lib/osd'
+import { osdPreviews } from '@/lib/osd/previews'
 import type { Steps } from '@/lib/steps'
 import { hasColorPages, type Firmware } from '@/lib/symbols'
 
@@ -45,7 +45,7 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
   const [screenId, setScreenId] = useState('flight')
   const { family, isReady, failed } = useLoadedFamily(typeface)
 
-  const screens = osdScreens(firmware).filter(({ id }) => id === 'flight' || id === 'text')
+  const screens = osdPreviews(firmware).filter(({ id }) => id === 'flight' || id === 'text')
   const screen = screens.find(({ id }) => id === screenId) ?? screens[0]
   const pages = pageCount(font)
   const isColored = hasColorPages(firmware, pages)
@@ -120,7 +120,7 @@ export function TextDialog({ font, firmware, onApply, onClose }: TextDialogProps
         />
 
         <PreviewColumns
-          preview={<OsdPreview font={preview} firmware={firmware} screen={screen} isPlaying />}
+          preview={<OsdPreview font={preview} firmware={firmware} preview={screen} isPlaying />}
           isUpdating={isBusy || (!isReady && !failed)}
         >
           <TypefaceSelect value={typeface} failed={failed} onChange={setTypeface} />

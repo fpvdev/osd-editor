@@ -2,9 +2,6 @@ const wave = (time: number, period: number) => Math.sin((2 * Math.PI * time) / p
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 const FLIGHT_SECONDS = 60
-const HOME_BEARING = 200
-
-export type Telemetry = ReturnType<typeof simulate>
 
 /** A repeatable one-minute flight that sweeps every value through its range. */
 export function simulate(time: number) {
@@ -19,8 +16,6 @@ export function simulate(time: number) {
     /** Degrees, positive with the nose up. */
     pitch: 5 * wave(time, 9),
     heading,
-    /** Home direction relative to the nose in 22.5 degree steps, clockwise. */
-    homeArrow: Math.round(((HOME_BEARING - heading + 360) % 360) / 22.5) % 16,
     distance: 420 + 260 * wave(time, 40),
     altitude: 90 + 35 * wave(time, 30),
     climb: 7 * wave(time + 7.5, 30),
@@ -35,19 +30,8 @@ export function simulate(time: number) {
     longitude: 8.541731 + time * 0.0000173,
     flightTime: 165 + seconds,
     clock: 14 * 3600 + 26 * 60 + seconds,
-    blink: Math.floor(time * 2.5) % 2 === 0,
     /** Steps through `count` states, holding each for `hold` seconds. */
     cycle: (count: number, hold = 1) => Math.floor(time / hold) % count,
     wave: (period: number) => wave(time, period),
   }
 }
-
-export const integer = (value: number, width = 0) => String(Math.round(value)).padStart(width)
-
-export const decimal = (value: number, places: number, width = 0) =>
-  value.toFixed(places).padStart(width)
-
-export const minutes = (seconds: number) =>
-  [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':')
-
-export const batteryStep = ({ battery }: Telemetry) => Math.min(6, Math.floor((1 - battery) * 7))

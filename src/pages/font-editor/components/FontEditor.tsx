@@ -12,7 +12,7 @@ import type { GlyphChanges } from '@/lib/edit/history'
 import { cleanName } from '@/lib/export'
 import type { FontDocument } from '@/lib/font/recent'
 import { pageCount, type FontFormat } from '@/lib/font/types'
-import { osdScreens } from '@/lib/osd'
+import { osdPreviews } from '@/lib/osd/previews'
 import { SECTIONS } from '@/lib/sections'
 import type { Firmware } from '@/lib/symbols'
 
@@ -91,7 +91,7 @@ export function FontEditor(props: FontEditorProps) {
   const table = useGlyphTable(font, firmware)
   const { viewer, toolbar } = useToolbarHeight()
 
-  const screens = osdScreens(firmware)
+  const screens = osdPreviews(firmware)
   const screen = screens.find(({ id }) => id === screenId) ?? screens[0]
 
   const isUnsaved = font !== exported && saveState !== 'saved'
@@ -193,7 +193,7 @@ export function FontEditor(props: FontEditorProps) {
           <OsdPreview
             font={font}
             firmware={firmware}
-            screen={screen}
+            preview={screen}
             isPlaying={isPlaying}
             onSelect={openGlyph}
           />

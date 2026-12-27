@@ -1,0 +1,164 @@
+import { useEffect, useRef, type MouseEvent } from 'react'
+
+import { pageCount, type OsdFont } from '@/lib/font/types'
+import { CAMERAS, PICTURE, type CameraId, type Cell } from '@/lib/osd/display'
+import { horizonBackground, type Scene } from '@/lib/osd/scene'
+
+const FRAMES_PER_SECOND = 10
+const BLINK_SECONDS = 1
+const START_TIME = 3
+
+const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
+
+/** Makes the glyphs of the picture clickable. */
+export interface GlyphLinks {
+  titleOf: (glyph: number) => string
+  onOpen: (glyph: number) => void
+}
+
+interface OsdCanvasProps {
+  font: OsdFont
+  scene: Scene
+  label: string
+  isPlaying: boolean
+  camera?: CameraId
+  glyphLinks?: GlyphLinks
+}
+
+/** The picture in the goggles: the camera and the OSD over it. */
+export function OsdCanvas(props: OsdCanvasProps) {
+  const { font, scene, label, isPlaying, camera = 'wide', glyphLinks } = props
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const cameraRef = useRef<HTMLDivElement>(null)
+  const cellsRef = useRef(new Map<number, Cell>())
+  const timeRef = useRef(START_TIME)
+  const { tile, glyphs } = font
+  const { display } = scene
+  const { columns, rows } = display
+  const { width } = CAMERAS.find(({ id }) => id === camera)!
+
+  useEffect(() => {
+    const context = canvasRef.current?.getContext('2d')
+    const background = cameraRef.current
+
+    if (!context || !background) {
+      return
+    }
+
+    const images = new Map<number, ImageData>()
+    const drawFrame = scene.start(timeRef.current, pageCount(font))
+
+    const imageOf = (glyph: number) => {
+      let image = images.get(glyph)
+
+      if (!image) {
+        image = new ImageData(new Uint8ClampedArray(glyphs[glyph]), tile.width, tile.height)
+        images.set(glyph, image)
+      }
+
+      return image
+    }
+
+    const drawCamera = () => {
+      background.style.background = horizonBackground(
+        display,
+        width,
+        scene.horizonAt(timeRef.current),
+      )
+    }
+
+    const drawOsd = () => {
+      const time = timeRef.current
+      const isBlinkHidden = isPlaying && time % BLINK_SECONDS < BLINK_SECONDS / 2
+
+      cellsRef.current = drawFrame(time, isBlinkHidden)
+      context.clearRect(0, 0, context.canvas.width, context.canvas.height)
+
+      for (const [position, { glyph }] of cellsRef.current) {
+        if (!glyphs[glyph]) {
+          continue
+        }
+
+        const row = Math.floor(position / columns)
+
+        context.putImageData(imageOf(glyph), (position % columns) * tile.width, row * tile.height)
+      }
+    }
+
+    drawCamera()
+    drawOsd()
+
+    if (!isPlaying) {
+      return
+    }
+
+    let previous = performance.now()
+    let drawnFrame = -1
+
+    let request = requestAnimationFrame(function animate(now) {
+      timeRef.current += Math.min(0.1, Math.max(0, now - previous) / 1000)
+      previous = now
+      drawCamera()
+      const frame = Math.floor(timeRef.current * FRAMES_PER_SECOND)
+
+      if (frame !== drawnFrame) {
+        drawnFrame = frame
+        drawOsd()
+      }
+
+      request = requestAnimationFrame(animate)
+    })
+
+    return () => cancelAnimationFrame(request)
+  }, [font, glyphs, tile, scene, display, columns, width, isPlaying])
+
+  const glyphAt = (event: MouseEvent<HTMLCanvasElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = Math.floor(((event.clientX - bounds.left) / bounds.width) * columns)
+    const y = Math.floor(((event.clientY - bounds.top) / bounds.height) * rows)
+    const cell = cellsRef.current.get(y * columns + x)
+
+    return cell && glyphs[cell.glyph] ? cell.glyph : null
+  }
+
+  const showLink = (event: MouseEvent<HTMLCanvasElement>, { titleOf }: GlyphLinks) => {
+    const glyph = glyphAt(event)
+
+    event.currentTarget.style.cursor = glyph === null ? '' : 'pointer'
+    event.currentTarget.title = glyph === null ? '' : titleOf(glyph)
+  }
+
+  const openLink = (event: MouseEvent<HTMLCanvasElement>, { onOpen }: GlyphLinks) => {
+    const glyph = glyphAt(event)
+
+    if (glyph !== null) {
+      onOpen(glyph)
+    }
+  }
+
+  return (
+    <div className="absolute inset-0 overflow-hidden rounded-lg bg-black">
+      <div
+        ref={cameraRef}
+        className="absolute inset-y-0 left-1/2 -translate-x-1/2"
+        style={{ width: percent(width, PICTURE.width) }}
+      />
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={label}
+        width={columns * tile.width}
+        height={rows * tile.height}
+        className="absolute"
+        onMouseMove={glyphLinks && ((event) => showLink(event, glyphLinks))}
+        onClick={glyphLinks && ((event) => openLink(event, glyphLinks))}
+        style={{
+          left: percent(display.left, PICTURE.width),
+          top: percent(display.top, PICTURE.height),
+          width: percent(columns * display.cellWidth, PICTURE.width),
+          height: percent(rows * display.cellHeight, PICTURE.height),
+        }}
+      />
+    </div>
+  )
+}

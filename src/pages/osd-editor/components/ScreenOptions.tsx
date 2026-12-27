@@ -6,9 +6,10 @@ import { CheckField } from '@/components/Fields'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Changes } from '@/hooks/useParamChanges'
-import { gridLabel, RESOLUTIONS, resolutionOf, type Grid } from '@/lib/ardupilot/goggles'
+import { gridLabel, RESOLUTIONS, resolutionOf } from '@/lib/ardupilot/goggles'
 import { copyScreen, fitScreen, type Measures } from '@/lib/ardupilot/layout'
 import { param, SCREENS, type Params } from '@/lib/ardupilot/params'
+import type { Grid } from '@/lib/osd/display'
 
 const GRID_OPTIONS = RESOLUTIONS.map((grid, i) => ({ id: String(i), label: gridLabel(grid) }))
 const RESOLUTION_OPTIONS = GRID_OPTIONS.map(({ id, label }) => ({ id, label: `${id}: ${label}` }))

@@ -18,7 +18,7 @@ import type { MarkStyles } from '@/lib/edit/template'
 import { DEFAULT_TEXT_STYLE } from '@/lib/edit/text'
 import { DEFAULT_TYPEFACE } from '@/lib/edit/typefaces'
 import { pageCount, type OsdFont } from '@/lib/font/types'
-import { osdScreens } from '@/lib/osd'
+import { osdPreviews } from '@/lib/osd/previews'
 import type { Steps } from '@/lib/steps'
 import { hasColorPages, type Firmware } from '@/lib/symbols'
 
@@ -110,7 +110,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
   const { pack, failed } = useIconPack(icons.id)
   const { family, failed: typefaceFailed } = useLoadedFamily(typeface)
 
-  const screens = osdScreens(firmware).filter(({ id, hasLogo }) => id !== 'text' || hasLogo)
+  const screens = osdPreviews(firmware).filter(({ id, hasLogo }) => id !== 'text' || hasLogo)
   const { screenId, setScreenId, logoScreen, leaveLogo } = usePreviewScreen(screens)
   const screen = screens.find(({ id }) => id === screenId) ?? screens[0]
   const isColored = hasColorPages(firmware, pageCount(font))
@@ -202,7 +202,7 @@ export function GraphicsDialog({ font, firmware, onApply, onClose }: GraphicsDia
         />
 
         <PreviewColumns
-          preview={<OsdPreview font={preview} firmware={firmware} screen={screen} isPlaying />}
+          preview={<OsdPreview font={preview} firmware={firmware} preview={screen} isPlaying />}
           isUpdating={isBusy || (!redraw && !failed && !typefaceFailed)}
         >
           <IconPackSelect {...fieldProps('Redraw icons', icons, leaveLogo(setIcons))} />

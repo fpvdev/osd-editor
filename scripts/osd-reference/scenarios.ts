@@ -1,21 +1,9 @@
+import { createRandom } from './random.ts'
+
 export interface Scenario {
   params: Record<string, number>
   sensors: Record<string, number | string>
   isBlinkHidden: boolean
-}
-
-/** Small seeded generator, so that the reference changes only together with the firmware. */
-function createRandom(seed: number) {
-  let state = seed
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0
-    let value = Math.imul(state ^ (state >>> 15), state | 1)
-
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-
-    return ((value ^ (value >>> 14)) >>> 0) / 2 ** 32
-  }
 }
 
 const MESSAGES = [
@@ -29,13 +17,7 @@ const MODES = ['ACRO', 'FBWA', 'RTL']
 
 /** A frame with all elements at random places and random readings, some of them missing. */
 export function createScenario(seed: number, elements: string[]): Scenario {
-  const random = createRandom(seed)
-  const real = (low: number, high: number) => Number((low + random() * (high - low)).toPrecision(6))
-  const whole = (low: number, high: number) => Math.floor(low + random() * (high - low + 1))
-  const pick = <T>(items: T[]) => items[whole(0, items.length - 1)]
-  const flag = (chance = 0.85) => (random() < chance ? 1 : 0)
-  /** Mostly small, sometimes large, so that every rounding is used. */
-  const wide = (...limits: number[]) => real(0, pick(limits))
+  const { real, whole, pick, flag, wide } = createRandom(seed)
 
   const params: Record<string, number> = {
     OSD_UNITS: whole(0, 3),
@@ -66,7 +48,7 @@ export function createScenario(seed: number, elements: string[]): Scenario {
 
   return {
     params,
-    isBlinkHidden: random() < 0.3,
+    isBlinkHidden: flag(0.3) === 1,
     sensors: {
       roll: real(-Math.PI, Math.PI) * pick([1, 1, 0.1, 0.002]),
       pitch: real(-1.5, 1.5) * pick([1, 0.2, 0.002]),

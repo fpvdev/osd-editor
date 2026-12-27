@@ -1,9 +1,9 @@
-import { ScreenCanvas } from '@/components/ScreenCanvas'
+import { OsdCanvas } from '@/components/OsdCanvas'
 import { usePlaying } from '@/hooks/usePlaying'
-import { ELEMENT_IDS, type ElementId } from '@/lib/ardupilot/draw'
-import { PICTURE, type Display } from '@/lib/ardupilot/goggles'
-import type { Params } from '@/lib/ardupilot/params'
+import { placeParams, type Places } from '@/lib/ardupilot/places'
+import { createScene } from '@/lib/ardupilot/scene'
 import { FHD_TILE, type OsdFont } from '@/lib/font/types'
+import { PICTURE, type Display } from '@/lib/osd/display'
 
 /** Goggles have more cells, but this picture is small. */
 const GRID = { x: 0, y: 0, columns: 35, rows: 13 }
@@ -17,7 +17,7 @@ const DISPLAY: Display = {
   visible: GRID,
 }
 
-const PLACES: Partial<Record<ElementId, [x: number, y: number]>> = {
+const PLACES: Places = {
   RSSI: [1, 1],
   SATS: [0, 2],
   COMPASS: [17, 1],
@@ -34,17 +34,7 @@ const PLACES: Partial<Record<ElementId, [x: number, y: number]>> = {
   GPSLONG: [22, 11],
 }
 
-const PARAMS: Params = new Map(
-  ELEMENT_IDS.flatMap((id): [string, number][] => {
-    const [x, y] = PLACES[id] ?? [0, 0]
-
-    return [
-      [`OSD1_${id}_EN`, PLACES[id] ? 1 : 0],
-      [`OSD1_${id}_X`, x],
-      [`OSD1_${id}_Y`, y],
-    ]
-  }),
-)
+const SCENE = createScene(placeParams(PLACES), 1, 'flight', DISPLAY)
 
 /** Shows the camera alone until the font is ready. */
 const NO_FONT: OsdFont = { format: 'new', tile: FHD_TILE, glyphs: [] }
@@ -54,14 +44,6 @@ export function ScreenPicture({ font }: { font: OsdFont | null }) {
   const { isPlaying } = usePlaying()
 
   return (
-    <ScreenCanvas
-      font={font ?? NO_FONT}
-      params={PARAMS}
-      screen={1}
-      scene="flight"
-      display={DISPLAY}
-      camera="wide"
-      isPlaying={isPlaying}
-    />
+    <OsdCanvas font={font ?? NO_FONT} scene={SCENE} label="OSD in flight" isPlaying={isPlaying} />
   )
 }
