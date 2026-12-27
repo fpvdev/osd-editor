@@ -1,11 +1,29 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
 
-import { pageCount, type GlyphSet } from '@/lib/font/types'
+import { pageCount, type GlyphSet, type TileSize } from '@/lib/font/types'
 import { cameraWidth, PICTURE, type CameraId, type Cell } from '@/lib/osd/display'
 import { horizonBackground, type Scene } from '@/lib/osd/scene'
 
 const FRAMES_PER_SECOND = 10
 const START_TIME = 3
+
+/** Analog fonts have large pixels. Enlarged by a whole number, they stay sharp and even. */
+const ANALOG_SCALE = 6
+
+function enlarge(pixels: Uint8ClampedArray, { width, height }: TileSize, scale: number) {
+  const image = new ImageData(width * scale, height * scale)
+  const source = new Uint32Array(pixels.slice().buffer)
+  const target = new Uint32Array(image.data.buffer)
+
+  for (let i = 0; i < target.length; i++) {
+    const x = Math.floor((i % image.width) / scale)
+    const y = Math.floor(i / image.width / scale)
+
+    target[i] = source[y * width + x]
+  }
+
+  return image
+}
 
 const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
 
@@ -35,6 +53,9 @@ export function OsdCanvas(props: OsdCanvasProps) {
   const { display, blinkPeriod } = scene
   const { columns, rows } = display
   const width = cameraWidth(camera)
+  const scale = display.video ? ANALOG_SCALE : 1
+  const tileWidth = tile.width * scale
+  const tileHeight = tile.height * scale
   /** Analog video has nothing outside of the camera image. */
   const sideBar = display.video ? (PICTURE.width - width) / 2 : 0
 
@@ -53,7 +74,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
       let image = images.get(glyph)
 
       if (!image) {
-        image = new ImageData(new Uint8ClampedArray(glyphs[glyph]), tile.width, tile.height)
+        image = enlarge(glyphs[glyph], tile, scale)
         images.set(glyph, image)
       }
 
@@ -82,7 +103,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
 
         const row = Math.floor(position / columns)
 
-        context.putImageData(imageOf(glyph), (position % columns) * tile.width, row * tile.height)
+        context.putImageData(imageOf(glyph), (position % columns) * tileWidth, row * tileHeight)
       }
     }
 
@@ -111,7 +132,20 @@ export function OsdCanvas(props: OsdCanvasProps) {
     })
 
     return () => cancelAnimationFrame(request)
-  }, [font, glyphs, tile, scene, display, blinkPeriod, columns, width, isPlaying])
+  }, [
+    font,
+    glyphs,
+    tile,
+    scale,
+    tileWidth,
+    tileHeight,
+    scene,
+    display,
+    blinkPeriod,
+    columns,
+    width,
+    isPlaying,
+  ])
 
   const glyphAt = (event: MouseEvent<HTMLCanvasElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -152,8 +186,8 @@ export function OsdCanvas(props: OsdCanvasProps) {
           ref={canvasRef}
           role="img"
           aria-label={label}
-          width={columns * tile.width}
-          height={rows * tile.height}
+          width={columns * tileWidth}
+          height={rows * tileHeight}
           className="absolute"
           onMouseMove={glyphLinks && ((event) => showLink(event, glyphLinks))}
           onClick={glyphLinks && ((event) => openLink(event, glyphLinks))}
