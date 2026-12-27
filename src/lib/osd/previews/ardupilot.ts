@@ -7,7 +7,7 @@ import { characterSet, list, SAMPLE_TEXT, stillScene, symbolRows, type Preview }
 
 const FLIGHT: Places = {
   HORIZON: [26, 9],
-  SIDEBARS: [18, 6],
+  SIDEBARS: [16, 6],
   COMPASS: [26, 1],
   HEADING: [24, 2],
   RSSI: [1, 1],
@@ -15,16 +15,16 @@ const FLIGHT: Places = {
   RC_SNR: [1, 3],
   RC_ANT: [1, 4],
   SATS: [48, 1],
-  HDOP: [46, 2],
-  HOME: [44, 3],
+  HDOP: [47, 2],
+  HOME: [45, 3],
   GPSLAT: [40, 4],
   GPSLONG: [40, 5],
-  ASPEED: [6, 8],
-  GSPEED: [6, 10],
+  ASPEED: [7, 8],
+  GSPEED: [7, 10],
   ALTITUDE: [40, 9],
   VSPEED: [40, 8],
   TER_HGT: [40, 10],
-  MESSAGE: [15, 14],
+  MESSAGE: [20, 14],
   WAYPOINT: [1, 14],
   WIND: [1, 15],
   ROLL: [1, 16],
@@ -35,7 +35,7 @@ const FLIGHT: Places = {
   EFF: [23, 18],
   RPM: [30, 18],
   FENCE: [51, 14],
-  FLTMODE: [47, 15],
+  FLTMODE: [48, 15],
   THROTTLE: [48, 16],
   CLK: [46, 17],
   FLTIME: [45, 18],
@@ -49,30 +49,38 @@ const STATUS: Places = {
   VTX_PWR: [1, 3],
   RC_PWR: [1, 4],
   RSSIDBM: [1, 5],
-  XTRACK: [44, 1],
-  DIST: [44, 2],
-  RNGF: [44, 3],
-  STATS: [40, 5],
-  ASPEED: [6, 9],
-  GSPEED: [6, 10],
-  ALTITUDE: [38, 11],
-  VSPEED: [38, 12],
+  XTRACK: [46, 1],
+  DIST: [46, 2],
+  RNGF: [47, 3],
+  STATS: [46, 5],
+  ASPEED: [10, 9],
+  GSPEED: [10, 10],
+  ALTITUDE: [37, 9],
+  VSPEED: [37, 10],
   FLAP: [1, 14],
   TEMP: [1, 15],
   CLIMBEFF: [1, 16],
   ESCTEMP: [1, 17],
   ESCRPM: [1, 18],
   CALLSIGN: [23, 18],
-  PLUSCODE: [40, 14],
-  FLTMODE: [46, 16],
+  PLUSCODE: [41, 14],
+  FLTMODE: [48, 16],
   FLTIME: [45, 18],
 }
 
 const IMPERIAL = 1
+const CELLS = 4
+/** The alarm for the RSSI in percent is compared with the one in dBm too. */
+const NO_RSSI_ALARM = -128
 
 const PARAMS = {
   flight: placeParams(FLIGHT),
-  status: new Map([...placeParams(STATUS), ['OSD_UNITS', IMPERIAL]]),
+  status: new Map([
+    ...placeParams(STATUS),
+    ['OSD_UNITS', IMPERIAL],
+    ['OSD_CELL_COUNT', CELLS],
+    ['OSD_W_RSSI', NO_RSSI_ALARM],
+  ]),
 }
 
 /** Symbols of rare settings, and those that ArduPilot has but never shows. */
