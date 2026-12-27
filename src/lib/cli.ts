@@ -1,3 +1,5 @@
+import type { ValueFormat, Values } from './values'
+
 const SET = /^\s*set\s+(\w+)\s*=\s*(.*?)\s*$/i
 /** Commands of INAV that begin with the numbers of what they set. */
 const NUMBERED =
@@ -23,13 +25,13 @@ const writeLine = (name: string, value: string) =>
 
 const splitLines = (text: string) => text.split(/\r?\n/)
 
-export const countCommands = (text: string) => splitLines(text).filter(readLine).length
+const countCommands = (text: string) => splitLines(text).filter(readLine).length
 
 /** The name in the header of a dump. */
 export const firmwareName = (source: string) =>
   splitLines(source)
     .map((line) => FIRMWARE.exec(line)?.[1].toLowerCase())
-    .find(Boolean)
+    .find((name) => name === 'inav' || name === 'betaflight')
 
 /**
  * Reads the output of dump and diff. Settings of a profile are there several times, and the first
@@ -50,7 +52,7 @@ export function readCommands(source: string) {
 }
 
 /** Without a filter the whole text is written. */
-export function writeCommands(
+function writeCommands(
   source: string,
   changes: ReadonlyMap<string, string>,
   filter?: (name: string) => boolean,
@@ -97,4 +99,68 @@ export function writeCommands(
   }
 
   return [...lines, ''].join(source.includes('\r\n') ? '\r\n' : '\n')
+}
+
+interface PositionFormat {
+  isPosition: (name: string) => boolean
+  parse: (text: string) => number
+  format: (value: number) => string
+}
+
+interface CliFormatOptions {
+  /** What the firmware uses until a setting is changed. A diff leaves it out. */
+  initial: Values
+  /** Settings that have names for their values. */
+  choices: Partial<Record<string, readonly string[]>>
+  /** For positions that are not written as one number. */
+  positions?: PositionFormat
+}
+
+/** Keeps the settings of a dump or a diff that the firmware is known to have. */
+export function createCliFormat({ initial, choices, positions }: CliFormatOptions) {
+  const readValue = (name: string, text: string) => {
+    if (positions?.isPosition(name)) {
+      return positions.parse(text)
+    }
+
+    const names = choices[name]
+
+    if (!names) {
+      return Number(text)
+    }
+
+    const index = names.indexOf(text.toUpperCase())
+
+    return index === -1 ? NaN : index
+  }
+
+  const valueText = (name: string, value: number) =>
+    positions?.isPosition(name)
+      ? positions.format(value)
+      : (choices[name]?.[value] ?? String(value))
+
+  const format: ValueFormat = {
+    parse: (source) => {
+      const values = new Map(initial)
+
+      for (const [name, text] of readCommands(source)) {
+        const value = values.has(name) ? readValue(name, text) : NaN
+
+        if (Number.isFinite(value)) {
+          values.set(name, value)
+        }
+      }
+
+      return values
+    },
+    write: (source, changes, filter) =>
+      writeCommands(
+        source,
+        new Map([...changes].map(([name, value]) => [name, valueText(name, value)])),
+        filter,
+      ),
+    count: countCommands,
+  }
+
+  return { format, valueText }
 }

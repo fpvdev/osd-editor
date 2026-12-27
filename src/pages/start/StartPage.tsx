@@ -52,7 +52,7 @@ export function StartPage() {
           </ToolCard>
           <ToolCard
             tool="osd"
-            description="Arrange the screens of ArduPilot and INAV as the goggles show them."
+            description="Arrange the screens of Betaflight, INAV and ArduPilot as the goggles show them."
           >
             <ScreenPicture font={font} />
           </ToolCard>

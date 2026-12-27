@@ -221,6 +221,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
               onNudge={elements.nudge}
               onAlign={elements.align}
               onPlace={elements.place}
+              onLook={elements.setLook}
             />
           </div>
         </div>

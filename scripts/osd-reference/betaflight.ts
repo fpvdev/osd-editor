@@ -1,6 +1,6 @@
 import type { ElementId } from '../../src/lib/betaflight/elements.ts'
-import type { Readings } from '../../src/lib/betaflight/readings.ts'
-import type { Settings } from '../../src/lib/betaflight/settings.ts'
+import type { MapPoint, Readings } from '../../src/lib/betaflight/readings.ts'
+import type { Settings, Timer } from '../../src/lib/betaflight/settings.ts'
 
 import { createRandom } from './random.ts'
 
@@ -11,8 +11,8 @@ export interface Scenario {
   type: number
 }
 
-/** The map is not drawn here. The arrow of the other one is a random character in Betaflight. */
-const NOT_COMPARED: ElementId[] = ['NAV_MAP', 'UP_DOWN_REFERENCE']
+/** Its arrow is a random character in Betaflight. */
+const NOT_COMPARED: ElementId[] = ['UP_DOWN_REFERENCE']
 
 export const isCompared = (id: ElementId) => !NOT_COMPARED.includes(id)
 
@@ -42,6 +42,21 @@ export function createScenario(seed: number): Scenario {
   const hasFix = isOn()
   const waypointCount = whole(1, 20)
   const stick = () => real(-1.1, 1.1)
+  const name = () => pick(['', 'Freestyle'.slice(0, whole(1, 8))])
+  const range = pick([50, 400, 3000, 30000])
+  const point = (scale: number): MapPoint => [
+    whole(-range, range) * scale,
+    whole(-range, range) * scale,
+  ]
+
+  const timer = (): Timer => ({
+    source: pick(['on', 'armed-total', 'armed-last', 'on-or-armed', 'launch']),
+    precision: pick(['seconds', 'hundredths', 'tenths']),
+    alarm: pick([0, 5, 10]),
+  })
+
+  /** Seconds, in the middle of a hundredth. */
+  const seconds = () => whole(0, 400000) / 100 + 0.005
 
   return {
     type: whole(1, 4),
@@ -53,7 +68,8 @@ export function createScenario(seed: number): Scenario {
       linkQualityAlarm: 80,
       rssiAlarm: 20,
       rssiDbmAlarm: -60,
-      timerAlarms: [pick([0, 10]), pick([0, 5, 10])],
+      escTemperatureAlarm: pick([0, 80]),
+      timers: [timer(), timer()],
       batteryCapacity: pick([0, 1500, 6000]),
       minCellVoltage: pick([330, 280]),
       maxCellVoltage: pick([430, 420]),
@@ -63,6 +79,10 @@ export function createScenario(seed: number): Scenario {
       radioMode: pick([1, 2, 3, 4]),
       cameraFrame: { width: whole(2, 30), height: whole(2, 16) },
       hasPdop: isOn(0.4),
+      auxiliarySymbol: whole(65, 90),
+      shownChannels: Array.from({ length: 4 }, () => whole(-1, 5)),
+      profile: whole(1, 3),
+      profileNames: { osd: name(), pid: name(), rate: name(), battery: name() },
     },
     readings: {
       roll: pick([whole(-1800, 1800), whole(-400, 400), 0]),
@@ -113,8 +133,10 @@ export function createScenario(seed: number): Scenario {
       isUpsideDownOnGround: isOn(0.3),
       mode: pick(['ACRO', 'AIR ', 'ANGL']),
       warning: text && battery !== 'ok' ? { text, severity: battery } : null,
-      onTime: whole(0, 4000),
-      flightTime: whole(0, 4000),
+      onTime: seconds(),
+      flightTime: seconds(),
+      armedTime: seconds(),
+      launchTime: seconds(),
       date: localDate(),
       lapTimes: { current: upTo(90000), previous: upTo(90000), bestThree: upTo(270000) },
       logNumber: pick([null, whole(0, 999)]),
@@ -124,6 +146,13 @@ export function createScenario(seed: number): Scenario {
       vtx: { band: pick(['R', 'F']), channel: String(whole(1, 8)), power: pick(['1', '25']) },
       adjustment: pick([null, { name: 'ROLL P', value: whole(0, 200) }]),
       lidarDistance: whole(-1, 900),
+      map: {
+        aircraft: point(100),
+        waypoints: Array.from({ length: whole(0, 10) }, () => point(100)),
+        trail: Array.from({ length: whole(0, 8) }, () => point(1)),
+        hiddenWaypoint: null,
+        isScaleShown: true,
+      },
       waypoint: isOn()
         ? {
             number: whole(1, waypointCount),

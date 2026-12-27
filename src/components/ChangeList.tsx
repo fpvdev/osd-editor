@@ -12,9 +12,9 @@ export function ChangeList({ changes }: { changes: ListedChange[] }) {
       </h3>
       <ul className="min-h-0 overflow-y-auto rounded-lg border px-3 py-2 font-mono text-xs">
         {changes.map(({ name, from, to }) => (
-          <li key={name} className="flex justify-between gap-3 py-0.5">
-            <span className="truncate">{name}</span>
-            <span className="shrink-0 text-muted-foreground">
+          <li key={name} className="flex flex-wrap justify-between gap-x-3 py-0.5">
+            <span className="max-w-full truncate">{name}</span>
+            <span className="ml-auto text-right text-muted-foreground">
               {from ?? '–'} → <span className="text-foreground">{to}</span>
             </span>
           </li>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
+import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { NumberField } from '@/components/NumberField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -101,12 +102,13 @@ interface ElementPanelProps {
   onNudge: (step: [number, number]) => void
   onAlign: (axis: Axis, edge: Edge) => void
   onPlace: (id: string, axis: Axis, value: number) => void
+  onLook: (id: string, look: number) => void
 }
 
 export function ElementPanel(props: ElementPanelProps) {
   const { model, values, screen, measures, selection } = props
   const { elements, labels, elementOf, nameOf } = model
-  const { onSelect, onToggle, onNudge, onAlign, onPlace } = props
+  const { onSelect, onToggle, onNudge, onAlign, onPlace, onLook } = props
   const [query, setQuery] = useState('')
   const search = query.trim().toLowerCase()
 
@@ -115,6 +117,9 @@ export function ElementPanel(props: ElementPanelProps) {
   const problem =
     single && measures.has(selected[0]) && problemOf(measures.get(selected[0])!, labels)
 
+  /** The list below stays in place when an element with looks is selected. */
+  const hasLooks = Object.keys(model.looks).length > 0
+  const looks = single && model.looks[selected[0]]
   const isMovable = selected.some((id) => !model.fixed.has(id))
 
   const groups = model.groups
@@ -128,7 +133,12 @@ export function ElementPanel(props: ElementPanelProps) {
 
   return (
     <div className="flex min-h-0 flex-col gap-3 text-sm">
-      <div className="flex min-h-37 shrink-0 flex-col gap-3 rounded-lg border p-3">
+      <div
+        className={cn(
+          'flex shrink-0 flex-col gap-3 rounded-lg border p-3',
+          hasLooks ? 'min-h-48' : 'min-h-37',
+        )}
+      >
         {selected.length === 0 ? (
           <p className="m-auto max-w-60 text-center text-pretty text-muted-foreground">
             Drag an element on the screen. Hold Shift or draw a frame to select several.
@@ -211,6 +221,15 @@ export function ElementPanel(props: ElementPanelProps) {
               <p className="text-pretty text-muted-foreground">
                 The firmware always draws it in the same place.
               </p>
+            )}
+            {looks && (
+              <ChoiceSelect
+                label="Look"
+                options={looks.map((look, i) => ({ id: String(i), label: look }))}
+                value={String(single.look)}
+                className="w-full"
+                onChange={(look) => onLook(selected[0], Number(look))}
+              />
             )}
             {problem && <p className="text-xs text-pretty text-destructive">{problem}</p>}
           </>

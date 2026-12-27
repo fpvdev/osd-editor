@@ -95,6 +95,7 @@ export function useElements(
       apply(alignElements(target, selection, measures, axis, edge)),
     place: (id: string, axis: Axis, value: number) =>
       apply(model.changeElement(values, screen, id, { [axis]: value })),
+    setLook: (id: string, look: number) => apply(model.changeElement(values, screen, id, { look })),
     toggle,
     hide: () => toggle([...selection], false),
     copy: () =>

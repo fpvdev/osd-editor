@@ -1,10 +1,12 @@
 // Reads scenarios from stdin and prints what the real OSD code of Betaflight draws.
 #include "osd/osd_elements.c"
 
+#include "pg/osd_nav_map.h"
 #include "pg/gps.h"
 #include "pg/gps_lap_timer.h"
 #include "pg/vtx_table.h"
 #include "flight/mixer_init.h"
+#include "flight/nav_trail.h"
 #include "sensors/acceleration.h"
 #include "sensors/esc_sensor.h"
 
@@ -129,7 +131,7 @@ void GPS_distance_cm_bearing(const gpsLocation_t *from, const gpsLocation_t *to,
 const char *flightPlanCaptureOsdMessage(void) { return NULL; }
 flightPlanNavState_e flightPlanNavGetState(void) { return 0; }
 flightPlanAbortReason_e flightPlanNavGetAbortReason(void) { return 0; }
-uint8_t flightPlanNavGetCurrentIndex(void) { return value("waypoint.number") - 1; }
+uint8_t flightPlanNavGetCurrentIndex(void) { return has("waypoint.number") ? value("waypoint.number") - 1 : 0; }
 float flightPlanNavGetDistanceToWaypointM(void) { return flightPlanConfig()->waypointCount ? value("waypoint.distance") : -1; }
 int32_t flightPlanNavGetBearingToWaypointDeciDeg(void) { return flightPlanConfig()->waypointCount ? value("waypoint.direction") : -1; }
 uint16_t flightPlanNavGetEtaSeconds(void) { return flightPlanConfig()->waypointCount ? value("waypoint.seconds") : 0; }
@@ -145,8 +147,36 @@ char vtxCommonLookupBandLetter(const vtxDevice_t *device, int band) { return *te
 const char *vtxCommonLookupChannelName(const vtxDevice_t *device, int channel) { return text("vtx.channel"); }
 const char *vtxCommonLookupPowerName(const vtxDevice_t *device, int index) { return text("vtx.power"); }
 
-// Not compared.
-void osdElementNavMap(osdElementParms_t *element) { element->drawElement = false; }
+// The points of the map are given, so they do not have to be calculated from coordinates.
+static double item(const char *format, int index) {
+    char name[64];
+    snprintf(name, sizeof(name), format, index);
+    return value(name);
+}
+static int countItems(const char *format) {
+    char name[64];
+    int count = 0;
+    while (snprintf(name, sizeof(name), format, count), has(name)) count++;
+    return count;
+}
+void GPS_distance2d(const gpsLocation_t *from, const gpsLocation_t *to, vector2_t *distance) {
+    if (to == &gpsSol.llh) {
+        distance->x = value("map.aircraft.0");
+        distance->y = value("map.aircraft.1");
+    } else {
+        distance->x = item("map.waypoints.%d.0", to->lat);
+        distance->y = item("map.waypoints.%d.1", to->lat);
+    }
+}
+unsigned navTrailCount(void) { return countItems("map.trail.%d.0"); }
+const navTrailPoint_t *navTrailPointAt(unsigned index) {
+    static navTrailPoint_t point;
+    point.eastM = item("map.trail.%d.0", index);
+    point.northM = item("map.trail.%d.1", index);
+    return &point;
+}
+bool flightPlanNavIsActive(void) { return false; }
+gpsLocation_t GPS_home_llh;
 
 const char *osdCustomTextGet(void) { return NULL; }
 
@@ -170,11 +200,51 @@ static int writeChar(displayPort_t *port, uint8_t x, uint8_t y, uint8_t attr, ui
 }
 
 static const displayPortVTable_t vTable = { .writeString = writeString, .writeChar = writeChar };
-static displayPort_t display = { .vTable = &vTable, .useDeviceBlink = true };
+extern const pgRegistry_t osdElementConfig_Registry;
+static displayPort_t display = { .vTable = &vTable, .useDeviceBlink = true, .cols = 53, .rows = 20 };
+
+void osdNavMapResetRenderStateForTest(void);
+
+static void drawActiveElement(void) {
+    bool isUnfinished;
+    do {
+        isUnfinished = osdDrawNextActiveElement(&display);
+        while (osdDisplayActiveElement());
+    } while (isUnfinished);
+}
+
+// Draws the map with its own waypoints.
+static void drawMap(void) {
+    const flightPlanConfig_t plan = *flightPlanConfig();
+    flightPlanConfigMutable()->waypointCount = countItems("map.waypoints.%d.0");
+    for (int i = 0; i < flightPlanConfig()->waypointCount; i++) {
+        flightPlanConfigMutable()->waypoints[i] = (waypoint_t){ .latitude = i, .type = WAYPOINT_TYPE_FLYOVER };
+    }
+    osdNavMapConfigMutable()->minScaleM = 150;
+    osdNavMapResetRenderStateForTest();
+    drawActiveElement();
+    *flightPlanConfigMutable() = plan;
+}
 
 static unsigned units(void) {
     const char *name = text("settings.units");
     return !strcmp(name, "imperial") ? UNIT_IMPERIAL : !strcmp(name, "metric") ? UNIT_METRIC : UNIT_BRITISH;
+}
+
+static int choice(const char *path, const char *name, const char *const *names) {
+    char full[64];
+    snprintf(full, sizeof(full), "%s.%s", path, name);
+    int index = 0;
+    while (strcmp(text(full), names[index])) index++;
+    return index;
+}
+
+static uint16_t timer(const char *path) {
+    static const char *const sources[] = { "on", "armed-total", "armed-last", "on-or-armed", "launch" };
+    static const char *const precisions[] = { "seconds", "hundredths", "tenths" };
+    char alarm[64];
+    snprintf(alarm, sizeof(alarm), "%s.alarm", path);
+    return OSD_TIMER(choice(path, "source", sources), choice(path, "precision", precisions), (int)value(alarm));
 }
 
 static void readSettings(void) {
@@ -186,8 +256,9 @@ static void readSettings(void) {
     config->link_quality_alarm = value("settings.linkQualityAlarm");
     config->rssi_alarm = value("settings.rssiAlarm");
     config->rssi_dbm_alarm = value("settings.rssiDbmAlarm");
-    config->timers[0] = OSD_TIMER(OSD_TIMER_SRC_ON, OSD_TIMER_PREC_SECOND, (int)value("settings.timerAlarms.0"));
-    config->timers[1] = OSD_TIMER(OSD_TIMER_SRC_TOTAL_ARMED, OSD_TIMER_PREC_SECOND, (int)value("settings.timerAlarms.1"));
+    config->timers[0] = timer("settings.timers.0");
+    config->timers[1] = timer("settings.timers.1");
+    config->esc_temp_alarm = value("settings.escTemperatureAlarm");
     config->ahMaxPitch = value("settings.maxHorizonPitch");
     config->ahMaxRoll = value("settings.maxHorizonRoll");
     config->ahInvert = value("settings.isHorizonInverted");
@@ -195,10 +266,15 @@ static void readSettings(void) {
     config->camera_frame_width = value("settings.cameraFrame.width");
     config->camera_frame_height = value("settings.cameraFrame.height");
     config->gps_sats_show_pdop = value("settings.hasPdop");
-    config->osdProfileIndex = 1;
+    config->osdProfileIndex = value("settings.profile");
+    changeOsdProfileIndex(config->osdProfileIndex);
+    strcpy(config->profile[config->osdProfileIndex - 1], text("settings.profileNames.osd"));
+    strcpy(pidProfile.profileName, text("settings.profileNames.pid"));
+    strcpy(rateProfile.profileName, text("settings.profileNames.rate"));
+    strcpy(batteryProfile.profileName, text("settings.profileNames.battery"));
     config->framerate_hz = 12;
-    config->aux_symbol = 'A';
-    memset(config->rcChannels, -1, sizeof(config->rcChannels));
+    config->aux_symbol = value("settings.auxiliarySymbol");
+    for (int i = 0; i < OSD_RCCHANNELS_COUNT; i++) config->rcChannels[i] = item("settings.shownChannels.%d", i);
     osdWarnSetState(OSD_WARNING_BATTERY_WARNING, true);
     osdWarnSetState(OSD_WARNING_BATTERY_CRITICAL, true);
     batteryProfile.batteryCapacity = value("settings.batteryCapacity");
@@ -216,6 +292,8 @@ static void readSensors(void) {
     rMat.m[NWU_U][Z] = cos(roll) * cos(pitch);
     osdGForce = value("gForce");
     osdFlyTime = value("flightTime") * 1e6;
+    osdGetStats()->armed_time = value("armedTime") * 1e6;
+    osdLaunchTime = value("launchTime") * 1e6;
     osdAuxValue = value("auxiliary");
 
     stateFlags = value("hasFix") ? GPS_FIX | GPS_FIX_EVER : value("hadFix") ? GPS_FIX_EVER : 0;
@@ -272,16 +350,21 @@ static void drawElement(int item, int x, int y, int type) {
     osdElementConfigMutable()->item_pos[item] = OSD_POS(x, y) | (type - 1) << 14 | OSD_PROFILE_1_FLAG;
     activeOsdElementArray[0] = item;
     activeOsdElementCount = 1;
-    bool isUnfinished;
-    do {
-        isUnfinished = osdDrawNextActiveElement(&display);
-        while (osdDisplayActiveElement());
-    } while (isUnfinished);
+    if (item == OSD_NAV_MAP) {
+        drawMap();
+    } else {
+        drawActiveElement();
+    }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     char line[256];
     int item, x, y, type;
+    if (argc > 1) {
+        osdElementConfig_Registry.reset.fn(osdElementConfigMutable());
+        for (int i = 0; i < OSD_ITEM_COUNT; i++) printf("%d\n", osdElementConfig()->item_pos[i]);
+        return 0;
+    }
     pidProfile.pid[PID_ROLL] = (pidf_t){ 45, 80, 30, 120, 0 };
     pidProfile.pid[PID_PITCH] = (pidf_t){ 47, 84, 34, 125, 0 };
     pidProfile.pid[PID_YAW] = (pidf_t){ 45, 80, 0, 120, 0 };

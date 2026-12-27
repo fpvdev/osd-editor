@@ -89,6 +89,8 @@ export function createModel(source: string): OsdModel {
     turnOn: () => [],
     maxColumn: 63,
     maxRow: 63,
+    looks: {},
+    hasSharedPositions: false,
     labels: ELEMENT_LABELS,
     groups: ELEMENT_GROUPS,
     background: new Set(['ARTIFICIAL_HORIZON', 'MAP_NORTH', 'MAP_TAKEOFF', 'RADAR']),

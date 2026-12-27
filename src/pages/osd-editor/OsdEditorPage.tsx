@@ -60,9 +60,9 @@ export function OsdEditorPage() {
       <ParamStart
         section={SECTION}
         title="Arrange your OSD"
-        description="See the screens exactly as ArduPilot and INAV draw them in HD and analog goggles and arrange them with the mouse. Files stay in your browser."
+        description="See the screens exactly as Betaflight, INAV and ArduPilot draw them in HD and analog goggles and arrange them with the mouse. Files stay in your browser."
         fileLabel="Choose a file or drop it here"
-        fileHint="Parameters of ArduPilot, or a dump or diff from the CLI of INAV"
+        fileHint="A dump or diff from the CLI of Betaflight or INAV, or parameters of ArduPilot"
         files={files}
         recent={recentLayouts}
         recentDetails={recentDetails}

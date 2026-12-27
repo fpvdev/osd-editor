@@ -250,7 +250,11 @@ const isApart = (a: Area, b: Area) =>
 export function enableElement(target: LayoutScreen, id: string): Changes {
   const { model, values, screen, display } = target
   const enabled = model.changeElement(values, screen, id, { isEnabled: true })
-  const isPlaced = model.background.has(id) || model.fixed.has(id)
+  const isShared =
+    model.hasSharedPositions &&
+    model.screens.some((other) => model.elementOf(values, other.id, id).isEnabled)
+
+  const isPlaced = isShared || model.background.has(id) || model.fixed.has(id)
 
   if (isPlaced) {
     return enabled
@@ -320,13 +324,17 @@ export function fitScreen(
     visible: { x: 0, y: 0, columns: LINE, rows: LINE },
   }
 
-  const target = { model, values, screen, display: everything }
-  const measures = measureScreen(target)
+  const screens = model.hasSharedPositions ? model.screens.map(({ id }) => id) : [screen]
 
-  return movable(target, measures.keys(), measures).flatMap(({ id, x, y, area }) =>
-    model.changeElement(values, screen, id, {
-      x: Math.max(0, x + fitLine(area.x, area.columns, from.columns, to.columns) - area.x),
-      y: Math.max(0, y + fitLine(area.y, area.rows, from.rows, to.rows) - area.y),
-    }),
-  )
+  return screens.flatMap((current) => {
+    const target = { model, values, screen: current, display: everything }
+    const measures = measureScreen(target)
+
+    return movable(target, measures.keys(), measures).flatMap(({ id, x, y, area }) =>
+      model.changeElement(values, current, id, {
+        x: Math.max(0, x + fitLine(area.x, area.columns, from.columns, to.columns) - area.x),
+        y: Math.max(0, y + fitLine(area.y, area.rows, from.rows, to.rows) - area.y),
+      }),
+    )
+  })
 }

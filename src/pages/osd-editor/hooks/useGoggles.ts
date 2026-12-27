@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import type { LayoutFirmware } from '@/lib/osd/detectFirmware'
 import type { GogglesOptions } from '@/lib/osd/model'
+import type { Firmware } from '@/lib/symbols'
 import type { Changes, Values } from '@/lib/values'
 
 import { useStoredChoice } from './useStoredChoice'
@@ -21,7 +21,7 @@ function useStoredGoggles({ options, isAnalog }: GogglesOptions) {
 }
 
 /** The goggles for a new layout. */
-export function useNewGoggles(firmware: LayoutFirmware, goggles: GogglesOptions, initial: string) {
+export function useNewGoggles(firmware: Firmware, goggles: GogglesOptions, initial: string) {
   const { hd, store } = useStoredGoggles(goggles)
   const isKept = goggles.options.some(({ id }) => id === hd)
 

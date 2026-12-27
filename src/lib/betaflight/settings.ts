@@ -1,5 +1,15 @@
 export type Units = 'imperial' | 'metric' | 'british'
 
+export type TimerSource = 'on' | 'armed-total' | 'armed-last' | 'on-or-armed' | 'launch'
+export type TimerPrecision = 'seconds' | 'hundredths' | 'tenths'
+
+export interface Timer {
+  source: TimerSource
+  precision: TimerPrecision
+  /** Minutes, zero for none. */
+  alarm: number
+}
+
 /** The settings of Betaflight that change how the OSD looks. */
 export interface Settings {
   units: Units
@@ -9,8 +19,9 @@ export interface Settings {
   linkQualityAlarm: number
   rssiAlarm: number
   rssiDbmAlarm: number
-  /** Minutes, zero for none. */
-  timerAlarms: [number, number]
+  /** Degrees Celsius, zero for none. */
+  escTemperatureAlarm: number
+  timers: [Timer, Timer]
   /** Milliampere hours, zero when not set. */
   batteryCapacity: number
   /** Hundredths of a volt. */
@@ -23,6 +34,14 @@ export interface Settings {
   radioMode: 1 | 2 | 3 | 4
   cameraFrame: { width: number; height: number }
   hasPdop: boolean
+  /** The character before the value of the auxiliary channel. */
+  auxiliarySymbol: number
+  /** Numbers of channels, counted from zero. Negative ones are not shown. */
+  shownChannels: number[]
+  /** Counted from one. */
+  profile: number
+  /** Empty when they have no names. */
+  profileNames: { osd: string; pid: string; rate: string; battery: string }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,7 +52,11 @@ export const DEFAULT_SETTINGS: Settings = {
   linkQualityAlarm: 80,
   rssiAlarm: 20,
   rssiDbmAlarm: -60,
-  timerAlarms: [10, 10],
+  escTemperatureAlarm: 0,
+  timers: [
+    { source: 'on', precision: 'seconds', alarm: 10 },
+    { source: 'armed-total', precision: 'seconds', alarm: 10 },
+  ],
   batteryCapacity: 0,
   minCellVoltage: 330,
   maxCellVoltage: 430,
@@ -43,4 +66,8 @@ export const DEFAULT_SETTINGS: Settings = {
   radioMode: 2,
   cameraFrame: { width: 24, height: 11 },
   hasPdop: false,
+  auxiliarySymbol: 'A'.charCodeAt(0),
+  shownChannels: [-1, -1, -1, -1],
+  profile: 1,
+  profileNames: { osd: '', pid: '', rate: '', battery: '' },
 }

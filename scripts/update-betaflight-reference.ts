@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,8 @@ if (!source) {
 const HARNESS = fileURLToPath(new URL('osd-reference/betaflight.c', import.meta.url))
 const REFERENCE = fileURLToPath(new URL('../src/lib/betaflight/reference.json', import.meta.url))
 
+const FIRMWARE = fileURLToPath(new URL('../src/lib/betaflight/firmware.json', import.meta.url))
+
 const FEATURES = [
   ...['ACC', 'ADC_INTERNAL', 'BLACKBOX', 'DSHOT', 'DSHOT_TELEMETRY', 'ESC_SENSOR'],
   ...['GPS_LAP_TIMER', 'GPS_PLUS_CODES', 'OSD', 'OSD_ADJUSTMENTS', 'OSD_HD', 'OSD_NAV_MAP'],
@@ -32,9 +34,10 @@ const SOURCES = [
   ...['filter', 'maths', 'printf', 'time', 'typeconversion', 'vector'].map((name) => {
     return `src/main/common/${name}.c`
   }),
-  ...['drivers/display', 'fc/runtime_config', 'osd/osd', 'osd/osd_warnings'].map((name) => {
+  ...['drivers/display', 'fc/runtime_config', 'pg/osd_nav_map'].map((name) => {
     return `src/main/${name}.c`
   }),
+  ...['osd', 'osd_nav_map', 'osd_warnings'].map((name) => `src/main/osd/${name}.c`),
   'lib/main/google/olc/olc.c',
 ]
 
@@ -55,10 +58,23 @@ function build(directory: string) {
   return program
 }
 
+/** The names of the settings that keep the places of the elements. */
+async function readNames() {
+  const settings = await readFile(resolve(source, 'src/main/cli/settings.c'), 'utf8')
+  const lines = settings.matchAll(/\{ "(\w+)",.*item_pos\[OSD_(\w+)\]/g)
+  const names = new Map([...lines].map(([, name, id]) => [id, name]))
+
+  return ELEMENT_IDS.map((id) => names.get(id) ?? null)
+}
+
 const directory = await mkdtemp(join(tmpdir(), 'betaflight-reference-'))
 
 try {
   const program = build(directory)
+  const positions = run(program, ['positions']).trim().split('\n').map(Number)
+
+  await writeFile(FIRMWARE, `${JSON.stringify({ names: await readNames(), positions })}\n`)
+
   const ids = ELEMENT_IDS.filter(isCompared)
   const scenarios = Array.from({ length: Number(count) }, (_, i) => createScenario(i + 1))
 

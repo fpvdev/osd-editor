@@ -1,44 +1,40 @@
-import type { CheckSetting, ChoiceSetting, NumberSetting, OsdSettings } from '../osd/model'
+import { createSettings, numberedOptions, type SettingsInfo } from '../osd/cliSettings'
+import type { OsdSettings } from '../osd/model'
 import type { Values } from '../values'
 
-import { setting, type ChoiceName, type SettingName } from './file'
+import { setting, type SettingName } from './file'
 import { GOGGLES } from './goggles'
 
-const labels = (...names: string[]) => names.map((label, i) => ({ id: String(i), label }))
+type Info = SettingsInfo<SettingName>
 
-const SIDEBARS = labels('Nothing', 'Altitude', 'Speed', 'Distance to home')
+const SIDEBARS = numberedOptions('Nothing', 'Altitude', 'Speed', 'Distance to home')
 
-const CHOICES: { name: ChoiceName; label: string; options: ChoiceSetting['options'] }[] = [
+const CHOICES: Info['choices'] = [
   { name: 'osd_video_system', label: 'Goggles', options: GOGGLES },
   {
     name: 'osd_units',
     label: 'Units',
-    options: labels('Imperial', 'Metric', 'Metric, speed in mph', 'UK', 'Aviation'),
+    options: numberedOptions('Imperial', 'Metric', 'Metric, speed in mph', 'UK', 'Aviation'),
   },
   {
     name: 'osd_crosshairs_style',
     label: 'Crosshair',
-    options: labels('Default', 'Aircraft', ...[3, 4, 5, 6, 7, 8].map((number) => `Type ${number}`)),
+    options: numberedOptions(
+      'Default',
+      'Aircraft',
+      ...[3, 4, 5, 6, 7, 8].map((number) => `Type ${number}`),
+    ),
   },
   { name: 'osd_left_sidebar_scroll', label: 'Left ladder', options: SIDEBARS },
   { name: 'osd_right_sidebar_scroll', label: 'Right ladder', options: SIDEBARS },
   {
     name: 'osd_crsf_lq_format',
     label: 'Link quality',
-    options: labels('Quality', 'Mode and quality', 'Quality as 300%'),
+    options: numberedOptions('Quality', 'Mode and quality', 'Quality as 300%'),
   },
 ]
 
-interface NumberInfo {
-  name: SettingName
-  label: string
-  min: number
-  max: number
-  /** How many units of the firmware are in one of these. */
-  scale?: number
-}
-
-const NUMBERS: NumberInfo[] = [
+const NUMBERS: Info['numbers'] = [
   { name: 'osd_rssi_alarm', label: 'RSSI, %', min: 0, max: 100 },
   { name: 'osd_link_quality_alarm', label: 'Link quality, %', min: 0, max: 100 },
   { name: 'osd_snr_alarm', label: 'Signal to noise, dB', min: -20, max: 30 },
@@ -70,7 +66,7 @@ const NUMBERS: NumberInfo[] = [
   { name: 'osd_hud_radar_disp', label: 'Aircraft in the HUD', min: 0, max: 4 },
 ]
 
-const CHECKS: { name: ChoiceName; label: string }[] = [
+const CHECKS: Info['checks'] = [
   { name: 'osd_hud_homing', label: 'Arrows to home around the crosshair' },
   { name: 'osd_hud_homepoint', label: 'Home point in the HUD' },
   { name: 'osd_sidebar_scroll_arrows', label: 'Arrows on the ladders' },
@@ -86,21 +82,7 @@ const CHECKS: { name: ChoiceName; label: string }[] = [
   },
 ]
 
-export const osdSettings = (values: Values): OsdSettings => ({
-  choices: CHOICES.map((info): ChoiceSetting => ({
-    ...info,
-    value: String(setting(values, info.name)),
-    change: (value) => [[info.name, Number(value)]],
-  })),
-  numbers: NUMBERS.map(({ scale = 1, ...info }): NumberSetting => ({
-    ...info,
-    value: setting(values, info.name) / scale,
-    isInteger: scale === 1,
-    change: (value) => [[info.name, Math.round(value * scale)]],
-  })),
-  checks: CHECKS.map((info): CheckSetting => ({
-    ...info,
-    value: setting(values, info.name) !== 0,
-    change: (isOn) => [[info.name, isOn ? 1 : 0]],
-  })),
-})
+const INFO: Info = { choices: CHOICES, numbers: NUMBERS, checks: CHECKS }
+
+export const osdSettings = (values: Values): OsdSettings =>
+  createSettings(INFO, (name) => setting(values, name))

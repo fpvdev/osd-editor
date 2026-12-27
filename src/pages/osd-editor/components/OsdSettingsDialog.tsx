@@ -31,7 +31,7 @@ export function OsdSettingsDialog({ settings, onApply, onClose }: OsdSettingsDia
 
         <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
           {choices.map((setting) => (
-            <ChoiceSettingField key={setting.name} setting={setting} onApply={onApply} />
+            <ChoiceSettingField key={setting.label} setting={setting} onApply={onApply} />
           ))}
         </div>
 
@@ -39,7 +39,7 @@ export function OsdSettingsDialog({ settings, onApply, onClose }: OsdSettingsDia
           <h3 className="font-medium">Warnings and values</h3>
           <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
             {numbers.map((setting) => (
-              <NumberSettingField key={setting.name} setting={setting} onApply={onApply} />
+              <NumberSettingField key={setting.label} setting={setting} onApply={onApply} />
             ))}
           </div>
         </div>

@@ -1,7 +1,7 @@
 import type { SceneId } from '../osd/scenes'
 import { simulate } from '../osd/telemetry'
 
-import type { Readings } from './readings'
+import type { FlightMap, MapPoint, Readings } from './readings'
 import type { Settings } from './settings'
 
 const CELLS = 4
@@ -14,6 +14,41 @@ const WARNINGS = {
 } as const
 
 const LAP_SECONDS = 32
+
+/** Decidegrees from the aircraft to the home point. */
+const HOME_DIRECTION = 2000
+
+const WAYPOINTS: MapPoint[] = [
+  [12000, 26000],
+  [34000, 52000],
+  [62000, 34000],
+  [48000, -6000],
+  [16000, -24000],
+]
+const NEXT_WAYPOINT = 2
+
+const TRAIL_STEP_SECONDS = 5
+const TRAIL_TURN_DEGREES = 9
+
+/** Where the aircraft was some steps ago, in meters from the home point. */
+function positionAt(time: number, steps: number): MapPoint {
+  const { distance } = simulate(Math.max(0, time - steps * TRAIL_STEP_SECONDS))
+  const direction = ((HOME_DIRECTION / 10 + 180 - steps * TRAIL_TURN_DEGREES) * Math.PI) / 180
+
+  return [distance * Math.sin(direction), distance * Math.cos(direction)]
+}
+
+function mapAt(time: number): FlightMap {
+  const [east, north] = positionAt(time, 0)
+
+  return {
+    aircraft: [east * 100, north * 100],
+    waypoints: WAYPOINTS,
+    trail: [8, 7, 6, 5, 4, 3, 2, 1].map((steps) => positionAt(time, steps)),
+    hiddenWaypoint: time % 1 < 0.5 ? NEXT_WAYPOINT : null,
+    isScaleShown: false,
+  }
+}
 
 /** What a battery reads at this voltage, given in hundredths of a volt. */
 function batteryAt(voltage: number, { minCellVoltage }: Settings) {
@@ -53,7 +88,7 @@ function flightAt(time: number, settings: Settings): Readings {
     latitude: Math.round(t.latitude * 1e7),
     longitude: Math.round(t.longitude * 1e7),
     homeDistance: Math.round(t.distance),
-    homeDirection: 2000,
+    homeDirection: HOME_DIRECTION,
     flownDistance: Math.round(186000 + time * 2400),
     current,
     consumed: Math.round(t.drawn),
@@ -87,6 +122,8 @@ function flightAt(time: number, settings: Settings): Readings {
     mode: 'AIR ',
     onTime: t.flightTime + 147,
     flightTime: t.flightTime,
+    armedTime: t.flightTime,
+    launchTime: t.flightTime,
     date: new Date(2026, 5, 14, 0, 0, t.clock),
     lapTimes: { current: Math.round(lap * 1000), previous: 32418, bestThree: 98902 },
     logNumber: 12,
@@ -96,6 +133,7 @@ function flightAt(time: number, settings: Settings): Readings {
     vtx: { band: 'R', channel: '7', power: '2' },
     adjustment: null,
     lidarDistance: 0,
+    map: mapAt(time),
     waypoint: {
       number: 3,
       count: 8,
@@ -150,6 +188,9 @@ const CHANGES: Record<SceneId, (settings: Settings) => Partial<Readings>> = {
     isPositionHoldReady: false,
     mode: 'ACRO',
     flightTime: 0,
+    armedTime: 0,
+    launchTime: 0,
+    map: { ...mapAt(0), trail: [] },
     lapTimes: { current: 0, previous: 0, bestThree: 0 },
     logNumber: null,
     waypoint: null,
@@ -160,4 +201,56 @@ const CHANGES: Record<SceneId, (settings: Settings) => Partial<Readings>> = {
 export const readingsAt = (time: number, scene: SceneId, settings: Settings): Readings => ({
   ...flightAt(time, settings),
   ...CHANGES[scene](settings),
+})
+
+/** The longest texts that the elements usually have. */
+export const widestReadings = (settings: Settings): Readings => ({
+  ...flightAt(0, settings),
+  roll: -1234,
+  pitch: -567,
+  gForce: 12.3,
+  altitude: -123456,
+  altitudeAboveSea: 234567,
+  verticalSpeed: -1234,
+  groundSpeed: 4567,
+  airspeed: 4567,
+  satellites: 32,
+  pdop: 1200,
+  latitude: -891234567,
+  longitude: -1791234567,
+  homeDistance: 12345,
+  flownDistance: 1234567,
+  current: 12050,
+  consumed: 12345,
+  wattHours: 123.4,
+  rssi: 99,
+  rssiDbm: -110,
+  signalToNoise: -12,
+  linkQuality: 300,
+  radioPower: 1000,
+  throttle: 100,
+  auxiliary: 1000,
+  motorSpeeds: [32000, 32000, 32000, 32000],
+  escTemperature: 100,
+  coreTemperature: 100,
+  isAntiGravityActive: true,
+  isUpsideDownOnGround: true,
+  onTime: 9000,
+  flightTime: 9000,
+  armedTime: 9000,
+  launchTime: 9000,
+  logNumber: 999,
+  flightCount: 9999,
+  adjustment: { name: 'PITCH/ROLL P', value: 200 },
+  lidarDistance: 900,
+  waypoint: {
+    number: 12,
+    count: 20,
+    latitude: -891234567,
+    longitude: -1791234567,
+    altitude: 123456,
+    distance: 12345,
+    direction: 3599,
+    seconds: 3000,
+  },
 })

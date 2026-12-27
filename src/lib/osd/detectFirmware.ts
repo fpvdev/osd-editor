@@ -1,13 +1,19 @@
 import { firmwareName, readCommands } from '../cli'
 import type { Firmware } from '../symbols'
 
-export type LayoutFirmware = Exclude<Firmware, 'betaflight'>
-
 /** Finds which firmware the text of a layout is for. */
-export function detectFirmware(source: string): LayoutFirmware {
-  const isInav =
-    firmwareName(source) === 'inav' ||
-    [...readCommands(source).keys()].some((name) => name.startsWith('osd_layout '))
+export function detectFirmware(source: string): Firmware {
+  const name = firmwareName(source)
 
-  return isInav ? 'inav' : 'ardupilot'
+  if (name) {
+    return name
+  }
+
+  const settings = [...readCommands(source).keys()]
+
+  if (settings.some((setting) => setting.startsWith('osd_layout '))) {
+    return 'inav'
+  }
+
+  return settings.some((setting) => /^osd_\w+_pos$/.test(setting)) ? 'betaflight' : 'ardupilot'
 }

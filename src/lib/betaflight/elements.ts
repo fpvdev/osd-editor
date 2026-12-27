@@ -187,6 +187,7 @@ const LAST: ElementId[] = [
   'WP_DIRECTION',
   'WP_NEXT_NUMBER',
   'WP_ETA',
+  'NAV_MAP',
   'ESC_TMP',
   'ESC_RPM',
   'ESC_RPM_FREQ',

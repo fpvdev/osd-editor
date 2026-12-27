@@ -1,10 +1,19 @@
 import { checkScreens, parseParams } from '../ardupilot/file'
 import { GOGGLES_OPTIONS as ARDUPILOT_GOGGLES } from '../ardupilot/goggles'
 import { createModel as createArdupilotModel, createSource } from '../ardupilot/model'
+import {
+  DEFAULT_GOGGLES as BETAFLIGHT_DEFAULT,
+  GOGGLES_OPTIONS as BETAFLIGHT_GOGGLES,
+} from '../betaflight/goggles'
+import {
+  createModel as createBetaflightModel,
+  createSource as createBetaflightSource,
+} from '../betaflight/model'
 import { DEFAULT_GOGGLES as INAV_DEFAULT, GOGGLES_OPTIONS as INAV_GOGGLES } from '../inav/goggles'
 import { createModel as createInavModel, createSource as createInavSource } from '../inav/model'
+import type { Firmware } from '../symbols'
 
-import { detectFirmware, type LayoutFirmware } from './detectFirmware'
+import { detectFirmware } from './detectFirmware'
 import type { GogglesOptions, OsdModel } from './model'
 
 interface OsdFirmware {
@@ -15,7 +24,7 @@ interface OsdFirmware {
   defaultGoggles: string
 }
 
-export const OSD_FIRMWARES: Record<LayoutFirmware, OsdFirmware> = {
+export const OSD_FIRMWARES: Record<Firmware, OsdFirmware> = {
   ardupilot: {
     createModel: createArdupilotModel,
     createSource,
@@ -27,6 +36,12 @@ export const OSD_FIRMWARES: Record<LayoutFirmware, OsdFirmware> = {
     createSource: createInavSource,
     goggles: INAV_GOGGLES,
     defaultGoggles: INAV_DEFAULT,
+  },
+  betaflight: {
+    createModel: createBetaflightModel,
+    createSource: createBetaflightSource,
+    goggles: BETAFLIGHT_GOGGLES,
+    defaultGoggles: BETAFLIGHT_DEFAULT,
   },
 }
 

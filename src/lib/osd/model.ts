@@ -12,6 +12,8 @@ export interface ElementState {
   isEnabled: boolean
   x: number
   y: number
+  /** The number of the look, for elements that have several. */
+  look?: number
 }
 
 export interface Option {
@@ -103,6 +105,10 @@ export interface OsdModel {
   background: ReadonlySet<string>
   /** Elements that the firmware always draws at the same place. */
   fixed: ReadonlySet<string>
+  /** The names of the looks that an element can have. */
+  looks: Record<string, string[]>
+  /** An element has the same place on all screens, and the screens only turn it on. */
+  hasSharedPositions: boolean
   /** The elements that the firmware of the file has. */
   elements: string[]
   nameOf: (screen: number, id: string) => string

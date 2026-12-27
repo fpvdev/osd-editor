@@ -1,5 +1,5 @@
-import { countCommands, readCommands, writeCommands } from '../cli'
-import type { ValueFormat, Values } from '../values'
+import { createCliFormat } from '../cli'
+import type { Values } from '../values'
 
 import { ELEMENT_IDS } from './elements'
 import firmware from './firmware.json'
@@ -109,8 +109,6 @@ export type ChoiceName = keyof typeof CHOICES
 
 export const setting = (values: Values, name: SettingName) => values.get(name) ?? INITIAL[name]
 
-const choicesOf = (name: string): string[] | undefined => CHOICES[name as ChoiceName]
-
 const VISIBLE = 0x2000
 
 export const layoutName = (layout: number, item: number) => `osd_layout ${layout} ${item}`
@@ -134,28 +132,6 @@ export const unpackPosition = (value: number) => ({
   isEnabled: (value & VISIBLE) !== 0,
 })
 
-function readValue(name: string, text: string) {
-  if (LAYOUT_NAME.test(name)) {
-    const [x, y, visibility] = text.split(/\s+/)
-
-    return packPosition(Number(x), Number(y), visibility?.toUpperCase() === 'V')
-  }
-
-  const choices = choicesOf(name)
-
-  return choices ? choices.indexOf(text.toUpperCase()) : Number(text)
-}
-
-export function valueText(name: string, value: number) {
-  if (LAYOUT_NAME.test(name)) {
-    const { x, y, isEnabled } = unpackPosition(value)
-
-    return `${x} ${y} ${isEnabled ? 'V' : 'H'}`
-  }
-
-  return choicesOf(name)?.[value] ?? String(value)
-}
-
 function initialValues() {
   const values = new Map<string, number>(Object.entries(INITIAL))
 
@@ -170,29 +146,22 @@ function initialValues() {
   return values
 }
 
-function parse(source: string): Values {
-  const values = initialValues()
+export const { format: INAV_FORMAT, valueText } = createCliFormat({
+  initial: initialValues(),
+  choices: CHOICES,
+  positions: {
+    isPosition: (name) => LAYOUT_NAME.test(name),
+    parse: (text) => {
+      const [x, y, visibility] = text.split(/\s+/)
 
-  for (const [name, text] of readCommands(source)) {
-    const value = values.has(name) ? readValue(name, text) : NaN
+      return packPosition(Number(x), Number(y), visibility?.toUpperCase() === 'V')
+    },
+    format: (value) => {
+      const { x, y, isEnabled } = unpackPosition(value)
 
-    if (Number.isFinite(value) && !(choicesOf(name) && value < 0)) {
-      values.set(name, value)
-    }
-  }
-
-  return values
-}
-
-export const INAV_FORMAT: ValueFormat = {
-  parse,
-  write: (source, changes, filter) =>
-    writeCommands(
-      source,
-      new Map([...changes].map(([name, value]) => [name, valueText(name, value)])),
-      filter,
-    ),
-  count: countCommands,
-}
+      return `${x} ${y} ${isEnabled ? 'V' : 'H'}`
+    },
+  },
+})
 
 export const isOsdSetting = (name: string) => name.startsWith('osd_')

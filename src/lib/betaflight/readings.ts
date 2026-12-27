@@ -1,3 +1,18 @@
+/** How far something is to the east and to the north of the home point. */
+export type MapPoint = [east: number, north: number]
+
+export interface FlightMap {
+  /** Centimeters. */
+  aircraft: MapPoint
+  waypoints: MapPoint[]
+  /** Meters, from the oldest point to the newest one. */
+  trail: MapPoint[]
+  /** The next waypoint blinks. */
+  hiddenWaypoint: number | null
+  /** It is shown for a moment after the map changes its scale. */
+  isScaleShown: boolean
+}
+
 /** Everything the OSD of Betaflight shows, in the units that Betaflight uses. */
 export interface Readings {
   /** Decidegrees. Positive to the right, with the nose down and clockwise from north. */
@@ -66,6 +81,9 @@ export interface Readings {
   /** Seconds. */
   onTime: number
   flightTime: number
+  /** Since the last arming. */
+  armedTime: number
+  launchTime: number
   date: Date
   /** Milliseconds. */
   lapTimes: { current: number; previous: number; bestThree: number }
@@ -77,6 +95,7 @@ export interface Readings {
   vtx: { band: string; channel: string; power: string }
   adjustment: { name: string; value: number } | null
   lidarDistance: number
+  map: FlightMap
   waypoint: {
     number: number
     count: number

@@ -17,8 +17,9 @@ import {
 } from '../osd/firmware'
 
 import { DRAWING_ORDER, type ElementId } from './elements'
+import { drawNavMap } from './navMap'
 import type { Readings } from './readings'
-import type { Settings, Units } from './settings'
+import type { Settings, Timer, Units } from './settings'
 
 type Draw = (readings: Readings, settings: Settings, type: number) => Drawing
 
@@ -174,16 +175,47 @@ function coordinate(axis: 'LAT' | 'LON'): Draw {
 const time = (seconds: number) =>
   `${zeros(trunc(seconds / 60), 2)}:${zeros(trunc(seconds) % 60, 2)}`
 
+function preciseTime(seconds: number, precision: Timer['precision']) {
+  if (precision === 'seconds') {
+    return time(seconds)
+  }
+
+  const [parts, width] = precision === 'tenths' ? [10, 1] : [100, 2]
+
+  return `${time(seconds)}.${zeros(trunc(roundEven(seconds * 1000) / (1000 / parts)) % parts, width)}`
+}
+
+/** The symbol and the value of a timer. */
+function readTimer({ source }: Timer, readings: Readings): [string, number] {
+  const { isArmed, onTime, flightTime, armedTime, launchTime } = readings
+
+  switch (source) {
+    case 'on':
+      return [symbol('ON_M'), onTime]
+    case 'armed-total':
+      return [symbol('FLY_M'), flightTime]
+    case 'armed-last':
+      return [symbol('FLY_M'), armedTime]
+    case 'on-or-armed':
+      return isArmed ? [symbol('FLY_M'), flightTime] : [symbol('ON_M'), onTime]
+    case 'launch':
+      return ['L', launchTime]
+  }
+}
+
+const isTimeOver = (timer: Timer, readings: Readings) =>
+  timer.alarm > 0 && readTimer(timer, readings)[1] >= timer.alarm * 60
+
 function timer(index: 0 | 1): Draw {
-  return ({ onTime, flightTime }, { timerAlarms }) => {
-    const seconds = [onTime, flightTime]
-    const isOver = seconds.map((value, i) => timerAlarms[i] > 0 && value >= timerAlarms[i] * 60)
-    const icon = symbol(index === 0 ? 'ON_M' : 'FLY_M')
+  return (readings, { timers }) => {
+    const shown = timers[index]
+    const [icon, seconds] = readTimer(shown, readings)
+    const isAnyOver = timers.some((other) => isTimeOver(other, readings))
 
     return {
-      text: icon + time(seconds[index]),
-      page: isOver.includes(true) ? SEVERITY.critical : SEVERITY.normal,
-      isBlinking: isOver[index],
+      text: icon + preciseTime(seconds, shown.precision),
+      page: isAnyOver ? SEVERITY.critical : SEVERITY.normal,
+      isBlinking: isTimeOver(shown, readings),
     }
   }
 }
@@ -544,6 +576,25 @@ const waypoint =
   (readings, settings, type) =>
     readings.waypoint ? draw(readings.waypoint, readings, settings, type) : HYPHEN
 
+function channels({ sticks }: Readings, { shownChannels }: Settings): Part[] {
+  const { roll, pitch, yaw, throttle } = sticks
+  const values = [roll, pitch, yaw, throttle]
+
+  return shownChannels.flatMap((channel, y) =>
+    channel < 0 ? [] : [{ y, text: spaces(trunc(fround(fround(values[channel] ?? 0) * 1000)), 5) }],
+  )
+}
+
+const navMap = ({ map, hasFix, hasHome, yaw }: Readings, { units }: Settings) =>
+  drawNavMap({
+    map,
+    hasFix,
+    hasHome,
+    arrow: arrow(trunc(yaw / 10)),
+    toUnits: (meters) => toLength(meters, units),
+    unit: lengthUnit(units),
+  })
+
 const ELEMENTS: Partial<Record<ElementId, Draw>> = {
   RSSI_VALUE: ({ rssi }, { rssiAlarm }) =>
     critical(symbol('RSSI') + spaces(Math.min(99, rssi), 2), rssi < rssiAlarm),
@@ -614,8 +665,10 @@ const ELEMENTS: Partial<Record<ElementId, Draw>> = {
 
     return COMPASS.slice(start, start + 9)
   },
-  ESC_TMP: ({ escTemperature }, { units }) =>
-    `E${symbol('TEMPERATURE')}${spaces(toTemperature(escTemperature, units), 3)}${temperatureUnit(units)}`,
+  ESC_TMP: ({ escTemperature }, { units, escTemperatureAlarm: alarm }) => ({
+    text: `E${symbol('TEMPERATURE')}${spaces(toTemperature(escTemperature, units), 3)}${temperatureUnit(units)}`,
+    isBlinking: alarm > 0 && escTemperature >= alarm,
+  }),
   ESC_RPM: ({ motorSpeeds }) => perMotor(motorSpeeds),
   ESC_RPM_FREQ: ({ motorSpeeds }) => perMotor(motorSpeeds.map((speed) => trunc(speed / 60))),
   REMAINING_TIME_ESTIMATE: remainingTime,
@@ -650,10 +703,12 @@ const ELEMENTS: Partial<Record<ElementId, Draw>> = {
   STICK_OVERLAY_LEFT: sticks('left'),
   STICK_OVERLAY_RIGHT: sticks('right'),
   PILOT_NAME: ({ pilotName }) => pilotName.toUpperCase() || 'PILOT_NAME',
-  RATE_PROFILE_NAME: () => 'RATE_1',
-  PID_PROFILE_NAME: () => 'PID_1',
-  PROFILE_NAME: () => 'OSD_1',
-  BATTERY_PROFILE_NAME: () => 'BAT1',
+  RATE_PROFILE_NAME: (_, { profileNames }) => profileNames.rate.toUpperCase() || 'RATE_1',
+  PID_PROFILE_NAME: (_, { profileNames }) => profileNames.pid.toUpperCase() || 'PID_1',
+  PROFILE_NAME: (_, { profile, profileNames }) =>
+    profileNames.osd.toUpperCase() || `OSD_${profile}`,
+  BATTERY_PROFILE_NAME: (_, { profileNames }) => profileNames.battery.toUpperCase() || 'BAT1',
+  RC_CHANNELS: channels,
   RSSI_DBM_VALUE: ({ rssiDbm, antenna }, { rssiDbmAlarm }) =>
     critical(
       `${symbol('RSSI')}${spaces(rssiDbm, 3)}${antenna === null ? '' : `:${antenna + 1}`}`,
@@ -667,7 +722,9 @@ const ELEMENTS: Partial<Record<ElementId, Draw>> = {
     symbol('RSSI') +
     (radioPower < 1000 ? `${spaces(radioPower, 3)}MW` : `${number(radioPower / 1000, 1, false)}W`),
   WATT_HOURS_DRAWN: wattHours,
-  AUX_VALUE: ({ auxiliary }) => `A${auxiliary}`,
+  AUX_VALUE: ({ auxiliary }, { auxiliarySymbol }) =>
+    String.fromCharCode(auxiliarySymbol) + auxiliary,
+  NAV_MAP: navMap,
   READY_MODE: ({ isReady, isArmed }) => (isReady && !isArmed ? 'READY' : ''),
   RSNR_VALUE: ({ signalToNoise }) => symbol('RSSI') + spaces(signalToNoise, 3),
   GPS_LAP_TIME_CURRENT: lapTime('TOTAL_DISTANCE', 'current'),

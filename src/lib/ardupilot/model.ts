@@ -65,6 +65,8 @@ const createModelFor = (elements: ElementId[], source: string): OsdModel => ({
   turnOn: (screen) => [[`OSD${screen}_ENABLE`, 1]],
   maxColumn: 59,
   maxRow: 21,
+  looks: {},
+  hasSharedPositions: false,
   labels: ELEMENT_LABELS,
   groups: ELEMENT_GROUPS,
   background: new Set(['HORIZON']),
