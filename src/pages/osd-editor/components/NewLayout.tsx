@@ -2,6 +2,7 @@ import { PlusIcon } from 'lucide-react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { OSD_FIRMWARES } from '@/lib/osd/firmwares'
 import { FIRMWARES, type Firmware } from '@/lib/symbols'
 
@@ -14,27 +15,28 @@ interface NewLayoutProps {
 }
 
 function NewLayoutGoggles({ firmware, onCreate }: NewLayoutProps & { firmware: Firmware }) {
-  const { createSource, goggles: gogglesOptions, defaultGoggles } = OSD_FIRMWARES[firmware]
-  const [goggles, setGoggles] = useNewGoggles(firmware, gogglesOptions, defaultGoggles)
+  const { createSource, goggles, defaultGoggles } = OSD_FIRMWARES[firmware]
+  const { options, chosen, choose } = useNewGoggles(firmware, goggles, defaultGoggles)
 
   return (
-    <>
+    <div className="flex gap-3 max-sm:flex-col">
       <ChoiceSelect
         label="Goggles"
-        options={gogglesOptions.options}
-        value={goggles}
-        onChange={setGoggles}
+        className="min-w-0 max-sm:w-full sm:flex-1"
+        options={options}
+        value={chosen}
+        onChange={choose}
       />
       <Button
         onClick={() => {
-          setGoggles(goggles)
-          onCreate(createSource(goggles))
+          choose(chosen)
+          onCreate(createSource(chosen))
         }}
       >
         <PlusIcon />
         Create a layout
       </Button>
-    </>
+    </div>
   )
 }
 
@@ -43,17 +45,18 @@ export function NewLayout({ onCreate }: NewLayoutProps) {
   const [firmware, setFirmware] = useStoredChoice('new-firmware', FIRMWARES, 'ardupilot')
 
   return (
-    <div className="space-y-3 border-t pt-6">
-      <p className="text-sm text-muted-foreground">No file to start from?</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <ChoiceSelect
-          label="Firmware"
-          options={FIRMWARES}
-          value={firmware}
-          onChange={setFirmware}
-        />
-        <NewLayoutGoggles key={firmware} firmware={firmware} onCreate={onCreate} />
-      </div>
-    </div>
+    <section className="space-y-3 border-t pt-6">
+      <h2 className="text-sm font-medium">New layout</h2>
+      <Tabs value={firmware} onValueChange={(value) => setFirmware(value as Firmware)}>
+        <TabsList aria-label="Firmware" className="w-full">
+          {FIRMWARES.map(({ id, label }) => (
+            <TabsTrigger key={id} value={id}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <NewLayoutGoggles key={firmware} firmware={firmware} onCreate={onCreate} />
+    </section>
   )
 }

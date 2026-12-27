@@ -35,7 +35,7 @@ A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos
 - **Change** units, warnings, symbols and other OSD settings
 - **Preview with your font** from a file, a link or the recent fonts, and with the analog fonts of the firmware or your own MCM file
 - **Export** only the OSD, only the changes, or the whole file. Betaflight and INAV get a text to paste into the CLI
-- **Connect a flight controller** with ArduPilot over USB to read its screens and write only what you changed, with a check of each value and an optional backup
+- **Connect a flight controller** with ArduPilot, INAV or Betaflight over USB to read its screens and write only what is different, with a check of each value and an optional backup
 - **Continue** later: layouts are saved in your browser as you edit
 
 | Goggles                     | ArduPilot                                      | INAV, `osd_video_system`                           | Betaflight, `vcd_video_system`                     |
@@ -62,7 +62,9 @@ A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos
 
 ### USB connection
 
-USB works in Chrome, Edge and Firefox 151 or newer on a computer. Close Mission Planner and other programs that use the port, and remove the propellers. Nothing is written while the vehicle is armed.
+USB works in Chrome, Edge and Firefox 151 or newer on a computer. Close Mission Planner, the configurator and other programs that use the port, and remove the propellers. Nothing is written while the vehicle is armed.
+
+INAV and Betaflight are read and written through their CLI, so the flight controller restarts after reading and after writing. If it does not accept one of the settings, nothing is saved.
 
 ## Installing a font on the goggles
 

@@ -16,7 +16,7 @@ const label = (system: number, name: string) => ({ id: String(system), label: na
 
 /** The values of osd_video_system, the usual ones first. */
 export const GOGGLES = [
-  label(VIDEO_SYSTEM.dji, 'DJI O3 / O4, INAV font'),
+  label(VIDEO_SYSTEM.dji, 'DJI O3 / O4'),
   label(VIDEO_SYSTEM.betaflightHd, 'DJI O3 / O4, Betaflight font'),
   label(VIDEO_SYSTEM.betaflightSd, 'DJI, Betaflight font, 30 × 16'),
   label(VIDEO_SYSTEM.avatar, 'Walksnail Avatar'),
@@ -28,6 +28,18 @@ export const GOGGLES = [
 ]
 
 export const DEFAULT_GOGGLES = String(VIDEO_SYSTEM.dji)
+
+const SUMMARIES: Record<number, string> = {
+  [VIDEO_SYSTEM.dji]: 'DJI O3 / O4',
+  [VIDEO_SYSTEM.betaflightHd]: 'DJI O3 / O4',
+  [VIDEO_SYSTEM.betaflightSd]: 'DJI',
+  [VIDEO_SYSTEM.avatar]: 'Avatar',
+  [VIDEO_SYSTEM.hdzero]: 'HDZero',
+  [VIDEO_SYSTEM.wtfos]: 'wtfos',
+  [VIDEO_SYSTEM.pal]: 'Analog',
+  [VIDEO_SYSTEM.ntsc]: 'Analog',
+  [VIDEO_SYSTEM.automatic]: 'Analog',
+}
 
 const ANALOG = [VIDEO_SYSTEM.automatic, VIDEO_SYSTEM.pal, VIDEO_SYSTEM.ntsc]
 
@@ -51,8 +63,12 @@ export function displayOf(id: string, camera: CameraId) {
 
 export const GOGGLES_OPTIONS: GogglesOptions = {
   options: GOGGLES,
+  hiddenForNew: [VIDEO_SYSTEM.betaflightHd, VIDEO_SYSTEM.betaflightSd, VIDEO_SYSTEM.automatic].map(
+    String,
+  ),
   isAnalog,
   isAnalogLayout: (values) => isAnalog(gogglesOf(values)),
   chosen: gogglesOf,
+  summary: (values) => SUMMARIES[setting(values, 'osd_video_system')],
   choose: (id) => [['osd_video_system', Number(id)]],
 }

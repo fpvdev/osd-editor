@@ -1,33 +1,30 @@
 import { Redirect } from 'wouter'
 
 import { ParamFileError, ParamStart } from '@/components/ParamStart'
-import { useFlightController, type DeviceParams } from '@/hooks/useFlightController'
+import { useFlightController } from '@/hooks/useFlightController'
 import { openSource, useParamFiles } from '@/hooks/useParamFiles'
-import { toSource } from '@/lib/ardupilot/device'
-import { checkScreens } from '@/lib/ardupilot/file'
 import { recentLayouts, type RecentFile } from '@/lib/ardupilot/recent'
-import { detectFirmware } from '@/lib/osd/detectFirmware'
-import { checkLayout } from '@/lib/osd/firmwares'
+import type { Reading } from '@/lib/device/reading'
+import { checkLayout, describeLayout, hasOsd } from '@/lib/osd/firmwares'
 import { SECTIONS, startPath } from '@/lib/sections'
-import { firmwareLabel } from '@/lib/symbols'
+import { FIRMWARES } from '@/lib/symbols'
 
 import { NewLayout } from './components/NewLayout'
 import { ScreenEditor } from './components/ScreenEditor'
 
 const SECTION = SECTIONS.osd
 
-const recentDetails = ({ source }: RecentFile) => [firmwareLabel(detectFirmware(source))]
+const recentDetails = ({ source, changes }: RecentFile) => describeLayout(source, changes)
 
 export function OsdEditorPage() {
   const device = useFlightController()
   const files = useParamFiles({ path: SECTION.path, recent: recentLayouts, check: checkLayout })
   const { opened, isEditorAddress } = files
 
-  const openDevice = ({ params, board }: DeviceParams) => {
-    try {
-      checkScreens(params)
-      files.show(openSource(board ?? 'Flight controller', toSource(params), { isDevice: true }))
-    } catch {
+  const openDevice = ({ firmware, source, params, board }: Reading) => {
+    if (hasOsd(firmware, params)) {
+      files.show(openSource(board ?? 'Flight controller', source, { isDevice: true }))
+    } else {
       files.setError(
         params.get('OSD_TYPE') === 0
           ? 'The OSD of this flight controller is off. Set OSD_TYPE to 5 for HD goggles or to 1 for analog video, restart it and connect again.'
@@ -67,6 +64,7 @@ export function OsdEditorPage() {
         recent={recentLayouts}
         recentDetails={recentDetails}
         device={device}
+        firmwares={FIRMWARES.map(({ id }) => id)}
         onDevice={openDevice}
       >
         <NewLayout

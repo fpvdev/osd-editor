@@ -65,8 +65,12 @@ export function RecentList<Item extends RecentItem>(props: RecentListProps<Item>
               {icon?.(item)}
               <span className="min-w-0">
                 <span className="block truncate">{item.name}</span>
-                <span className="block truncate text-xs font-normal text-muted-foreground">
-                  {[...(details?.(item) ?? []), DATE.format(item.savedAt)].join(' · ')}
+                <span className="flex text-xs font-normal whitespace-pre text-muted-foreground">
+                  {details && <span className="truncate">{details(item).join(' · ')}</span>}
+                  <span>
+                    {details && ' · '}
+                    {DATE.format(item.savedAt)}
+                  </span>
                 </span>
               </span>
             </Button>

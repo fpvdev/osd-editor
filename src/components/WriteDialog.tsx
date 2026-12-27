@@ -14,12 +14,23 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { STATUS_LABELS, type FlightControllerState } from '@/hooks/useFlightController'
-import { toSource, type ParamChange } from '@/lib/ardupilot/device'
-import type { Params } from '@/lib/ardupilot/params'
+import type { ParamChange, Reading } from '@/lib/device/reading'
 import { cleanName, download } from '@/lib/export'
+import type { Firmware } from '@/lib/symbols'
+import type { Values } from '@/lib/values'
+
+/** Programs that keep the port busy, and what the firmware calls its settings. */
+const FIRMWARE_TEXTS: Record<Firmware, { programs: string; unit: string }> = {
+  ardupilot: { programs: 'Mission Planner, QGroundControl', unit: 'parameter' },
+  inav: { programs: 'INAV Configurator', unit: 'setting' },
+  betaflight: { programs: 'Betaflight Configurator', unit: 'setting' },
+}
+
+const countOf = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`
 
 interface WriteDialogProps {
   device: FlightControllerState
+  firmware: Firmware
   /** The name of the backup file starts with it. */
   name: string
   description: string
@@ -28,14 +39,14 @@ interface WriteDialogProps {
   /** The flight controller has everything already. */
   isMatching: boolean
   matchingText: string
-  isBackedUp: (name: string) => boolean
+  backup: { extension: string; text: (reading: Reading) => string }
   needsRestart: (name: string) => boolean
   /** The dialog does not report these failures, because the children show them. */
   skipped?: ReadonlySet<string>
   /** Shown while a flight controller is connected. */
   children: ReactNode
   /** Gets the confirmed values, also when a part of them has failed. */
-  onConfirmed?: (written: Params) => void
+  onConfirmed?: (written: Values) => void
   onWritten: () => void
   onClose: () => void
 }
@@ -44,15 +55,16 @@ const RESTART_TEXT = 'Restart the flight controller to apply all changes.'
 
 interface WriteResultProps {
   isDone: boolean
-  /** The number of parameters. */
   written: number
+  unit: string
   failures: string[]
   needsRestart: boolean
   doneText: string
 }
 
-function WriteResult({ isDone, written, failures, needsRestart, doneText }: WriteResultProps) {
-  const writtenText = `${written} ${written === 1 ? 'parameter' : 'parameters'} written`
+function WriteResult(props: WriteResultProps) {
+  const { isDone, written, unit, failures, needsRestart, doneText } = props
+  const writtenText = `${countOf(written, unit)} written`
 
   return (
     <>
@@ -77,14 +89,16 @@ function WriteResult({ isDone, written, failures, needsRestart, doneText }: Writ
 
 interface WriteActionsProps {
   device: FlightControllerState
+  firmware: Firmware
   isDone: boolean
-  /** The number of parameters to write. */
+  /** How many values are written. */
   count: number
   onWrite: () => void
   onClose: () => void
 }
 
-function WriteActions({ device, isDone, count, onWrite, onClose }: WriteActionsProps) {
+function WriteActions(props: WriteActionsProps) {
+  const { device, firmware, isDone, count, onWrite, onClose } = props
   const { status, result, isBusy } = device
 
   if (isBusy) {
@@ -103,7 +117,7 @@ function WriteActions({ device, isDone, count, onWrite, onClose }: WriteActionsP
         {isDone ? 'Done' : 'Close'}
       </Button>
       {status === 'off' && (
-        <Button onClick={() => void device.connect()}>
+        <Button onClick={() => void device.connect([firmware])}>
           <UsbIcon />
           Connect
         </Button>
@@ -115,7 +129,7 @@ function WriteActions({ device, isDone, count, onWrite, onClose }: WriteActionsP
       )}
       {status === 'ready' && !isDone && (
         <Button disabled={count === 0} onClick={onWrite}>
-          Write {count} {count === 1 ? 'parameter' : 'parameters'}
+          Write {countOf(count, FIRMWARE_TEXTS[firmware].unit)}
         </Button>
       )}
     </>
@@ -124,9 +138,10 @@ function WriteActions({ device, isDone, count, onWrite, onClose }: WriteActionsP
 
 /** Connects a flight controller, writes the changes and shows the result. */
 export function WriteDialog(props: WriteDialogProps) {
-  const { device, name, description, changes, isMatching, matchingText, children } = props
-  const { isBackedUp, needsRestart, skipped, onConfirmed, onWritten, onClose } = props
-  const { status, progress, params, error, result, isBusy } = device
+  const { device, firmware, name, description, changes, isMatching, matchingText } = props
+  const { backup, needsRestart, skipped, children, onConfirmed, onWritten } = props
+  const { status, progress, reading, error, result, isBusy } = device
+  const { programs, unit } = FIRMWARE_TEXTS[firmware]
   const [hasBackup, setHasBackup] = useState(false)
   const [hasWritten, setHasWritten] = useState(false)
 
@@ -141,10 +156,10 @@ export function WriteDialog(props: WriteDialogProps) {
   const write = async () => {
     setHasWritten(true)
 
-    if (hasBackup && params) {
-      const text = toSource([...params].filter(([param]) => isBackedUp(param)))
+    if (hasBackup && reading) {
+      const fileName = `${cleanName(name)}_backup.${backup.extension}`
 
-      download(new TextEncoder().encode(text), `${cleanName(name)}_backup.param`, 'text/plain')
+      download(new TextEncoder().encode(backup.text(reading)), fileName, 'text/plain')
     }
 
     if (await device.write(changes, needsRestart, onConfirmed)) {
@@ -152,8 +167,13 @@ export function WriteDialog(props: WriteDialogProps) {
     }
   }
 
+  const close = () => {
+    device.release()
+    props.onClose()
+  }
+
   return (
-    <Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !isBusy && close()}>
       <DialogContent
         showCloseButton={!isBusy}
         className="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-lg"
@@ -168,8 +188,8 @@ export function WriteDialog(props: WriteDialogProps) {
         {error && <p className="text-destructive">{error}</p>}
         {status === 'off' && (
           <p className="text-pretty text-muted-foreground">
-            Connect the flight controller with a USB cable. Close Mission Planner, QGroundControl
-            and other programs that use its port.
+            Connect the flight controller with a USB cable. Close {programs} and other programs that
+            use its port.
           </p>
         )}
         {status !== 'off' && status !== 'ready' && (
@@ -178,6 +198,7 @@ export function WriteDialog(props: WriteDialogProps) {
         <WriteResult
           isDone={isDone}
           written={written}
+          unit={unit}
           failures={reported}
           needsRestart={result?.needsRestart === true}
           doneText={isMatching ? matchingText : 'You did not select the rest.'}
@@ -192,10 +213,11 @@ export function WriteDialog(props: WriteDialogProps) {
         <DialogFooter>
           <WriteActions
             device={device}
+            firmware={firmware}
             isDone={isDone}
             count={changes.length}
             onWrite={() => void write()}
-            onClose={onClose}
+            onClose={close}
           />
         </DialogFooter>
       </DialogContent>

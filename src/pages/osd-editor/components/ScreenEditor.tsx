@@ -113,6 +113,14 @@ export function ScreenEditor(props: ScreenEditorProps) {
   const exportNote = model.exportNote(base, changes)
   const closeDialog = () => setDialog(null)
 
+  const openDevice = () => {
+    if (device.reading?.firmware !== model.firmware) {
+      device.cancel()
+    }
+
+    setDialog('device')
+  }
+
   return (
     <>
       <AppHeader
@@ -130,9 +138,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
           icon={<Settings2Icon />}
           onClick={() => setDialog('settings')}
         />
-        {model.firmware === 'ardupilot' && canConnect() && (
-          <HeaderButton label="Write" icon={<UsbIcon />} onClick={() => setDialog('device')} />
-        )}
+        {canConnect() && <HeaderButton label="Write" icon={<UsbIcon />} onClick={openDevice} />}
         <HeaderButton
           label="Export"
           icon={<DownloadIcon />}
@@ -249,6 +255,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
       {dialog === 'device' && (
         <FlightControllerDialog
           device={device}
+          model={model}
           name={name}
           layout={values}
           onWritten={markExported}

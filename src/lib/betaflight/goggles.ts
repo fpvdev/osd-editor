@@ -26,6 +26,13 @@ const GOGGLES = [
 
 export const DEFAULT_GOGGLES = 'dji'
 
+const SUMMARIES: Record<string, string> = {
+  dji: 'DJI / Avatar',
+  hdzero: 'HDZero',
+  wtfos: 'wtfos',
+  sd: 'HD',
+}
+
 const DISPLAYS: Record<string, Display> = {
   dji: HD_53,
   hdzero: createDisplay(HDZERO_PLACE),
@@ -74,8 +81,10 @@ function choose(id: string): Changes {
 
 export const GOGGLES_OPTIONS: GogglesOptions = {
   options: GOGGLES,
+  hiddenForNew: ['sd', 'auto'],
   isAnalog,
   isAnalogLayout: (values) => isAnalog(gogglesOf(values)),
   chosen: gogglesOf,
+  summary: (values) => SUMMARIES[gogglesOf(values)] ?? 'Analog',
   choose,
 }

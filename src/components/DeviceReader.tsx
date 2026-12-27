@@ -2,27 +2,27 @@ import { UsbIcon } from 'lucide-react'
 
 import { ProgressLine } from '@/components/ProgressLine'
 import { Button } from '@/components/ui/button'
-import {
-  canConnect,
-  STATUS_LABELS,
-  type DeviceParams,
-  type FlightControllerState,
-} from '@/hooks/useFlightController'
+import { canConnect, STATUS_LABELS, type FlightControllerState } from '@/hooks/useFlightController'
+import type { Reading } from '@/lib/device/reading'
+import type { Firmware } from '@/lib/symbols'
 
 interface DeviceReaderProps {
   device: FlightControllerState
+  /** What the flight controller can run. */
+  firmwares: readonly Firmware[]
   onStart?: () => void
-  onRead: (read: DeviceParams) => void
+  onRead: (reading: Reading) => void
 }
 
-/** The button that reads the parameters of a flight controller, with the progress and errors. */
-export function DeviceReader({ device, onStart, onRead }: DeviceReaderProps) {
+/** The button that reads the settings of a flight controller, with the progress and errors. */
+export function DeviceReader({ device, firmwares, onStart, onRead }: DeviceReaderProps) {
   const read = async () => {
     onStart?.()
-    const params = await device.connect()
+    const reading = await device.connect(firmwares)
 
-    if (params) {
-      onRead(params)
+    if (reading) {
+      device.release()
+      onRead(reading)
     }
   }
 

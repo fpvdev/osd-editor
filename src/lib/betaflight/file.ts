@@ -94,9 +94,11 @@ const initialPositions = PLACED_ELEMENTS.map((id): [string, number] => [
   firmware.positions[ELEMENT_IDS.indexOf(id)],
 ])
 
-export const { format: BETAFLIGHT_FORMAT, valueText } = createCliFormat({
+export const BETAFLIGHT_CLI = createCliFormat({
   initial: new Map([...Object.entries(INITIAL), ...initialPositions]),
   choices: CHOICES,
 })
+
+export const { format: BETAFLIGHT_FORMAT, valueText } = BETAFLIGHT_CLI
 
 export const isOsdSetting = (name: string) => name.startsWith('osd_') || name === 'vcd_video_system'

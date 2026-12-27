@@ -1,4 +1,6 @@
+import { isNote } from '../cli'
 import { loadAnalogFont } from '../font/analog'
+import { compareSettings } from '../osd/compareSettings'
 import type { Grid } from '../osd/display'
 import { layoutScopes } from '../osd/exportScopes'
 import { fitScreen } from '../osd/layout'
@@ -79,6 +81,11 @@ function describe(name: string, value: number) {
   return { name: ELEMENT_LABELS[id], value: parts.filter(Boolean).join(' · ') }
 }
 
+const INITIAL = BETAFLIGHT_FORMAT.parse('')
+
+const isUnused = (name: string, value: number) =>
+  elementOfName(name) ? unpackPosition(value).profiles.length === 0 : value === INITIAL.get(name)
+
 export function createModel(source: string): OsdModel {
   const texts = readTexts(source)
 
@@ -131,6 +138,7 @@ export function createModel(source: string): OsdModel {
     note: () =>
       'An element has the same place in all profiles. A profile only chooses which ones are on.',
     symbolsHint: 'Choose another font.',
+    isOsdSetting,
     exportScopes: (changes) => layoutScopes(changes, isOsdSetting),
     exportNote: () => null,
     describe,
@@ -140,6 +148,12 @@ export function createModel(source: string): OsdModel {
       text: 'Paste the text into the CLI tab of Betaflight Configurator. It saves and restarts at the end.',
       isPasted: true,
     },
+    compareDevice: (device, layout) =>
+      compareSettings(device, layout, {
+        isOsdSetting: (name) => isOsdSetting(name) && !isNote(name),
+        isUnused,
+        labelOf: (name, value) => describe(name, value).name,
+      }),
   }
 }
 

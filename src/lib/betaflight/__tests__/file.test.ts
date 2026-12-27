@@ -58,4 +58,6 @@ test('a new layout fits the goggles', () => {
   expect(created.goggles.chosen(placed)).toBe('hdzero')
   expect(created.elementOf(placed, 1, 'CROSSHAIRS')).toMatchObject({ x: 23, y: 8 })
   expect(created.elementOf(placed, 1, 'ITEM_TIMER_2')).toMatchObject({ x: 43, y: 2 })
+  // Usual builds of Betaflight have no settings for the grid.
+  expect(source).toContain('\n# osd_canvas_width = 50\n')
 })

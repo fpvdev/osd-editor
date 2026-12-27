@@ -3,6 +3,7 @@ import { fitScreen } from '../osd/layout'
 import type { OsdModel } from '../osd/model'
 
 import { ANALOG_FONTS, loadFont } from './analogFonts'
+import { compareOsd } from './device'
 import { ELEMENT_IDS, type ElementId } from './draw'
 import { fileGuide, isOsdParam, PARAM_FORMAT, parseParams } from './file'
 import {
@@ -101,10 +102,16 @@ const createModelFor = (elements: ElementId[], source: string): OsdModel => ({
   warnings: screenWarnings,
   note: nextVersionNote,
   symbolsHint: 'Change the symbols in Settings or choose another font.',
+  isOsdSetting: isOsdParam,
   exportScopes: (changes) => layoutScopes(changes, isOsdParam),
   exportNote: addedScreensNote,
   describe: (name, value) => ({ name, value: String(value) }),
   guide: fileGuide(source),
+  compareDevice: (device, layout) => {
+    const { changes, unsupported } = compareOsd(device, layout)
+
+    return { changes, unsupported: unsupported.map((id) => ELEMENT_LABELS[id]) }
+  },
 })
 
 export const createModel = (source: string) =>

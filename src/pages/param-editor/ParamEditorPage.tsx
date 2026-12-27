@@ -1,11 +1,11 @@
 import { Redirect } from 'wouter'
 
 import { PARAM_FILES_HINT, ParamFileError, ParamStart } from '@/components/ParamStart'
-import { useFlightController, type DeviceParams } from '@/hooks/useFlightController'
+import { useFlightController } from '@/hooks/useFlightController'
 import { openSource, useParamFiles } from '@/hooks/useParamFiles'
-import { toSource } from '@/lib/ardupilot/device'
 import { parseParams } from '@/lib/ardupilot/file'
 import { recentParams } from '@/lib/ardupilot/recent'
+import type { Reading } from '@/lib/device/reading'
 import { SECTIONS, startPath } from '@/lib/sections'
 
 import { ParamEditor } from './components/ParamEditor'
@@ -17,10 +17,8 @@ export function ParamEditorPage() {
   const files = useParamFiles({ path: SECTION.path, recent: recentParams, check: parseParams })
   const { opened, isEditorAddress } = files
 
-  const openDevice = ({ params, defaults, board }: DeviceParams) =>
-    files.show(
-      openSource(board ?? 'Flight controller', toSource(params), { isDevice: true, defaults }),
-    )
+  const openDevice = ({ source, defaults, board }: Reading) =>
+    files.show(openSource(board ?? 'Flight controller', source, { isDevice: true, defaults }))
 
   if (opened && isEditorAddress) {
     return (
@@ -50,6 +48,7 @@ export function ParamEditorPage() {
         files={files}
         recent={recentParams}
         device={device}
+        firmwares={['ardupilot']}
         onDevice={openDevice}
       />
     </div>

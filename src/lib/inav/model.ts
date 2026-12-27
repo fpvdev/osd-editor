@@ -1,4 +1,5 @@
 import { loadAnalogFont } from '../font/analog'
+import { compareSettings } from '../osd/compareSettings'
 import type { Grid } from '../osd/display'
 import { layoutScopes } from '../osd/exportScopes'
 import { fitScreen } from '../osd/layout'
@@ -73,6 +74,11 @@ function describe(name: string, value: number) {
   }
 }
 
+const INITIAL = INAV_FORMAT.parse('')
+
+const isUnused = (name: string, value: number) =>
+  readLayoutName(name) ? !unpackPosition(value).isEnabled : value === INITIAL.get(name)
+
 export function createModel(source: string): OsdModel {
   const texts = readTexts(source)
 
@@ -126,6 +132,7 @@ export function createModel(source: string): OsdModel {
     warnings: () => [],
     note: () => null,
     symbolsHint: 'Change the goggles or choose another font.',
+    isOsdSetting,
     exportScopes: (changes) => layoutScopes(changes, isOsdSetting),
     exportNote: () => null,
     describe,
@@ -135,6 +142,12 @@ export function createModel(source: string): OsdModel {
       text: 'Paste the text into the CLI tab of INAV Configurator. It saves and restarts at the end.',
       isPasted: true,
     },
+    compareDevice: (device, layout) =>
+      compareSettings(device, layout, {
+        isOsdSetting,
+        isUnused,
+        labelOf: (name, value) => describe(name, value).name,
+      }),
   }
 }
 

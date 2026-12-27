@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import type { ParamChange } from '@/lib/ardupilot/device'
+import type { ParamChange } from '@/lib/device/reading'
 
 /** Which changes are selected. All of them are, except those that are off by default. */
 export function useParamChoice(changes: ParamChange[], isOffByDefault: (name: string) => boolean) {

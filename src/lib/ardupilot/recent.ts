@@ -1,3 +1,4 @@
+import { firmwareName } from '../cli'
 import { startHistory, type History } from '../history'
 import { createRecent, type RecentItem } from '../recent'
 
@@ -27,9 +28,15 @@ interface StoredFile extends Omit<ParamFile, 'history'> {
 
 export interface RecentFile extends RecentItem {
   source: string
+  /** What was changed here. */
+  changes?: Params
 }
 
 type PackedFile = Omit<StoredFile, 'savedAt'>
+
+/** The numbers of ArduPilot parameters can change on their own, and a dump has only settings. */
+const hasSameValues = (a: string, b: string) =>
+  firmwareName(a) ? a === b : isSameReading(parseParams(a), parseParams(b))
 
 /** The flight controller was read again, and nothing was changed here or there. */
 const isRepeated = (stored: PackedFile, added: PackedFile) =>
@@ -37,7 +44,7 @@ const isRepeated = (stored: PackedFile, added: PackedFile) =>
   !stored.history &&
   !added.history &&
   stored.name === added.name &&
-  isSameReading(parseParams(stored.source), parseParams(added.source))
+  hasSameValues(stored.source, added.source)
 
 function createParamRecent(database: string, storeName: string) {
   const recent = createRecent<ParamFile, StoredFile, Omit<RecentFile, 'id'>>({
@@ -56,6 +63,7 @@ function createParamRecent(database: string, storeName: string) {
     toItem: ({ name, source, savedAt, isNew, history }) => ({
       name,
       source,
+      changes: history?.present,
       savedAt,
       isWork: isNew || history !== undefined,
     }),

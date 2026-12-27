@@ -1,19 +1,10 @@
+import type { ParamChange } from '../device/reading'
+
 import type { ParamDocs } from './docs'
 import { ELEMENT_IDS, type ElementId } from './draw'
 import { isOsdParam } from './file'
 import { param, type Params } from './params'
 import { adaptParams, isLatest } from './versions'
-
-export interface ParamChange {
-  name: string
-  from: number | undefined
-  to: number
-  /** The name in the other version of ArduPilot that the value comes from. */
-  origin?: string
-}
-
-export const toSource = (params: Iterable<[string, number]>) =>
-  [...params].map(([name, value]) => `${name},${value}\n`).join('')
 
 /** ArduPilot lists the other parameters of the OSD and of a screen only after these are on. */
 const switchOf = (name: string) => {

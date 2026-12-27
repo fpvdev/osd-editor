@@ -11,6 +11,9 @@ export const MESSAGE = {
   paramError: 345,
 }
 
+/** Who sends a heartbeat. */
+export const AUTOPILOT = { ardupilot: 3, none: 8 }
+
 /** The full length and the CRC seed of each message, from the MAVLink definitions. */
 const FORMATS = new Map([
   [MESSAGE.heartbeat, { length: 9, seed: 50 }],
@@ -145,4 +148,11 @@ export class FrameReader {
 
     return messages
   }
+}
+
+/** The autopilot of a heartbeat. Null for other messages, and for a gimbal or a radio. */
+export function readAutopilot({ id, payload }: Message) {
+  const autopilot = id === MESSAGE.heartbeat ? payload.getUint8(5) : AUTOPILOT.none
+
+  return autopilot === AUTOPILOT.none ? null : autopilot
 }

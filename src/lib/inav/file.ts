@@ -146,7 +146,7 @@ function initialValues() {
   return values
 }
 
-export const { format: INAV_FORMAT, valueText } = createCliFormat({
+export const INAV_CLI = createCliFormat({
   initial: initialValues(),
   choices: CHOICES,
   positions: {
@@ -163,5 +163,7 @@ export const { format: INAV_FORMAT, valueText } = createCliFormat({
     },
   },
 })
+
+export const { format: INAV_FORMAT, valueText } = INAV_CLI
 
 export const isOsdSetting = (name: string) => name.startsWith('osd_')

@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react'
 import { WriteDialog } from '@/components/WriteDialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { FlightControllerState } from '@/hooks/useFlightController'
-import { compareParams, needsRestart, type ParamChange } from '@/lib/ardupilot/device'
+import { compareParams, needsRestart } from '@/lib/ardupilot/device'
 import type { ParamDocs } from '@/lib/ardupilot/docs'
 import type { Params } from '@/lib/ardupilot/params'
+import type { ParamChange } from '@/lib/device/reading'
 
 import { useParamChoice } from '../hooks/useParamChoice'
 
@@ -64,6 +65,7 @@ export function ParamWriteDialog(props: ParamWriteDialogProps) {
   return (
     <WriteDialog
       device={device}
+      firmware="ardupilot"
       name={props.name}
       description="Only the selected parameters are written. The flight controller confirms each of them."
       changes={choice.picked}
@@ -73,7 +75,7 @@ export function ParamWriteDialog(props: ParamWriteDialogProps) {
           ? 'The flight controller has your changes.'
           : 'The flight controller has the same parameters.'
       }
-      isBackedUp={() => true}
+      backup={{ extension: 'param', text: ({ source }) => source }}
       needsRestart={(param) => needsRestart(param) || docs?.get(param)?.restart === true}
       skipped={rejected}
       onConfirmed={onConfirmed}

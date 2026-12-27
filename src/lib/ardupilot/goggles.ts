@@ -109,11 +109,15 @@ export const OUTPUT = { analog: 1, displayPort: 5 }
 export const hasOutput = (params: Params, output: number) =>
   ['OSD_TYPE', 'OSD_TYPE2'].some((name) => param(params, name) === output)
 
+const isAnalogLayout = (params: Params) => hasOutput(params, OUTPUT.analog)
+
 /** The parameters tell only the kind of the video, so the user chooses the goggles here. */
 export const GOGGLES_OPTIONS: GogglesOptions = {
   options: ALL_GOGGLES,
+  hiddenForNew: ['dji-uhd', 'any'],
   isAnalog,
-  isAnalogLayout: (params) => hasOutput(params, OUTPUT.analog),
+  isAnalogLayout,
   chosen: () => null,
+  summary: (params) => (isAnalogLayout(params) ? 'Analog' : 'HD'),
   choose: () => [],
 }

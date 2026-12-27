@@ -23,11 +23,12 @@ function useStoredGoggles({ options, isAnalog }: GogglesOptions) {
 /** The goggles for a new layout. */
 export function useNewGoggles(firmware: Firmware, goggles: GogglesOptions, initial: string) {
   const { hd, store } = useStoredGoggles(goggles)
-  const isKept = goggles.options.some(({ id }) => id === hd)
+  const options = goggles.options.filter(({ id }) => !goggles.hiddenForNew.includes(id))
+  const isKept = options.some(({ id }) => id === hd)
 
   const [chosen, setChosen] = useStoredChoice(
     firmware === 'ardupilot' ? 'new-goggles' : `new-goggles-${firmware}`,
-    goggles.options,
+    options,
     isKept ? hd : initial,
   )
 
@@ -39,7 +40,7 @@ export function useNewGoggles(firmware: Firmware, goggles: GogglesOptions, initi
     }
   }
 
-  return [chosen, choose] as const
+  return { options, chosen, choose }
 }
 
 /** The goggles that show the layout. They change together with its output. */

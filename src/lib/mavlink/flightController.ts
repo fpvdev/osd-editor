@@ -1,29 +1,10 @@
+import { ConnectionError, DISCONNECTED, pause, type Connection } from '../device/connection'
+import { toSource, type ParamChange, type Reading, type WriteFailure } from '../device/reading'
+
 import { FILE, FileParts, PART_LENGTH } from './fileParts'
-import { FrameReader, MESSAGE, writeFrame, type Message } from './frames'
+import { AUTOPILOT, FrameReader, MESSAGE, readAutopilot, writeFrame, type Message } from './frames'
 import { readParamFile, shorten } from './paramFile'
 
-/** The part of SerialPort from the Web Serial API that is used here. */
-export interface Port {
-  readable: ReadableStream<Uint8Array> | null
-  writable: WritableStream<Uint8Array> | null
-  open: (options: { baudRate: number; bufferSize?: number }) => Promise<void>
-  close: () => Promise<void>
-}
-
-export class ConnectionError extends Error {}
-
-export interface WriteFailure {
-  name: string
-  /** What the flight controller has now. Null when it does not answer. */
-  actual: number | null
-}
-
-/** USB ignores the speed, and radio modems mostly have the second one. */
-const BAUD_RATES = [115200, 57600]
-const BUFFER_SIZE = 32768
-
-const ARDUPILOT = 3
-const NO_AUTOPILOT = 8
 const ARMED = 0x80
 const COMMAND_REBOOT = 246
 const RESULT_ACCEPTED = 0
@@ -40,20 +21,12 @@ const PARTS_AT_ONCE = 4
 const FILE_TRIES = 3
 const FILE_SILENCE_MS = 1500
 
-const HEARTBEAT_MS = 3500
 const ANSWER_MS = 700
 const LOST_MS = 5000
 const SILENCE_MS = 1500
 const MAX_TRIES = 5
 const MAX_SILENCES = 10
 const MISSING_AT_ONCE = 20
-const RESTART_MS = 40000
-const RESTART_PAUSE_MS = 1500
-
-const DISCONNECTED = 'The flight controller is disconnected.'
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 const writeName = (payload: DataView, offset: number, name: string) => {
   for (let i = 0; i < name.length; i++) {
     payload.setUint8(offset + i, name.charCodeAt(i))
@@ -87,83 +60,62 @@ function readParam({ payload }: Message) {
 
 const isSame = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 1e-6
 
+const WRITES_AT_ONCE = 5
+
 /** Talks to ArduPilot over a serial port. It sends no heartbeats, so it starts no failsafe. */
 export class FlightController {
-  readonly port: Port
-  isArmed = false
+  readonly firmware = 'ardupilot'
+  readonly connection: Connection
+  private isArmed = false
   /** Comes while the parameters are read. */
-  board: string | null = null
-  isClosed = false
-  onClose: (() => void) | null = null
+  private board: string | null = null
   private system = 1
   private component = 1
   private sequence = 0
   private fileSequence = 0
   private heardAt = 0
-  private writer: WritableStreamDefaultWriter<Uint8Array> | null = null
-  private autopilot: number | null = null
-  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null
   private readonly listeners = new Set<(message: Message | null) => void>()
-  private readonly reading: Promise<void>
 
-  private constructor(port: Port) {
-    this.port = port
-    this.reading = this.read()
-  }
+  /** The heartbeat tells the address of the flight controller. */
+  constructor(connection: Connection, heartbeat: Message) {
+    const frames = new FrameReader()
 
-  static async connect(port: Port, signal?: AbortSignal): Promise<FlightController> {
-    for (const baudRate of BAUD_RATES) {
-      try {
-        await port.open({ baudRate, bufferSize: BUFFER_SIZE })
-      } catch {
-        throw new ConnectionError(
-          'The port is busy. Close Mission Planner, QGroundControl and other programs that use it.',
-        )
-      }
+    this.connection = connection
+    this.receive(heartbeat)
 
-      const controller = new FlightController(port)
-      const stop = () => void controller.close()
-
-      signal?.addEventListener('abort', stop)
-
-      try {
-        // Heartbeats of a gimbal or a radio do not count.
-        await controller.waitFor(() => controller.autopilot, HEARTBEAT_MS)
-
-        if (controller.autopilot === ARDUPILOT) {
-          return controller
-        }
-      } finally {
-        signal?.removeEventListener('abort', stop)
-      }
-
-      await controller.close()
-      signal?.throwIfAborted()
-
-      if (controller.autopilot !== null) {
-        throw new ConnectionError('This flight controller does not run ArduPilot.')
+    connection.onData = (data) => {
+      for (const message of frames.push(data)) {
+        this.receive(message)
       }
     }
 
-    throw new ConnectionError(
-      'There is no answer. If the flight controller shows two ports, try the other one.',
+    connection.onEnd = () => {
+      for (const listener of this.listeners) {
+        listener(null)
+      }
+    }
+  }
+
+  close() {
+    return this.connection.close()
+  }
+
+  async read(onProgress: (progress: number | null) => void): Promise<Reading> {
+    const { params, defaults } = await this.readParams((done, total) =>
+      onProgress(total ? done / total : 0),
     )
-  }
 
-  async close() {
-    if (this.isClosed) {
-      return
+    return {
+      firmware: 'ardupilot',
+      board: this.board,
+      source: toSource(params),
+      params,
+      defaults,
     }
-
-    this.end()
-    this.releaseWriter()
-    await this.reader?.cancel().catch(() => {})
-    await this.reading
-    await this.port.close().catch(() => {})
   }
 
   /** Reads all parameters, not only the ones of the OSD, so that they can be saved as a file. */
-  async readParams(onProgress: (done: number, total: number) => void) {
+  private async readParams(onProgress: (done: number, total: number) => void) {
     return (
       (await this.readFile(onProgress)) ?? {
         params: await this.readList(onProgress),
@@ -196,7 +148,7 @@ export class FlightController {
     } finally {
       this.listeners.delete(listen)
 
-      if (!this.isClosed) {
+      if (!this.connection.isClosed) {
         this.sendFile(FILE.close, 0, 0)
       }
     }
@@ -228,7 +180,7 @@ export class FlightController {
 
       while (!isAnswered() && performance.now() - parts.changedAt < FILE_SILENCE_MS) {
         await pause(50)
-        this.checkOpen()
+        this.connection.checkOpen()
         const { params, count } = readParamFile(parts.join())
 
         onProgress(params.size, count)
@@ -323,7 +275,7 @@ export class FlightController {
 
       while (total === 0 || seen.size < total) {
         await pause(100)
-        this.checkOpen()
+        this.connection.checkOpen()
         onProgress(seen.size, total)
 
         if (performance.now() - changedAt < SILENCE_MS) {
@@ -422,8 +374,43 @@ export class FlightController {
     return { name, actual }
   }
 
-  /** Restarts the flight controller and connects to it again. */
-  async restart(findPorts: () => Promise<Port[]>, signal?: AbortSignal): Promise<FlightController> {
+  /** Writes several parameters at once. When one of them fails for good, no new ones are started. */
+  async setParams(
+    changes: ParamChange[],
+    onDone: (change: ParamChange, failure: WriteFailure | null) => void,
+  ) {
+    const queue = [...changes]
+
+    const writeQueue = async () => {
+      for (let change = queue.shift(); change; change = queue.shift()) {
+        const failure = await this.setParam(change.name, change.to)
+
+        if (failure?.actual === null && change.from !== undefined) {
+          throw new ConnectionError(
+            'The flight controller does not confirm the changes. Try again.',
+          )
+        }
+
+        onDone(change, failure)
+      }
+    }
+
+    const stopAll = (cause: unknown) => {
+      queue.length = 0
+      throw cause
+    }
+
+    const writers = Array.from({ length: WRITES_AT_ONCE }, () => writeQueue().catch(stopAll))
+    const results = await Promise.allSettled(writers)
+    const failed = results.find((result) => result.status === 'rejected')
+
+    if (failed) {
+      throw failed.reason
+    }
+  }
+
+  /** Restarts the flight controller, which ends the connection. */
+  async restart() {
     const answer = this.waitFor((message) => {
       const isReboot =
         message.id === MESSAGE.commandAck && message.payload.getUint16(0, true) === COMMAND_REBOOT
@@ -446,23 +433,6 @@ export class FlightController {
     }
 
     await this.close()
-
-    const until = performance.now() + RESTART_MS
-
-    while (performance.now() < until) {
-      await pause(RESTART_PAUSE_MS)
-      signal?.throwIfAborted()
-
-      for (const port of await findPorts()) {
-        const controller = await FlightController.connect(port, signal).catch(() => null)
-
-        if (controller) {
-          return controller
-        }
-      }
-    }
-
-    throw new ConnectionError('The flight controller did not come back. Connect it again.')
   }
 
   private requestList() {
@@ -481,17 +451,8 @@ export class FlightController {
     })
   }
 
-  /** Does not wait: a port that takes no data must not stop everything. */
   private send(id: number, fill: (payload: DataView) => void) {
-    this.checkOpen()
-    this.writer ??= this.port.writable?.getWriter() ?? null
-    this.writer?.write(writeFrame(id, this.sequence++, fill)).catch(() => {})
-  }
-
-  private checkOpen() {
-    if (this.isClosed) {
-      throw new ConnectionError(DISCONNECTED)
-    }
+    this.connection.send(writeFrame(id, this.sequence++, fill))
   }
 
   /** Returns the first result that is not null, or null after the time is over. */
@@ -527,82 +488,10 @@ export class FlightController {
     })
   }
 
-  private releaseWriter() {
-    void this.writer?.abort().catch(() => {})
-    this.writer?.releaseLock()
-    this.writer = null
-  }
-
-  private end() {
-    if (this.isClosed) {
-      return
-    }
-
-    this.isClosed = true
-
-    for (const listener of this.listeners) {
-      listener(null)
-    }
-  }
-
-  private async read() {
-    const frames = new FrameReader()
-
-    // A new stream replaces the one that failed, until the port is gone.
-    while (this.port.readable && !this.isClosed) {
-      const hasEnded = await this.readStream(this.port.readable, frames)
-
-      if (hasEnded) {
-        break
-      }
-
-      await pause(10)
-    }
-
-    if (this.isClosed) {
-      return
-    }
-
-    this.end()
-    this.releaseWriter()
-    void this.port.close().catch(() => {})
-    this.onClose?.()
-  }
-
-  /** Returns false when the stream has failed. */
-  private async readStream(stream: ReadableStream<Uint8Array>, frames: FrameReader) {
-    this.reader = stream.getReader()
-
-    try {
-      let chunk = await this.reader.read()
-
-      while (!chunk.done) {
-        for (const message of frames.push(chunk.value)) {
-          this.receive(message)
-        }
-
-        chunk = await this.reader.read()
-      }
-
-      return true
-    } catch {
-      return false
-    } finally {
-      this.reader.releaseLock()
-    }
-  }
-
   private receive(message: Message) {
     this.heardAt = performance.now()
 
-    if (message.id === MESSAGE.heartbeat) {
-      const autopilot = message.payload.getUint8(5)
-
-      if (autopilot === NO_AUTOPILOT) {
-        return
-      }
-
-      this.autopilot = autopilot
+    if (readAutopilot(message) === AUTOPILOT.ardupilot) {
       this.system = message.system
       this.component = message.component
       this.isArmed = (message.payload.getUint8(6) & ARMED) !== 0

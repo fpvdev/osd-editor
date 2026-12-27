@@ -4,12 +4,17 @@ const SET = /^\s*set\s+(\w+)\s*=\s*(.*?)\s*$/i
 /** Commands of INAV that begin with the numbers of what they set. */
 const NUMBERED =
   /^\s*(osd_layout\s+\d+\s+\d+|(?:osd_custom_elements|temp_sensor)\s+\d+)\s+(.*?)\s*$/i
+/**
+ * The grid of HD goggles. They tell it to Betaflight themselves, and usual builds have no setting for
+ * it, so it is kept in a comment.
+ */
+const NOTE = /^#\s*(osd_canvas_\w+)\s*=\s*(\d+)\s*$/
 const FIRMWARE = /^#\s*(INAV|Betaflight)\b/i
 /** Everything after these lines would not be saved. */
 const END = /^\s*(#\s*save configuration|batch\s+end|save)\b/i
 
 function readLine(text: string) {
-  const set = SET.exec(text)
+  const set = SET.exec(text) ?? NOTE.exec(text)
 
   if (set) {
     return { name: set[1].toLowerCase(), value: set[2] }
@@ -20,12 +25,21 @@ function readLine(text: string) {
   return numbered && { name: numbered[1].toLowerCase().replace(/\s+/g, ' '), value: numbered[2] }
 }
 
-const writeLine = (name: string, value: string) =>
-  name.includes(' ') ? `${name} ${value}` : `set ${name} = ${value}`
+/** Whether the flight controller has no such setting. */
+export const isNote = (name: string) => name.startsWith('osd_canvas_')
+
+function writeLine(name: string, value: string) {
+  if (isNote(name)) {
+    return `# ${name} = ${value}`
+  }
+
+  return name.includes(' ') ? `${name} ${value}` : `set ${name} = ${value}`
+}
 
 const splitLines = (text: string) => text.split(/\r?\n/)
 
-const countCommands = (text: string) => splitLines(text).filter(readLine).length
+const countCommands = (text: string) =>
+  splitLines(text).filter((line) => readLine(line) && !NOTE.test(line)).length
 
 /** The name in the header of a dump. */
 export const firmwareName = (source: string) =>
@@ -116,8 +130,18 @@ interface CliFormatOptions {
   positions?: PositionFormat
 }
 
+export interface CliFormat {
+  format: ValueFormat
+  /** The value as the command line shows it. */
+  valueText: (name: string, value: number) => string
+  /** The command that changes a setting. */
+  command: (name: string, value: number) => string
+}
+
 /** Keeps the settings of a dump or a diff that the firmware is known to have. */
-export function createCliFormat({ initial, choices, positions }: CliFormatOptions) {
+export function createCliFormat(options: CliFormatOptions): CliFormat {
+  const { initial, choices, positions } = options
+
   const readValue = (name: string, text: string) => {
     if (positions?.isPosition(name)) {
       return positions.parse(text)
@@ -162,5 +186,7 @@ export function createCliFormat({ initial, choices, positions }: CliFormatOption
     count: countCommands,
   }
 
-  return { format, valueText }
+  const command = (name: string, value: number) => writeLine(name, valueText(name, value))
+
+  return { format, valueText, command }
 }

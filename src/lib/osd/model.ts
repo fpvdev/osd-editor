@@ -2,6 +2,7 @@ import type { GlyphSet } from '../font/types'
 import type { Firmware } from '../symbols'
 import type { Changes, FileGuide, ValueFormat, Values } from '../values'
 
+import type { DeviceDifferences } from './compareSettings'
 import type { CameraId, Display, DrawnElement, Grid } from './display'
 import type { ExportScope } from './exportScopes'
 import type { Measures } from './layout'
@@ -71,11 +72,15 @@ export interface AnalogFonts {
 
 export interface GogglesOptions {
   options: readonly Option[]
+  /** Modes that few people need. They can still be chosen in the editor. */
+  hiddenForNew: string[]
   isAnalog: (id: string) => boolean
   /** Whether the values are for analog video. */
   isAnalogLayout: (values: Values) => boolean
   /** The goggles in the values. Null when the firmware does not know them. */
   chosen: (values: Values) => string | null
+  /** Names the video of the values in a few words. */
+  summary: (values: Values) => string
   choose: (id: string) => Changes
 }
 
@@ -138,11 +143,14 @@ export interface OsdModel {
   note: (state: ScreenState) => string | null
   /** Where the font of the preview does not have the symbols of the values. */
   symbolsHint: string
+  isOsdSetting: (name: string) => boolean
   exportScopes: (changes: Values) => ExportScope[]
   exportNote: (base: Values, changes: Values) => string | null
   /** The name and the value of a change, as the user reads them. */
   describe: (name: string, value: number) => { name: string; value: string }
   guide: FileGuide
+  /** What a flight controller needs to get the layout. */
+  compareDevice: (device: Values, layout: Values) => DeviceDifferences
 }
 
 /** The grids that layouts are made for, the smallest first. */

@@ -86,6 +86,7 @@ function Sources({ device, onChoose }: SourcesProps) {
       </FileDrop>
       <DeviceReader
         device={device}
+        firmwares={['ardupilot']}
         onStart={() => setError(null)}
         onRead={({ params, board }) => onChoose({ name: board ?? 'Flight controller', params })}
       />
