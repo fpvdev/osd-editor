@@ -1,31 +1,32 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'wouter'
 
 import { EditableTitle } from '@/components/EditableTitle'
 import { Badge } from '@/components/ui/badge'
+import { HOME_PATH, startPath, type Section } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 
-const LINK =
-  'cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+const LINK_CLASS = 'rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
 interface AppHeaderProps {
-  section?: string
+  /** Missing on the page where a tool is chosen. */
+  section?: Section
+  /** The name of the open file. Missing outside the editors. */
   title?: string
   badge?: string
   onRename?: (title: string) => void
-  /** Makes the logo a button that leads to the choice of a tool. */
-  onHome?: () => void
-  /** Makes the name of the section a button that leads to its start page. */
-  onSection?: () => void
+  /** Called before a link leaves the page. The event can be prevented. */
+  onLeave?: (event: MouseEvent, path: string) => void
   /** Uses the whole width of the window. */
   isWide?: boolean
   children?: ReactNode
 }
 
 export function AppHeader(props: AppHeaderProps) {
-  const { section, title, badge, onRename, onHome, onSection, isWide, children } = props
+  const { section, title, badge, onRename, onLeave, isWide, children } = props
 
   useEffect(() => {
-    document.title = `${section ?? 'OSD Editor'} - FPVdev`
+    document.title = `${section?.label ?? 'OSD Editor'} - FPVdev`
   }, [section])
 
   const logo = (
@@ -49,31 +50,29 @@ export function AppHeader(props: AppHeaderProps) {
       <div
         className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6', !isWide && 'max-w-7xl')}
       >
-        {onHome ? (
-          <button
-            type="button"
-            aria-label="Choose another tool"
-            title="Choose another tool"
-            onClick={onHome}
-            className={cn('shrink-0', LINK)}
+        {section ? (
+          <Link
+            href={HOME_PATH}
+            aria-label="FPVdev, all tools"
+            title="All tools"
+            onClick={(event) => onLeave?.(event, HOME_PATH)}
+            className={cn('shrink-0', LINK_CLASS)}
           >
             {logo}
-          </button>
+          </Link>
         ) : (
           <div className="shrink-0">{logo}</div>
         )}
-        {section && onSection ? (
-          <button
-            type="button"
-            title="Back to the start page"
-            onClick={onSection}
-            className={cn(sectionClass, LINK, 'transition-colors hover:text-foreground')}
+        {section && title && (
+          <Link
+            href={startPath(section)}
+            onClick={(event) => onLeave?.(event, startPath(section))}
+            className={cn(sectionClass, LINK_CLASS, 'transition-colors hover:text-foreground')}
           >
-            {section}
-          </button>
-        ) : (
-          section && <span className={sectionClass}>{section}</span>
+            {section.label}
+          </Link>
         )}
+        {section && !title && <span className={sectionClass}>{section.label}</span>}
         {title && onRename && (
           <>
             <span aria-hidden className="hidden h-5 border-l xl:block" />

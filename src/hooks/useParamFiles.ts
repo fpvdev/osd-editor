@@ -24,15 +24,15 @@ export const openSource = (
 })
 
 interface ParamFilesOptions {
-  startPath: string
+  path: string
   recent: ParamRecent
   /** Throws when the parameters do not suit the tool. */
   check?: (params: Params) => void
 }
 
 /** The opened parameter file of a tool, its address and its place in the recent list. */
-export function useParamFiles({ startPath, recent, check }: ParamFilesOptions) {
-  const editorPath = `${startPath}/edit`
+export function useParamFiles({ path, recent, check }: ParamFilesOptions) {
+  const editorPath = `${path}/edit`
   const [location, navigate] = useLocation()
   const [opened, setOpened] = useState<(ParamFile & { id: number }) | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -66,10 +66,7 @@ export function useParamFiles({ startPath, recent, check }: ParamFilesOptions) {
         setOpened({ ...file, id })
       })
 
-      navigate(editorPath, {
-        replace: isReplaced,
-        state: { isFromStart: !isReplaced || Boolean(window.history.state?.isFromStart) },
-      })
+      navigate(editorPath, { replace: isReplaced })
     },
     [navigate, recent, editorPath],
   )
@@ -104,16 +101,6 @@ export function useParamFiles({ startPath, recent, check }: ParamFilesOptions) {
 
   useRequestedRecent((id) => void openRecent(id, true))
 
-  const goToStart = () => {
-    setError(null)
-
-    if (window.history.state?.isFromStart) {
-      window.history.back()
-    } else {
-      navigate(`${startPath}?`, { replace: true })
-    }
-  }
-
   useEffect(() => {
     const allowDrop = (event: DragEvent) => event.preventDefault()
 
@@ -145,8 +132,6 @@ export function useParamFiles({ startPath, recent, check }: ParamFilesOptions) {
     rename: (name: string) => setOpened((shown) => shown && { ...shown, name }),
     openFiles,
     openRecent: (id: string) => openRecent(id),
-    goToStart,
-    goHome: () => navigate('/?'),
   }
 }
 

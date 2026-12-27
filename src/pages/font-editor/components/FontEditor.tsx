@@ -1,5 +1,5 @@
 import { CopyIcon, DownloadIcon, ShapesIcon, TypeIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 
 import { AppHeader } from '@/components/AppHeader'
@@ -48,8 +48,8 @@ interface FontEditorProps extends FontDocument {
   saveState: SaveState
   onChange: (font: FontDocument) => void
   onRename: (name: string) => void
-  onHome: () => void
-  onSection: () => void
+  /** Called before a link of the header leaves the page. */
+  onLeave: (event: MouseEvent, path: string) => void
   /** Called with true while leaving the font would lose something. */
   onRiskChange: (isAtRisk: boolean) => void
 }
@@ -79,7 +79,7 @@ function useToolbarHeight() {
 }
 
 export function FontEditor(props: FontEditorProps) {
-  const { name, children, saveState, onChange, onRename, onHome, onSection, onRiskChange } = props
+  const { name, children, saveState, onChange, onRename, onLeave, onRiskChange } = props
   const { history, font, canUndo, canRedo, dispatch } = useFontHistory(props.history)
   // A created font has no file until it is exported.
   const [exported, setExported] = useState(font.format === 'new' ? null : font)
@@ -132,12 +132,11 @@ export function FontEditor(props: FontEditorProps) {
   return (
     <>
       <AppHeader
-        section={SECTIONS.font.label}
+        section={SECTIONS.font}
         title={name}
         badge={FORMAT_LABELS[font.format]}
         onRename={onRename}
-        onHome={onHome}
-        onSection={onSection}
+        onLeave={onLeave}
       >
         <UndoButtons canUndo={canUndo} canRedo={canRedo} onStep={(type) => dispatch({ type })} />
         <HeaderButton label="Typeface" icon={<TypeIcon />} onClick={() => setDialog('text')} />

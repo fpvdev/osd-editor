@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import type { DeviceParams, FlightControllerState } from '@/hooks/useFlightController'
 import type { ParamFiles } from '@/hooks/useParamFiles'
 import type { ParamRecent } from '@/lib/ardupilot/recent'
+import type { Section } from '@/lib/sections'
 
 export const PARAM_FILES = '.param,.params,.parm,.txt'
 export const PARAM_FILES_HINT = 'Saved by Mission Planner, QGroundControl or MAVProxy'
@@ -24,7 +25,7 @@ export function ParamFileError({ error }: { error: string }) {
 }
 
 interface ParamStartProps {
-  section: string
+  section: Section
   title: string
   description: string
   files: ParamFiles

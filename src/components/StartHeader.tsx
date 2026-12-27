@@ -1,25 +1,23 @@
 import { ExternalLinkIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useLocation } from 'wouter'
 
 import { AppHeader } from '@/components/AppHeader'
 import { GitHubIcon } from '@/components/GitHubIcon'
 import { Button } from '@/components/ui/button'
+import type { Section } from '@/lib/sections'
 
 const REPOSITORY = 'https://github.com/fpvdev/osd-editor'
 
 interface StartHeaderProps {
   /** Missing on the page where a tool is chosen. */
-  section?: string
+  section?: Section
   children?: ReactNode
 }
 
 /** The header of the pages outside the editors. */
 export function StartHeader({ section, children }: StartHeaderProps) {
-  const [, navigate] = useLocation()
-
   return (
-    <AppHeader section={section} onHome={section ? () => navigate('/?') : undefined}>
+    <AppHeader section={section}>
       {children}
       <Button variant="ghost" className="-mr-2 px-2 font-normal text-muted-foreground" asChild>
         <a

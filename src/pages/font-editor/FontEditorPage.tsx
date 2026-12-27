@@ -1,5 +1,5 @@
 import { CircleAlertIcon } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Redirect, useLocation } from 'wouter'
 
@@ -24,14 +24,14 @@ import { startHistory } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
 import { createAutosave, loadRecent, type FontDocument } from '@/lib/font/recent'
 import { FontError } from '@/lib/font/types'
-import { SECTIONS } from '@/lib/sections'
+import { SECTIONS, startPath } from '@/lib/sections'
 import { guessFirmware } from '@/lib/symbols'
 
 import { FontEditor, type SaveState } from './components/FontEditor'
 import { OpenFont } from './components/OpenFont'
 
-const { label, path: START_PATH } = SECTIONS.font
-const EDITOR_PATH = `${START_PATH}/edit`
+const START_PATH = startPath(SECTIONS.font)
+const EDITOR_PATH = `${SECTIONS.font.path}/edit`
 const URL_PARAM = 'url'
 
 const editorAddress = (url: string | null) =>
@@ -101,25 +101,19 @@ export function FontEditorPage() {
         setOpened({ id, url, ...document })
       })
 
-      navigate(editorAddress(url), {
-        replace,
-        state: { isFromStart: !replace || Boolean(window.history.state?.isFromStart) },
-      })
+      navigate(editorAddress(url), { replace })
     },
     [navigate],
   )
 
-  const goToStart = useCallback(() => {
-    setError(null)
-    setIsAtRisk(false)
-
-    if (window.history.state?.isFromStart) {
-      window.history.back()
-    } else {
-      navigate(`${START_PATH}?`, { replace: true })
-      setOpened(null)
-    }
-  }, [navigate])
+  const leaveTo = useCallback(
+    (path: string) => {
+      setError(null)
+      setIsAtRisk(false)
+      navigate(path)
+    },
+    [navigate],
+  )
 
   const confirmLeave = useCallback(
     (proceed: () => void) => {
@@ -228,9 +222,18 @@ export function FontEditorPage() {
       return
     }
 
-    navigate(editorAddress(opened.url), { state: { isFromStart: true } })
-    setLeave({ proceed: goToStart })
-  }, [opened, isAtRisk, isEditorAddress, navigate, goToStart])
+    navigate(editorAddress(opened.url))
+    setLeave({ proceed: () => leaveTo(START_PATH) })
+  }, [opened, isAtRisk, isEditorAddress, navigate, leaveTo])
+
+  const handleLeave = (event: MouseEvent, path: string) => {
+    if (isAtRisk) {
+      event.preventDefault()
+      setLeave({ proceed: () => leaveTo(path) })
+    } else {
+      setError(null)
+    }
+  }
 
   const notice = error && (
     <Alert variant="destructive" className="mx-auto mb-6 max-w-xl">
@@ -251,16 +254,15 @@ export function FontEditorPage() {
           saveState={saveState}
           onChange={save}
           onRename={(name) => setOpened({ ...opened, name })}
-          onHome={() => confirmLeave(() => navigate('/?'))}
-          onSection={() => confirmLeave(goToStart)}
+          onLeave={handleLeave}
           onRiskChange={setIsAtRisk}
         >
           {notice}
         </FontEditor>
       ) : (
         <>
-          {isEditorAddress && <Redirect to={loading ? START_PATH : `${START_PATH}?`} replace />}
-          <StartHeader section={label}>
+          {isEditorAddress && <Redirect to={loading ? SECTIONS.font.path : START_PATH} replace />}
+          <StartHeader section={SECTIONS.font}>
             {loading && <Spinner aria-label="Loading font" />}
           </StartHeader>
           <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6">

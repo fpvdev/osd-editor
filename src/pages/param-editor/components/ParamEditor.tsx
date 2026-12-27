@@ -36,12 +36,12 @@ interface ParamEditorProps {
   children?: ReactNode
   onChange: (file: ParamFile) => void
   onRename: (name: string) => void
-  onHome: () => void
-  onSection: () => void
+  /** Called before a link of the header leaves the page. */
+  onLeave: () => void
 }
 
 export function ParamEditor(props: ParamEditorProps) {
-  const { file, device, isSaveFailed, children, onChange, onRename, onHome, onSection } = props
+  const { file, device, isSaveFailed, children, onChange, onRename, onLeave } = props
   const { name, isNew, isDevice, defaults } = file
   const edited = useParamChanges(file)
   const { source, base, params, changes, history, apply, revert } = edited
@@ -81,12 +81,11 @@ export function ParamEditor(props: ParamEditorProps) {
   return (
     <div className="flex h-svh flex-col">
       <AppHeader
-        section={SECTIONS.params.label}
+        section={SECTIONS.params}
         title={name}
         badge={`${base.size} parameters`}
         onRename={onRename}
-        onHome={onHome}
-        onSection={onSection}
+        onLeave={onLeave}
         isWide
       >
         <UndoButtons canUndo={edited.canUndo} canRedo={edited.canRedo} onStep={edited.step} />

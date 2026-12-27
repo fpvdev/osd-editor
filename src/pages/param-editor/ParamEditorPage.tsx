@@ -5,15 +5,15 @@ import { useFlightController, type DeviceParams } from '@/hooks/useFlightControl
 import { openSource, useParamFiles } from '@/hooks/useParamFiles'
 import { toSource } from '@/lib/ardupilot/device'
 import { recentParams } from '@/lib/ardupilot/recent'
-import { SECTIONS } from '@/lib/sections'
+import { SECTIONS, startPath } from '@/lib/sections'
 
 import { ParamEditor } from './components/ParamEditor'
 
-const { label, path } = SECTIONS.params
+const SECTION = SECTIONS.params
 
 export function ParamEditorPage() {
   const device = useFlightController()
-  const files = useParamFiles({ startPath: path, recent: recentParams })
+  const files = useParamFiles({ path: SECTION.path, recent: recentParams })
   const { opened, isEditorAddress } = files
 
   const openDevice = ({ params, defaults, board }: DeviceParams) =>
@@ -30,8 +30,7 @@ export function ParamEditorPage() {
         isSaveFailed={files.isSaveFailed}
         onChange={files.save}
         onRename={files.rename}
-        onHome={files.goHome}
-        onSection={files.goToStart}
+        onLeave={() => files.setError(null)}
       >
         {files.error && <ParamFileError error={files.error} />}
       </ParamEditor>
@@ -40,9 +39,9 @@ export function ParamEditorPage() {
 
   return (
     <div className="min-h-svh">
-      {isEditorAddress && <Redirect to={`${path}?`} replace />}
+      {isEditorAddress && <Redirect to={startPath(SECTION)} replace />}
       <ParamStart
-        section={label}
+        section={SECTION}
         title="Edit ArduPilot parameters"
         description="Find any parameter by its name or description, compare files and flight controllers, and write only what you changed. Files stay in your browser."
         files={files}

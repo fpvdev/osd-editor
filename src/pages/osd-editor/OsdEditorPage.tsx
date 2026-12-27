@@ -12,12 +12,12 @@ import { displayOf, FALLBACK_DISPLAY, GOGGLES } from '@/lib/ardupilot/goggles'
 import { createSource } from '@/lib/ardupilot/layout'
 import type { Params } from '@/lib/ardupilot/params'
 import { recentLayouts } from '@/lib/ardupilot/recent'
-import { SECTIONS } from '@/lib/sections'
+import { SECTIONS, startPath } from '@/lib/sections'
 
 import { ScreenEditor } from './components/ScreenEditor'
 import { useStoredChoice } from './hooks/useStoredChoice'
 
-const { label, path } = SECTIONS.ardupilot
+const SECTION = SECTIONS.ardupilot
 
 /** The usual choice for HD goggles. All of them show 50 × 18 or more with it. */
 const NEW_RESOLUTION = 1
@@ -25,7 +25,7 @@ const NEW_RESOLUTION = 1
 export function OsdEditorPage() {
   const [goggles, setGoggles] = useStoredChoice('goggles', GOGGLES, 'dji')
   const device = useFlightController()
-  const files = useParamFiles({ startPath: path, recent: recentLayouts, check: checkScreens })
+  const files = useParamFiles({ path: SECTION.path, recent: recentLayouts, check: checkScreens })
   const { opened, isEditorAddress } = files
 
   const openDevice = ({ params, board }: DeviceParams) => {
@@ -58,8 +58,7 @@ export function OsdEditorPage() {
           isSaveFailed={files.isSaveFailed}
           onChange={files.save}
           onRename={files.rename}
-          onHome={files.goHome}
-          onSection={files.goToStart}
+          onLeave={() => files.setError(null)}
         >
           {files.error && <ParamFileError error={files.error} />}
         </ScreenEditor>
@@ -69,9 +68,9 @@ export function OsdEditorPage() {
 
   return (
     <div className="min-h-svh">
-      {isEditorAddress && <Redirect to={`${path}?`} replace />}
+      {isEditorAddress && <Redirect to={startPath(SECTION)} replace />}
       <ParamStart
-        section={label}
+        section={SECTION}
         title="Edit ArduPilot OSD screens"
         description="See the screens exactly as ArduPilot draws them in HD goggles and arrange them with the mouse. Files stay in your browser."
         files={files}

@@ -52,12 +52,12 @@ interface ScreenEditorProps {
   children?: ReactNode
   onChange: (layout: ParamFile) => void
   onRename: (name: string) => void
-  onHome: () => void
-  onSection: () => void
+  /** Called before a link of the header leaves the page. */
+  onLeave: () => void
 }
 
 export function ScreenEditor(props: ScreenEditorProps) {
-  const { layout, device, isSaveFailed, children, onChange, onRename, onHome, onSection } = props
+  const { layout, device, isSaveFailed, children, onChange, onRename, onLeave } = props
   const { name, source, isNew, isDevice } = layout
   const { base, params, changes, history, apply, step, canUndo, canRedo } = useParamChanges(layout)
   const { isAtRisk, markExported } = useUnsavedWarning(isSaveFailed, history)
@@ -95,12 +95,11 @@ export function ScreenEditor(props: ScreenEditorProps) {
   return (
     <>
       <AppHeader
-        section={SECTIONS.ardupilot.label}
+        section={SECTIONS.ardupilot}
         title={name}
         badge={gridLabel(display)}
         onRename={onRename}
-        onHome={onHome}
-        onSection={onSection}
+        onLeave={onLeave}
         isWide
       >
         <UndoButtons canUndo={canUndo} canRedo={canRedo} onStep={step} />

@@ -18,4 +18,5 @@ export function useHashRoute(): ReturnType<typeof useHashLocation> {
   return [useSyncExternalStore(subscribe, currentPath), navigate]
 }
 
-useHashRoute.hrefs = (href: string) => `#${href}`
+/** Links open without the query of the page, as after a click. */
+useHashRoute.hrefs = (href: string) => `./#${href.replace(/\?$/, '')}`
