@@ -17,7 +17,7 @@ export default function App() {
         <Route path={`${SECTIONS.font.path}/*?`}>
           <FontEditorPage />
         </Route>
-        <Route path={`${SECTIONS.ardupilot.path}/*?`}>
+        <Route path={`${SECTIONS.osd.path}/*?`}>
           <OsdEditorPage />
         </Route>
         <Route path={`${SECTIONS.params.path}/*?`}>
@@ -25,6 +25,9 @@ export default function App() {
         </Route>
         <Route path="/">
           {() => (hasSharedFont() ? <Redirect to={SECTIONS.font.path} replace /> : <StartPage />)}
+        </Route>
+        <Route path="/ardupilot/*?">
+          <Redirect to={SECTIONS.osd.path} replace />
         </Route>
         <Route>
           <Redirect to="/" replace />

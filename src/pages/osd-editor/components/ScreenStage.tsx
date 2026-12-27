@@ -1,10 +1,8 @@
 import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
-import type { ElementId } from '@/lib/ardupilot/draw'
-import { ELEMENT_LABELS } from '@/lib/ardupilot/labels'
-import type { Measures } from '@/lib/ardupilot/layout'
 import { PICTURE, type Area, type Display } from '@/lib/osd/display'
+import type { Measures } from '@/lib/osd/layout'
 import { cn, IS_MAC } from '@/lib/utils'
 
 /** HDZero spreads texts of 30 columns over 50. */
@@ -16,8 +14,8 @@ interface Point {
 }
 
 type Gesture =
-  | { kind: 'move'; start: Point; hit: ElementId; hasMoved: boolean }
-  | { kind: 'select'; start: Point; end: Point; initial: Set<ElementId> }
+  | { kind: 'move'; start: Point; hit: string; hasMoved: boolean }
+  | { kind: 'select'; start: Point; end: Point; initial: Set<string> }
 
 const boxStyle = ({ left, top, cellWidth, cellHeight }: Display, area: Area) => ({
   left: `${((left + area.x * cellWidth) / PICTURE.width) * 100}%`,
@@ -77,9 +75,11 @@ interface ScreenStageProps {
   display: Display
   hasGrid: boolean
   hasCenter: boolean
+  /** Names of the elements. */
+  labels: Record<string, string>
   measures: Measures
-  selection: Set<ElementId>
-  onSelect: (selection: Set<ElementId>) => void
+  selection: Set<string>
+  onSelect: (selection: Set<string>) => void
   /** Called with the distance in cells while the selected elements are dragged. */
   onDrag: (step: [number, number]) => void
   onDrop: () => void
@@ -91,10 +91,10 @@ interface ScreenStageProps {
 
 /** Lets the elements be selected and dragged over the picture. */
 export function ScreenStage(props: ScreenStageProps) {
-  const { display, hasGrid, hasCenter, measures, selection, menu, children } = props
+  const { display, hasGrid, hasCenter, labels, measures, selection, menu, children } = props
   const { onSelect, onDrag, onDrop, onCancel } = props
   const gesture = useRef<Gesture | null>(null)
-  const [hovered, setHovered] = useState<ElementId | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
   const [frame, setFrame] = useState<Area | null>(null)
 
   /** In cells of the display, with fractions. */
@@ -111,7 +111,7 @@ export function ScreenStage(props: ScreenStageProps) {
 
   /** The smallest element is on top, so that the horizon does not cover the others. */
   const elementAt = ({ x, y }: Point) => {
-    let found: { id: ElementId; size: number } | null = null
+    let found: { id: string; size: number } | null = null
 
     for (const [id, { shown }] of measures) {
       if (!shown) {
@@ -145,7 +145,7 @@ export function ScreenStage(props: ScreenStageProps) {
     const isAdding = event.shiftKey || event.metaKey || event.ctrlKey
 
     if (!hit) {
-      const initial = isAdding ? selection : new Set<ElementId>()
+      const initial = isAdding ? selection : new Set<string>()
 
       gesture.current = { kind: 'select', start: point, end: point, initial }
       onSelect(initial)
@@ -283,11 +283,11 @@ export function ScreenStage(props: ScreenStageProps) {
           {children}
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
             <Guides display={display} hasGrid={hasGrid} hasCenter={hasCenter} />
-            {[...measures].map(([id, { shown, overlaps }]) => {
+            {[...measures].map(([id, { shown, isEmpty, overlaps }]) => {
               const isSelected = selection.has(id)
               const isNamed = id === hovered || (isSelected && selection.size === 1)
 
-              if (!shown || (!isNamed && !isSelected && overlaps.size === 0)) {
+              if (!shown || (!isNamed && !isSelected && !isEmpty && overlaps.size === 0)) {
                 return null
               }
 
@@ -299,6 +299,7 @@ export function ScreenStage(props: ScreenStageProps) {
                     isSelected && 'border-primary bg-primary/10',
                     !isSelected && overlaps.size > 0 && 'border-dashed border-destructive',
                     !isSelected && overlaps.size === 0 && 'border-white/70',
+                    isEmpty && 'border-dashed',
                   )}
                   style={boxStyle(display, shown)}
                 >
@@ -310,7 +311,7 @@ export function ScreenStage(props: ScreenStageProps) {
                         shown.x > display.columns / 2 ? 'right-0' : 'left-0',
                       )}
                     >
-                      {ELEMENT_LABELS[id]}
+                      {labels[id]}
                     </span>
                   )}
                 </div>

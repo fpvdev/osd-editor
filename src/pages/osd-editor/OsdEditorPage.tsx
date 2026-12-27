@@ -1,31 +1,22 @@
-import { PlusIcon } from 'lucide-react'
 import { Redirect } from 'wouter'
 
-import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { ParamFileError, ParamStart } from '@/components/ParamStart'
-import { Button } from '@/components/ui/button'
 import { useFlightController, type DeviceParams } from '@/hooks/useFlightController'
 import { openSource, useParamFiles } from '@/hooks/useParamFiles'
 import { toSource } from '@/lib/ardupilot/device'
 import { checkScreens } from '@/lib/ardupilot/file'
-import { ALL_GOGGLES, displayOf, FALLBACK_DISPLAY, isAnalog } from '@/lib/ardupilot/goggles'
-import { createSource } from '@/lib/ardupilot/layout'
-import type { Params } from '@/lib/ardupilot/params'
 import { recentLayouts } from '@/lib/ardupilot/recent'
+import { checkLayout } from '@/lib/osd/firmwares'
 import { SECTIONS, startPath } from '@/lib/sections'
 
+import { NewLayout } from './components/NewLayout'
 import { ScreenEditor } from './components/ScreenEditor'
-import { useNewGoggles } from './hooks/useGoggles'
 
-const SECTION = SECTIONS.ardupilot
-
-/** The usual choice for HD goggles. All of them show 50 × 18 or more with it. */
-const HD_RESOLUTION = 1
+const SECTION = SECTIONS.osd
 
 export function OsdEditorPage() {
-  const [goggles, setGoggles] = useNewGoggles()
   const device = useFlightController()
-  const files = useParamFiles({ path: SECTION.path, recent: recentLayouts, check: checkScreens })
+  const files = useParamFiles({ path: SECTION.path, recent: recentLayouts, check: checkLayout })
   const { opened, isEditorAddress } = files
 
   const openDevice = ({ params, board }: DeviceParams) => {
@@ -39,15 +30,6 @@ export function OsdEditorPage() {
           : 'The firmware of this flight controller has no OSD.',
       )
     }
-  }
-
-  const create = () => {
-    const resolution = isAnalog(goggles) ? 0 : HD_RESOLUTION
-    const params: Params = new Map([['OSD1_TXT_RES', resolution]])
-    const display = displayOf(goggles, params, 1, 'wide') ?? FALLBACK_DISPLAY
-
-    setGoggles(goggles)
-    files.show(openSource('New layout', createSource(display, resolution), { isNew: true }))
   }
 
   if (opened && isEditorAddress) {
@@ -73,28 +55,18 @@ export function OsdEditorPage() {
       {isEditorAddress && <Redirect to={startPath(SECTION)} replace />}
       <ParamStart
         section={SECTION}
-        title="Edit ArduPilot OSD screens"
-        description="See the screens exactly as ArduPilot draws them in HD and analog goggles and arrange them with the mouse. Files stay in your browser."
+        title="Arrange your OSD"
+        description="See the screens exactly as ArduPilot and INAV draw them in HD and analog goggles and arrange them with the mouse. Files stay in your browser."
+        fileLabel="Choose a file or drop it here"
+        fileHint="Parameters of ArduPilot, or a dump or diff from the CLI of INAV"
         files={files}
         recent={recentLayouts}
         device={device}
         onDevice={openDevice}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
-          <p className="text-sm text-muted-foreground">No file to start from?</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <ChoiceSelect
-              label="Goggles"
-              options={ALL_GOGGLES}
-              value={goggles}
-              onChange={setGoggles}
-            />
-            <Button onClick={create}>
-              <PlusIcon />
-              Create a layout
-            </Button>
-          </div>
-        </div>
+        <NewLayout
+          onCreate={(source) => files.show(openSource('New layout', source, { isNew: true }))}
+        />
       </ParamStart>
     </div>
   )

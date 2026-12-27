@@ -4,10 +4,10 @@ import { useLocation } from 'wouter'
 
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
 import { isDialogOpen } from '@/hooks/useUndoKeys'
-import { ParamsError, parseParams } from '@/lib/ardupilot/file'
-import type { Params } from '@/lib/ardupilot/params'
+import { ParamsError } from '@/lib/ardupilot/file'
 import type { ParamFile, ParamRecent } from '@/lib/ardupilot/recent'
 import { startHistory } from '@/lib/history'
+import type { Values } from '@/lib/values'
 
 const UNREADABLE = 'The browser could not read it.'
 
@@ -20,14 +20,14 @@ export const openSource = (
   source,
   isNew: false,
   ...options,
-  history: startHistory<Params>(new Map()),
+  history: startHistory<Values>(new Map()),
 })
 
 interface ParamFilesOptions {
   path: string
   recent: ParamRecent
-  /** Throws when the parameters do not suit the tool. */
-  check?: (params: Params) => void
+  /** Throws when the file does not suit the tool. */
+  check: (source: string) => void
 }
 
 /** The opened parameter file of a tool, its address and its place in the recent list. */
@@ -80,7 +80,7 @@ export function useParamFiles({ path, recent, check }: ParamFilesOptions) {
       try {
         const source = await file.text()
 
-        check?.(parseParams(source))
+        check(source)
         show(openSource(file.name, source))
       } catch (cause) {
         setError(cause instanceof ParamsError ? cause.message : UNREADABLE)

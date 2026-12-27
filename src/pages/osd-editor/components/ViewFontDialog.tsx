@@ -53,7 +53,7 @@ export function ViewFontDialog({ current, onChoose, onClose }: ViewFontDialogPro
           <DialogTitle>Font of the preview</DialogTitle>
           <DialogDescription>
             Choose the font from your goggles to see the screens with it. It does not change the
-            parameters.
+            layout.
           </DialogDescription>
         </DialogHeader>
         {error && <p className="text-destructive">{error}</p>}

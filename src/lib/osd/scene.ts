@@ -1,5 +1,8 @@
 import { PICTURE, type Cell, type Display } from './display'
 
+/** Seconds of the flight where the elements show how large they become. */
+export const SAMPLE_TIMES = Array.from({ length: 16 }, (_, i) => i * 4.3)
+
 /** Where the artificial horizon of a firmware is, in cells and radians. */
 export interface Horizon {
   x: number

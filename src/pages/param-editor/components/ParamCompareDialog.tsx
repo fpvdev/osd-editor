@@ -15,13 +15,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import type { FlightControllerState } from '@/hooks/useFlightController'
-import type { Changes } from '@/hooks/useParamChanges'
 import { compareParams } from '@/lib/ardupilot/device'
 import type { ParamDocs } from '@/lib/ardupilot/docs'
 import { ParamsError, parseParams } from '@/lib/ardupilot/file'
 import type { Params } from '@/lib/ardupilot/params'
 import { recentParams } from '@/lib/ardupilot/recent'
 import { adaptParams } from '@/lib/ardupilot/versions'
+import type { Changes } from '@/lib/values'
 
 import { useParamChoice } from '../hooks/useParamChoice'
 

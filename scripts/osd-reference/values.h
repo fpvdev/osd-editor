@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static struct { char name[64], text[96]; } values[384];
+static struct { char name[64], text[96]; } values[640];
 static int valueCount;
 
 static void readValue(const char *line) {

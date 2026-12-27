@@ -10,14 +10,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { canConnect, type FlightControllerState } from '@/hooks/useFlightController'
 import { useParamChanges } from '@/hooks/useParamChanges'
 import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
-import { loadFont } from '@/lib/ardupilot/analogFonts'
-import { osdScopes } from '@/lib/ardupilot/exportScopes'
-import { displayOf, FALLBACK_DISPLAY, gridLabel, symbolSet } from '@/lib/ardupilot/goggles'
-import { availableElements } from '@/lib/ardupilot/layout'
-import { param, SCREENS, type Params } from '@/lib/ardupilot/params'
 import type { ParamFile } from '@/lib/ardupilot/recent'
-import { createScene } from '@/lib/ardupilot/scene'
-import { nextVersionNote, screenWarnings } from '@/lib/ardupilot/screenNotices'
+import { createModel } from '@/lib/osd/firmwares'
+import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
+import { gridLabel } from '@/lib/osd/model'
+import { screenWarnings } from '@/lib/osd/warnings'
 import { SECTIONS } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 
@@ -44,8 +41,6 @@ const PICTURE_WIDTH = 'lg:[--picture:max(28rem,(100svh-12.125rem)*16/9)]'
 const NOT_SAVED =
   'The browser did not let the app save this layout. Export it before you close the page.'
 
-const isScreenOn = (params: Params, screen: number) => param(params, `OSD${screen}_ENABLE`) !== 0
-
 type OpenDialog = 'font' | 'settings' | 'device' | 'export'
 
 interface ScreenEditorProps {
@@ -63,33 +58,38 @@ interface ScreenEditorProps {
 export function ScreenEditor(props: ScreenEditorProps) {
   const { layout, device, isSaveFailed, children, onChange, onRename, onLeave } = props
   const { name, source, isNew, isDevice } = layout
-  const { base, params, changes, history, apply, step, canUndo, canRedo } = useParamChanges(layout)
+  const model = useMemo(() => createModel(source), [source])
+  const edited = useParamChanges(layout, model.format)
+  const { base, params: values, changes, history, apply, step, canUndo, canRedo } = edited
   const { isAtRisk, markExported } = useUnsavedWarning(isSaveFailed, history)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
 
-  const [screen, setScreen] = useState(
-    () => SCREENS.find((number) => isScreenOn(params, number)) ?? SCREENS[0],
-  )
+  const [screen, setScreen] = useState(() => {
+    const { id } =
+      model.screens.find((item) => model.isScreenOn(values, item.id)) ?? model.screens[0]
 
-  const view = useScreenView(params)
-  const viewFont = useViewFont(symbolSet(params))
-  const analogFont = useAnalogFont(param(params, 'OSD_FONT'), loadFont)
+    return id
+  })
+
+  const view = useScreenView(model.goggles, values, apply)
+  const viewFont = useViewFont(model.symbolSet(values), model.firmware)
+  const selectedFont = model.analogFonts.selected(values)
+  const analogFont = useAnalogFont(selectedFont, model.analogFonts.load, model.firmware)
   const font = view.isAnalog ? analogFont.font : viewFont.font
 
   const supported = useMemo(
-    () => displayOf(view.goggles, params, screen, view.camera),
-    [view.goggles, params, screen, view.camera],
+    () => model.displayOf(view.goggles, values, screen, view.camera),
+    [model, view.goggles, values, screen, view.camera],
   )
 
   const display = supported ?? FALLBACK_DISPLAY
-
-  const available = useMemo(() => availableElements(base), [base])
-  const elements = useElements({ params, screen, display, apply })
-  const { measures, shownParams, shownMeasures, selection } = elements
+  const target = { model, values, screen, display }
+  const elements = useElements(target, apply)
+  const { measures, shownValues, shownMeasures, selection } = elements
 
   const scene = useMemo(
-    () => createScene(shownParams, screen, view.scene, display),
-    [shownParams, screen, view.scene, display],
+    () => model.createScene(shownValues, screen, view.scene, display),
+    [model, shownValues, screen, view.scene, display],
   )
 
   useElementKeys(elements)
@@ -100,25 +100,23 @@ export function ScreenEditor(props: ScreenEditorProps) {
   )
 
   const screenState = {
-    params,
+    values,
     screen,
     measures,
     isSupported: supported !== null,
     isAnalog: view.isAnalog,
   }
 
-  const warnings = screenWarnings(screenState, viewFont.firmware)
+  const warnings = screenWarnings(model, screenState, viewFont.firmware)
 
-  const addedScreens = SCREENS.filter(
-    (number) => changes.get(`OSD${number}_ENABLE`) && !base.get(`OSD${number}_ENABLE`),
-  )
-
+  const screenLabel = model.screens.find(({ id }) => id === screen)!.label
+  const exportNote = model.exportNote(base, changes)
   const closeDialog = () => setDialog(null)
 
   return (
     <>
       <AppHeader
-        section={SECTIONS.ardupilot}
+        section={SECTIONS.osd}
         title={name}
         badge={gridLabel(display)}
         onRename={onRename}
@@ -132,7 +130,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
           icon={<Settings2Icon />}
           onClick={() => setDialog('settings')}
         />
-        {canConnect() && (
+        {model.firmware === 'ardupilot' && canConnect() && (
           <HeaderButton label="Write" icon={<UsbIcon />} onClick={() => setDialog('device')} />
         )}
         <HeaderButton
@@ -151,16 +149,16 @@ export function ScreenEditor(props: ScreenEditorProps) {
       >
         {children}
         <ScreenToolbar
+          screens={model.screens}
           screen={screen}
-          isOn={(number) => isScreenOn(params, number)}
+          goggles={model.goggles.options}
+          isOn={(id) => model.isScreenOn(values, id)}
           view={view}
           onScreenChange={setScreen}
         >
           <ScreenOptions
-            params={params}
-            screen={screen}
+            target={target}
             measures={measures}
-            grid={display.visible}
             isAnalog={view.isAnalog}
             onApply={apply}
           />
@@ -173,6 +171,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 display={display}
                 hasGrid={view.hasGrid}
                 hasCenter={view.hasCenter}
+                labels={model.labels}
                 measures={shownMeasures}
                 selection={selection}
                 onSelect={elements.select}
@@ -185,7 +184,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
                   <OsdCanvas
                     font={font}
                     scene={scene}
-                    label={`OSD screen ${screen}`}
+                    label={`OSD, ${screenLabel.toLowerCase()}`}
                     camera={view.camera}
                     isPlaying={view.isPlaying}
                   />
@@ -196,29 +195,25 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 )}
               </ScreenStage>
             </div>
-            {!isScreenOn(params, screen) && (
+            {!model.isScreenOn(values, screen) && (
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <p className="text-muted-foreground">Screen {screen} is off.</p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => apply([[`OSD${screen}_ENABLE`, 1]])}
-                >
+                <p className="text-muted-foreground">{screenLabel} is off.</p>
+                <Button variant="secondary" size="sm" onClick={() => apply(model.turnOn(screen))}>
                   Turn on
                 </Button>
               </div>
             )}
             <ScreenNotes
               warnings={isAtRisk ? [NOT_SAVED, ...warnings] : warnings}
-              note={nextVersionNote(screenState)}
+              note={model.note(screenState)}
             />
           </div>
 
           <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-8.625rem)] lg:flex-col [&>*]:lg:h-full">
             <ElementPanel
-              params={shownParams}
+              model={model}
+              values={shownValues}
               screen={screen}
-              elements={available}
               measures={shownMeasures}
               selection={selection}
               onSelect={elements.select}
@@ -233,9 +228,10 @@ export function ScreenEditor(props: ScreenEditorProps) {
 
       {dialog === 'font' && view.isAnalog && (
         <AnalogFontDialog
+          fonts={model.analogFonts}
           font={analogFont}
-          selected={param(params, 'OSD_FONT')}
-          onSelect={(id) => apply([['OSD_FONT', id]])}
+          selected={selectedFont}
+          onSelect={(id) => apply(model.analogFonts.select(id))}
           onClose={closeDialog}
         />
       )}
@@ -244,8 +240,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
       )}
       {dialog === 'settings' && (
         <OsdSettingsDialog
-          params={params}
-          isAnalog={view.isAnalog}
+          settings={model.settings(values, view.isAnalog)}
           onApply={apply}
           onClose={closeDialog}
         />
@@ -254,7 +249,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
         <FlightControllerDialog
           device={device}
           name={name}
-          layout={params}
+          layout={values}
           onWritten={markExported}
           onClose={closeDialog}
         />
@@ -265,17 +260,14 @@ export function ScreenEditor(props: ScreenEditorProps) {
           source={source}
           base={base}
           changes={changes}
-          scopes={osdScopes(changes)}
+          scopes={model.exportScopes(changes)}
+          format={model.format}
+          guide={model.guide}
+          describe={model.describe}
           onExported={markExported}
           onClose={closeDialog}
         >
-          {addedScreens.length > 0 && (
-            <p className="text-pretty text-muted-foreground">
-              Screen {addedScreens.join(', ')} was off, and the flight controller shows the
-              parameters of its elements only after it is on. Write the file, refresh the parameters
-              and write the file again.
-            </p>
-          )}
+          {exportNote && <p className="text-pretty text-muted-foreground">{exportNote}</p>}
         </ParamsExportDialog>
       )}
     </>

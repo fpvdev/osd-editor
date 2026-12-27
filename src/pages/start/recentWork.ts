@@ -12,7 +12,7 @@ const LISTS: Record<
   { list: () => Promise<RecentItem[]>; remove: (id: string) => Promise<void> }
 > = {
   font: { list: listRecent, remove: removeRecent },
-  ardupilot: recentLayouts,
+  osd: recentLayouts,
   params: recentParams,
 }
 

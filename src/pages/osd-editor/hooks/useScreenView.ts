@@ -1,23 +1,27 @@
 import { useState } from 'react'
 
 import { usePlaying } from '@/hooks/usePlaying'
-import { isAnalog } from '@/lib/ardupilot/goggles'
-import type { Params } from '@/lib/ardupilot/params'
 import { CAMERAS } from '@/lib/osd/display'
+import type { GogglesOptions } from '@/lib/osd/model'
 import type { SceneId } from '@/lib/osd/scenes'
+import type { Changes, Values } from '@/lib/values'
 
 import { useLayoutGoggles } from './useGoggles'
 import { useStoredChoice, useStoredText } from './useStoredChoice'
 
-/** How the preview looks. It does not change the layout. */
-export function useScreenView(params: Params) {
+/** How the preview looks. */
+export function useScreenView(
+  gogglesOptions: GogglesOptions,
+  values: Values,
+  apply: (changes: Changes) => void,
+) {
   const [scene, setScene] = useState<SceneId>('flight')
-  const [goggles, setGoggles] = useLayoutGoggles(params)
+  const [goggles, setGoggles] = useLayoutGoggles(gogglesOptions, values, apply)
   const [camera, setCamera] = useStoredChoice('camera', CAMERAS, 'wide')
   const [analogCamera, setAnalogCamera] = useStoredChoice('analog-camera', CAMERAS, 'standard')
   const [grid, setGrid] = useStoredText('grid')
   const [center, setCenter] = useStoredText('center')
-  const isShownAnalog = isAnalog(goggles)
+  const isAnalog = gogglesOptions.isAnalog(goggles)
 
   return {
     ...usePlaying(),
@@ -25,9 +29,9 @@ export function useScreenView(params: Params) {
     setScene,
     goggles,
     setGoggles,
-    isAnalog: isShownAnalog,
-    camera: isShownAnalog ? analogCamera : camera,
-    setCamera: isShownAnalog ? setAnalogCamera : setCamera,
+    isAnalog,
+    camera: isAnalog ? analogCamera : camera,
+    setCamera: isAnalog ? setAnalogCamera : setCamera,
     hasGrid: grid !== null,
     showGrid: (isShown: boolean) => setGrid(isShown ? 'shown' : null),
     hasCenter: center !== null,

@@ -1,35 +1,70 @@
 import { placeGlyphs, type Display } from '../osd/display'
 import type { Layout } from '../osd/firmware'
-import type { Scene } from '../osd/scene'
-import type { SceneId } from '../osd/scenes'
+import { SAMPLE_TIMES, type Scene } from '../osd/scene'
+import { SCENES, type SceneId } from '../osd/scenes'
 
+import { translateSymbols } from './betaflightSymbols'
 import type { ElementId } from './elements'
-import { readingsAt } from './flight'
+import { readingsAt, widestReadings } from './flight'
 import { createMemory, crosshairPosition } from './hud'
+import type { Readings } from './readings'
 import { drawOsd } from './screen'
 import type { Settings } from './settings'
 
 const BLINK_PERIOD = 1
+const ANALOG_BLINK_PERIODS = { pal: 0.32, ntsc: 0.27 }
 const HORIZON_ROWS = 4.5
 
+type DrawArguments = Parameters<typeof drawOsd> extends [unknown, ...infer Rest] ? Rest : never
+
+const drawTranslated = (layout: Layout<ElementId, Settings>, ...rest: DrawArguments) =>
+  translateSymbols(drawOsd(layout, ...rest), layout.settings)
+
+/** Everything that the elements can show, with the largest values that a flight can have. */
+export function* drawSamples(
+  layout: Layout<ElementId, Settings>,
+  display: Display,
+  known: Partial<Readings>,
+) {
+  const { settings } = layout
+  const widest = { ...widestReadings(settings), ...known }
+
+  yield drawTranslated(layout, widest, display, createMemory(), false)
+
+  for (const { id } of SCENES) {
+    const memory = createMemory()
+
+    for (const time of SAMPLE_TIMES) {
+      const readings = { ...readingsAt(time, id, settings), ...known }
+
+      yield drawTranslated(layout, readings, display, memory, false)
+    }
+  }
+}
+
+/** The known readings go before those of the sample flight. */
 export function createScene(
   layout: Layout<ElementId, Settings>,
   sceneId: SceneId,
   display: Display,
+  known: Partial<Readings> = {},
 ): Scene {
   const { settings } = layout
   const { x, y } = crosshairPosition(display, settings)
 
   return {
     display,
-    blinkPeriod: BLINK_PERIOD,
+    blinkPeriod: display.video ? ANALOG_BLINK_PERIODS[display.video] : BLINK_PERIOD,
     start: () => {
       const memory = createMemory()
 
       return (time, isBlinkHidden) => {
-        const readings = readingsAt(time, sceneId, settings)
+        const readings = { ...readingsAt(time, sceneId, settings), ...known }
 
-        return placeGlyphs(drawOsd(layout, readings, display, memory, isBlinkHidden), display)
+        return placeGlyphs(
+          drawTranslated(layout, readings, display, memory, isBlinkHidden),
+          display,
+        )
       }
     },
     horizonAt: (time) => {

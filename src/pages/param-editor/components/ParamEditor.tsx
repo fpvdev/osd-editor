@@ -8,6 +8,7 @@ import { canConnect, type FlightControllerState } from '@/hooks/useFlightControl
 import { useParamChanges } from '@/hooks/useParamChanges'
 import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
 import { paramScopes } from '@/lib/ardupilot/exportScopes'
+import { fileGuide, PARAM_FORMAT } from '@/lib/ardupilot/file'
 import type { ParamRow } from '@/lib/ardupilot/paramRows'
 import type { ParamFile } from '@/lib/ardupilot/recent'
 import { SECTIONS } from '@/lib/sections'
@@ -43,7 +44,7 @@ interface ParamEditorProps {
 export function ParamEditor(props: ParamEditorProps) {
   const { file, device, isSaveFailed, children, onChange, onRename, onLeave } = props
   const { name, isNew, isDevice, defaults } = file
-  const edited = useParamChanges(file)
+  const edited = useParamChanges(file, PARAM_FORMAT)
   const { source, base, params, changes, history, apply, revert } = edited
   const { docs, isFailed: isDocsFailed } = useParamDocs(base)
   const { isAtRisk, markExported } = useUnsavedWarning(isSaveFailed && changes.size > 0, history)
@@ -176,6 +177,8 @@ export function ParamEditor(props: ParamEditorProps) {
           base={base}
           changes={changes}
           scopes={paramScopes(changes, defaults && customNames(table.rows))}
+          format={PARAM_FORMAT}
+          guide={fileGuide(source)}
           onExported={markExported}
           onClose={closeDialog}
         />

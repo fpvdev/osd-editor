@@ -1,4 +1,4 @@
-import type { History } from '../history'
+import type { FileGuide, ValueFormat } from '../values'
 
 import { paramType, type Params } from './params'
 
@@ -65,7 +65,7 @@ function readLine(text: string): Line | null {
 
 const splitLines = (text: string) => text.split(/\r?\n/)
 
-export const countParams = (text: string) => splitLines(text).filter(readLine).length
+const countParams = (text: string) => splitLines(text).filter(readLine).length
 
 /** Reads the files of Mission Planner, QGroundControl and MAVProxy. */
 export function parseParams(text: string): Params {
@@ -98,40 +98,10 @@ export function checkScreens(params: Params) {
   )
 }
 
-export const isQGroundControl = (source: string) =>
+const isQGroundControl = (source: string) =>
   splitLines(source).some((line) => QGROUNDCONTROL_LINE.test(line))
 
 export const isOsdParam = (name: string) => name.startsWith('OSD') || name === 'MSP_OPTIONS'
-
-/** Makes the written values a part of the source. The history keeps the same steps. */
-export function acceptChanges(source: string, history: History<Params>, written: Params) {
-  const base = parseParams(source)
-
-  const rebase = (changes: Params): Params => {
-    const next = new Map(changes)
-
-    for (const [name, value] of written) {
-      const before = changes.get(name) ?? base.get(name)
-
-      if (before === undefined || before === value) {
-        next.delete(name)
-      } else {
-        next.set(name, before)
-      }
-    }
-
-    return next
-  }
-
-  return {
-    source: writeParams(source, written),
-    history: {
-      past: history.past.map(rebase),
-      present: rebase(history.present),
-      future: history.future.map(rebase),
-    },
-  }
-}
 
 /**
  * Writes the changes into the text of the opened file, so that the rest of it stays the same.
@@ -180,4 +150,21 @@ export function writeParams(
   )
 
   return lines.join(source.includes('\r\n') ? '\r\n' : '\n')
+}
+
+export const PARAM_FORMAT: ValueFormat = {
+  parse: parseParams,
+  write: writeParams,
+  count: countParams,
+}
+
+export function fileGuide(source: string): FileGuide {
+  const isQgc = isQGroundControl(source)
+
+  return {
+    extension: isQgc ? 'params' : 'param',
+    unit: 'parameter',
+    text: `Load the file in ${isQgc ? 'QGroundControl' : 'Mission Planner or MAVProxy'} to write it.`,
+    isPasted: false,
+  }
 }

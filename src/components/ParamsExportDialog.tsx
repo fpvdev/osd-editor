@@ -1,4 +1,4 @@
-import { DownloadIcon } from 'lucide-react'
+import { CheckIcon, CopyIcon, DownloadIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { ChangeList } from '@/components/ChangeList'
@@ -12,17 +12,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { ExportScope } from '@/lib/ardupilot/exportScopes'
-import { countParams, isQGroundControl, writeParams } from '@/lib/ardupilot/file'
-import type { Params } from '@/lib/ardupilot/params'
 import { cleanName, download } from '@/lib/export'
+import type { ExportScope } from '@/lib/osd/exportScopes'
+import type { FileGuide, ValueFormat, Values } from '@/lib/values'
+
+const plain = (name: string, value: number) => ({ name, value: String(value) })
 
 interface ParamsExportDialogProps {
   name: string
   source: string
-  base: Params
-  changes: Params
+  base: Values
+  changes: Values
   scopes: ExportScope[]
+  format: ValueFormat
+  guide: FileGuide
+  /** Makes a change readable. */
+  describe?: (name: string, value: number) => { name: string; value: string }
   /** Shown under the list of changes. */
   children?: ReactNode
   onExported: () => void
@@ -30,37 +35,58 @@ interface ParamsExportDialogProps {
 }
 
 export function ParamsExportDialog(props: ParamsExportDialogProps) {
-  const { name, source, base, changes, scopes, children, onExported, onClose } = props
+  const { name, source, base, changes, scopes, format, guide, children } = props
+  const { describe = plain, onExported, onClose } = props
+  const { extension, unit, isPasted } = guide
+  const [isCopied, setIsCopied] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [scopeId, setScopeId] = useState(scopes[0].id)
 
   const files = useMemo(
     () =>
       scopes.map((scope) => {
-        const text = writeParams(source, changes, scope.filter)
+        const text = format.write(source, changes, scope.filter)
 
-        return { ...scope, text, count: countParams(text) }
+        return { ...scope, text, count: format.count(text) }
       }),
-    [source, changes, scopes],
+    [format, source, changes, scopes],
   )
 
   const file = files.find(({ id }) => id === scopeId) ?? files[0]
-  const isQgc = useMemo(() => isQGroundControl(source), [source])
-  const fileName = `${cleanName(name)}.${isQgc ? 'params' : 'param'}`
-  const listed = [...changes].map(([param, to]) => ({ name: param, from: base.get(param), to }))
+  const fileName = `${cleanName(name)}.${extension}`
+
+  const listed = [...changes].map(([changed, to]) => {
+    const from = base.get(changed)
+    const { name: label, value } = describe(changed, to)
+
+    return {
+      name: label,
+      from: from === undefined ? undefined : describe(changed, from).value,
+      to: value,
+    }
+  })
 
   const save = () => {
     download(new TextEncoder().encode(file.text), fileName, 'text/plain')
     onExported()
   }
 
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(file.text)
+      setIsCopied(true)
+      onExported()
+    } catch {
+      setError('Could not copy. Download the file and copy the text from it.')
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Export parameters</DialogTitle>
-          <DialogDescription>
-            Load the file in {isQgc ? 'QGroundControl' : 'Mission Planner or MAVProxy'} to write it.
-          </DialogDescription>
+          <DialogTitle>Export {unit}s</DialogTitle>
+          <DialogDescription>{guide.text}</DialogDescription>
         </DialogHeader>
 
         <div className="-mx-4 min-h-0 space-y-4 overflow-y-auto px-4 py-1">
@@ -70,11 +96,14 @@ export function ParamsExportDialog(props: ParamsExportDialogProps) {
               id,
               label,
               note,
-              value: `${count} ${count === 1 ? 'parameter' : 'parameters'}`,
+              value: `${count} ${count === 1 ? unit : `${unit}s`}`,
               isDisabled: count === 0,
             }))}
             selected={file.id}
-            onSelect={setScopeId}
+            onSelect={(id) => {
+              setScopeId(id)
+              setIsCopied(false)
+            }}
           />
 
           {listed.length > 0 && (
@@ -83,6 +112,7 @@ export function ParamsExportDialog(props: ParamsExportDialogProps) {
             </div>
           )}
           {children}
+          {error && <p className="text-destructive">{error}</p>}
         </div>
 
         <DialogFooter className="sm:items-center">
@@ -92,10 +122,20 @@ export function ParamsExportDialog(props: ParamsExportDialogProps) {
           <Button variant="outline" onClick={onClose} className="max-sm:hidden">
             Close
           </Button>
-          <Button disabled={file.count === 0} onClick={save}>
+          <Button
+            variant={isPasted ? 'outline' : 'default'}
+            disabled={file.count === 0}
+            onClick={save}
+          >
             <DownloadIcon />
             Download
           </Button>
+          {isPasted && (
+            <Button disabled={file.count === 0} onClick={() => void copy()}>
+              {isCopied ? <CheckIcon /> : <CopyIcon />}
+              {isCopied ? 'Copied' : 'Copy'}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

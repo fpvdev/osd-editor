@@ -1,6 +1,10 @@
-import type { ParamChange } from '@/lib/ardupilot/device'
+interface ListedChange {
+  name: string
+  from: number | string | undefined
+  to: number | string
+}
 
-export function ChangeList({ changes }: { changes: ParamChange[] }) {
+export function ChangeList({ changes }: { changes: ListedChange[] }) {
   return (
     <div className="flex min-h-0 flex-col gap-2">
       <h3 className="font-medium">

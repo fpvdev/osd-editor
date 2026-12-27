@@ -1,61 +1,70 @@
 import { useState } from 'react'
 
-import {
-  ALL_GOGGLES,
-  ANALOG_GOGGLES,
-  GOGGLES,
-  hasOutput,
-  isAnalog,
-  OUTPUT,
-  type GogglesId,
-} from '@/lib/ardupilot/goggles'
-import type { Params } from '@/lib/ardupilot/params'
+import type { LayoutFirmware } from '@/lib/osd/firmwares'
+import type { GogglesOptions } from '@/lib/osd/model'
+import type { Changes, Values } from '@/lib/values'
 
 import { useStoredChoice } from './useStoredChoice'
 
+/** Used when the values do not tell for which goggles they are. */
+const HD_GOGGLES = 'dji'
+const ANALOG_GOGGLES = 'pal'
+
 /** A layout is for HD goggles or for analog video, so both choices are kept. */
-function useStoredGoggles() {
-  const [hd, setHd] = useStoredChoice('goggles', GOGGLES, 'dji')
-  const [analog, setAnalog] = useStoredChoice('video', ANALOG_GOGGLES, 'pal')
+function useStoredGoggles({ options, isAnalog }: GogglesOptions) {
+  const hdOptions = options.filter(({ id }) => !isAnalog(id))
+  const analogOptions = options.filter(({ id }) => isAnalog(id))
+  const [hd, setHd] = useStoredChoice('goggles', hdOptions, HD_GOGGLES)
+  const [analog, setAnalog] = useStoredChoice('video', analogOptions, ANALOG_GOGGLES)
 
-  const store = (id: GogglesId) => {
-    if (isAnalog(id)) {
-      setAnalog(id)
-    } else {
-      setHd(id)
-    }
-  }
-
-  return { hd, analog, store }
+  return { hd, analog, store: (id: string) => (isAnalog(id) ? setAnalog(id) : setHd(id)) }
 }
 
 /** The goggles for a new layout. */
-export function useNewGoggles() {
-  const { hd, store } = useStoredGoggles()
-  const [goggles, setGoggles] = useStoredChoice('new-goggles', ALL_GOGGLES, hd)
+export function useNewGoggles(firmware: LayoutFirmware, goggles: GogglesOptions, initial: string) {
+  const { hd, store } = useStoredGoggles(goggles)
+  const isKept = goggles.options.some(({ id }) => id === hd)
 
-  const choose = (id: GogglesId) => {
-    setGoggles(id)
-    store(id)
+  const [chosen, setChosen] = useStoredChoice(
+    firmware === 'ardupilot' ? 'new-goggles' : `new-goggles-${firmware}`,
+    goggles.options,
+    isKept ? hd : initial,
+  )
+
+  const choose = (id: string) => {
+    setChosen(id)
+
+    if (isKept) {
+      store(id)
+    }
   }
 
-  return [goggles, choose] as const
+  return [chosen, choose] as const
 }
 
 /** The goggles that show the layout. They change together with its output. */
-export function useLayoutGoggles(params: Params) {
-  const { hd, analog, store } = useStoredGoggles()
-  const isLayoutAnalog = hasOutput(params, OUTPUT.analog)
+export function useLayoutGoggles(
+  goggles: GogglesOptions,
+  values: Values,
+  apply: (changes: Changes) => void,
+) {
+  const { hd, analog, store } = useStoredGoggles(goggles)
+  const isLayoutAnalog = goggles.isAnalogLayout(values)
   const [previous, setPrevious] = useState(isLayoutAnalog)
   const [isShownAnalog, setIsShownAnalog] = useState(isLayoutAnalog)
+  const inValues = goggles.chosen(values)
 
   if (previous !== isLayoutAnalog) {
     setPrevious(isLayoutAnalog)
     setIsShownAnalog(isLayoutAnalog)
   }
 
-  const choose = (id: GogglesId) => {
-    setIsShownAnalog(isAnalog(id))
+  if (inValues !== null) {
+    return [inValues, (id: string) => apply(goggles.choose(id))] as const
+  }
+
+  const choose = (id: string) => {
+    setIsShownAnalog(goggles.isAnalog(id))
     store(id)
   }
 

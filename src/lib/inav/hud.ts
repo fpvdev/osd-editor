@@ -5,7 +5,7 @@
 import type { Grid } from '../osd/display'
 import { clamp, type Part } from '../osd/firmware'
 
-import { formatNumber, symbol, toDistance, toHeadingAngle, toSignedAngle } from './format'
+import { cardinal, formatNumber, symbol, toDistance, toHeadingAngle, toSignedAngle } from './format'
 import type { Readings } from './readings'
 import type { Settings, SidebarScroll } from './settings'
 
@@ -55,12 +55,20 @@ const HORIZON_HALF_HEIGHT = 4
 const HORIZONTAL_SYMBOLS = 9
 const VERTICAL_SYMBOLS = 6
 const CELL_RATIO = 12 / 18.46
+/** INAV takes every screen of this size for PAL. */
+const PAL = { columns: 30, rows: 16, cellRatio: 12 / 15 }
+
+const isPal = ({ columns, rows }: Grid) => columns === PAL.columns && rows === PAL.rows
 
 export function drawHorizon(
-  { roll, pitch }: Readings,
+  readings: Readings,
   settings: Settings,
   { isBlank, ...grid }: Screen,
 ): Part[] {
+  const { isRollReversed, isTiltCompensated, cameraTilt } = settings
+  const roll = isRollReversed ? -readings.roll : readings.roll
+  const pitch = readings.pitch - (isTiltCompensated ? cameraTilt * 10 : 0)
+  const cellRatio = isPal(grid) ? PAL.cellRatio : CELL_RATIO
   const center = crosshairPosition(grid, settings)
   const angle = toRadians(roll / 10)
   const isInverted = abs(roll) > 900
@@ -79,7 +87,7 @@ export function drawHorizon(
 
   if (abs(ky) < abs(kx)) {
     for (let dx = -HORIZON_HALF_WIDTH; dx <= HORIZON_HALF_WIDTH; dx++) {
-      const position = CELL_RATIO * dx * (ky / kx) + offset + 0.49
+      const position = cellRatio * dx * (ky / kx) + offset + 0.49
       const dy = floor(position)
       const step = HORIZONTAL_SYMBOLS - 1 - trunc((position - dy) * HORIZONTAL_SYMBOLS)
 
@@ -92,7 +100,7 @@ export function drawHorizon(
   }
 
   for (let dy = -HORIZON_HALF_HEIGHT; dy <= HORIZON_HALF_HEIGHT; dy++) {
-    const position = (dy / CELL_RATIO - offset) * (kx / ky) + 0.5
+    const position = (dy / cellRatio - offset) * (kx / ky) + 0.5
     const dx = floor(position)
 
     if (abs(dx) <= HORIZON_HALF_WIDTH) {
@@ -140,8 +148,10 @@ export function drawSidebars(
   grid: Grid,
   memory: Memory,
 ): Part[] {
-  const { leftSidebar, rightSidebar, sidebarHeight, hasSidebarArrows } = settings
+  const { leftSidebar, rightSidebar, sidebarHeight, sidebarOffset, hasSidebarArrows } = settings
   const { x, y } = crosshairPosition(grid, settings)
+  const left = max(x - SIDEBAR_X - sidebarOffset, 0)
+  const right = min(x + SIDEBAR_X + sidebarOffset, grid.columns - 1)
 
   if (readings.time - memory.time > SIDEBAR_DELAY) {
     memory.time = readings.time
@@ -149,7 +159,12 @@ export function drawSidebars(
     memory.right = updateSidebar(memory.right, trunc(SCROLLS[rightSidebar].valueOf(readings)))
   }
 
-  const side = (column: number, kind: SidebarScroll, { direction }: Sidebar): Part[] => {
+  const side = (
+    column: number,
+    arrowColumn: number,
+    kind: SidebarScroll,
+    { direction }: Sidebar,
+  ): Part[] => {
     const text = scroll(kind, readings)
     const rows = sidebarHeight > 0 ? sidebarHeight * 2 + 1 : 0
     const ladder = Array.from({ length: rows }, (_, i) => ({
@@ -167,17 +182,17 @@ export function drawSidebars(
     const down = isMoving && direction < 0 ? symbol('AH_DECORATION_DOWN') : ' '
 
     return [
-      { x: column, y: y - sidebarHeight - 1, text: up },
-      { x: column, y: y + sidebarHeight + 1, text: down },
+      { x: arrowColumn, y: y - sidebarHeight - 1, text: up },
+      { x: arrowColumn, y: y + sidebarHeight + 1, text: down },
       ...ladder,
     ]
   }
 
   return [
-    ...side(x - SIDEBAR_X, leftSidebar, memory.left),
-    ...side(x + SIDEBAR_X, rightSidebar, memory.right),
-    { x: x - SIDEBAR_X + 1, y, text: symbol('AH_RIGHT') },
-    { x: x + SIDEBAR_X - 1, y, text: symbol('AH_LEFT') },
+    ...side(left, x - SIDEBAR_X, leftSidebar, memory.left),
+    ...side(right, x + SIDEBAR_X, rightSidebar, memory.right),
+    { x: left + 1, y, text: symbol('AH_RIGHT') },
+    { x: right - 1, y, text: symbol('AH_LEFT') },
   ]
 }
 
@@ -262,7 +277,6 @@ interface Point {
   index?: number
 }
 
-const MARGIN = 3
 const HUD_HALF_WIDTH = 15
 const SECONDS_PER_VALUE = 3
 
@@ -273,11 +287,11 @@ function drawPoint(
   settings: Settings,
   { columns, rows, isBlank }: Screen,
 ): Part[] {
-  const { cameraWidth, cameraHeight, cameraTilt, units } = settings
+  const { cameraWidth, cameraHeight, cameraTilt, hudMarginX, hudMarginY } = settings
   const center = crosshairPosition({ columns, rows }, settings)
   const error = toSignedAngle(trunc(point.direction + r.panOffset - r.yaw / 10))
-  const [minX, maxX] = [MARGIN + 2, columns - MARGIN - 3]
-  const [minY, maxY] = [MARGIN, rows - MARGIN - 2]
+  const [minX, maxX] = [hudMarginX + 2, columns - hudMarginX - 3]
+  const [minY, maxY] = [hudMarginY, rows - hudMarginY - 2]
   const half = trunc(cameraWidth / 2)
 
   const scaledX = sin(toRadians(error)) / sin(toRadians(half))
@@ -308,7 +322,7 @@ function drawPoint(
     }
 
     if (point.kind === 'peer') {
-      put(2, 0, symbol('HUD_CARDINAL', trunc((error + 180) / 30) % 12))
+      put(2, 0, cardinal(error, settings))
     } else {
       const side = error > 0 ? 'R' : 'L'
       const level = 3 - clamp(trunc((180 - abs(error)) / 45), 0, 2)
@@ -331,12 +345,13 @@ function drawPoint(
     put(1, 0, String((point.number ?? 0) % 10))
   }
 
-  put(-1, 1, pointValue(point, r, units))
+  put(-1, 1, pointValue(point, r, settings))
 
   return parts
 }
 
-function pointValue({ kind, altitude, distance }: Point, r: Readings, units: Settings['units']) {
+function pointValue({ kind, altitude, distance }: Point, r: Readings, settings: Settings) {
+  const { units } = settings
   const length = kind === 'peer' ? 4 : 3
   const isAltitude =
     kind !== 'home' && trunc(r.time / 1000) % (SECONDS_PER_VALUE * 2) < SECONDS_PER_VALUE
@@ -344,7 +359,7 @@ function pointValue({ kind, altitude, distance }: Point, r: Readings, units: Set
   if (!isAltitude) {
     const { value, scale } = toDistance(distance * 100, units)
 
-    return formatNumber(value, { length, scale, scaledDecimals: length }).text
+    return formatNumber(value, { length, scale, scaledDecimals: length }, settings).text
   }
 
   const isMetric = units === 'metric' || units === 'metric-mph'
@@ -358,9 +373,6 @@ function pointValue({ kind, altitude, distance }: Point, r: Readings, units: Set
           .padStart(3)
           .slice(1)
 }
-
-/** Meters. */
-const PEER_RANGE = { min: 3, max: 4000 }
 
 export function drawHud(r: Readings, settings: Settings, screen: Screen): Part[] {
   const { x, y } = crosshairPosition(screen, settings)
@@ -387,7 +399,7 @@ export function drawHud(r: Readings, settings: Settings, screen: Screen): Part[]
   }
 
   r.peers.slice(0, settings.hudPeers).forEach((peer, i) => {
-    if (peer.distance >= PEER_RANGE.min && peer.distance <= PEER_RANGE.max) {
+    if (peer.distance >= settings.hudPeerMin && peer.distance <= settings.hudPeerMax) {
       points.push({ kind: 'peer', text: String.fromCharCode(65 + i), ...peer })
     }
   })
@@ -495,14 +507,16 @@ export function drawMap(
 
 const arrowAt = (degrees: number) => symbol('ARROW_UP', trunc((toHeadingAngle(degrees) * 2) / 45))
 
-export function drawMapScale({ units }: Settings, { mapScale }: Memory) {
+export function drawMapScale(settings: Settings, { mapScale }: Memory) {
+  const { units } = settings
+
   if (mapScale === 0) {
     return `${symbol('SCALE')}----`
   }
 
   if (units === 'metric' || units === 'metric-mph') {
     const format = { length: 3, scale: 1000, scaledDecimals: 2 }
-    const { text, isScaled } = formatNumber(mapScale * 100, format)
+    const { text, isScaled } = formatNumber(mapScale * 100, format, settings)
 
     return symbol('SCALE') + text + symbol(isScaled ? 'KM' : 'M')
   }
@@ -512,7 +526,7 @@ export function drawMapScale({ units }: Settings, { mapScale }: Memory) {
 
   return (
     symbol('SCALE') +
-    formatNumber(value, { length: 3, decimals: 2 }).text +
+    formatNumber(value, { length: 3, decimals: 2 }, settings).text +
     symbol(isAviation ? 'NM' : 'MI')
   )
 }

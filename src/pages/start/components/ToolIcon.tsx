@@ -6,7 +6,7 @@ import type { Tool } from '../recentWork'
 
 const ICONS = {
   font: { Icon: TypeIcon, className: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
-  ardupilot: {
+  osd: {
     Icon: RectangleGogglesIcon,
     className: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
   },

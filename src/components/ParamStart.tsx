@@ -18,7 +18,7 @@ export function ParamFileError({ error }: { error: string }) {
   return (
     <Alert variant="destructive" className="mx-auto mb-6 max-w-xl">
       <CircleAlertIcon />
-      <AlertTitle>Could not open the parameters</AlertTitle>
+      <AlertTitle>Could not open the file</AlertTitle>
       <AlertDescription>{error}</AlertDescription>
     </Alert>
   )
@@ -28,6 +28,9 @@ interface ParamStartProps {
   section: Section
   title: string
   description: string
+  /** What the file is, and where it comes from. */
+  fileLabel: string
+  fileHint: string
   files: ParamFiles
   recent: ParamRecent
   device: FlightControllerState
@@ -37,7 +40,8 @@ interface ParamStartProps {
 
 /** The start page of a tool that works with parameter files. */
 export function ParamStart(props: ParamStartProps) {
-  const { section, title, description, files, recent, device, onDevice, children } = props
+  const { section, title, description, fileLabel, fileHint } = props
+  const { files, recent, device, onDevice, children } = props
 
   return (
     <>
@@ -51,11 +55,11 @@ export function ParamStart(props: ParamStartProps) {
           </div>
           <FileDrop
             accept={PARAM_FILES}
-            hint={PARAM_FILES_HINT}
+            hint={fileHint}
             className="py-12"
             onFiles={files.openFiles}
           >
-            Choose a parameter file or drop it here
+            {fileLabel}
           </FileDrop>
           <DeviceReader device={device} onStart={() => files.setError(null)} onRead={onDevice} />
           <RecentList list={recent.list} remove={recent.remove} onOpen={files.openRecent} />

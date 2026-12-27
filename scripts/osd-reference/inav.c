@@ -135,6 +135,16 @@ float getFixedWingLevelTrim(void) { return 0; }
 static navigationPIDControllers_t controllers;
 const navigationPIDControllers_t *getNavigationPIDControllers(void) { return &controllers; }
 
+int32_t gvGet(uint8_t index) { return item("variables", index, ""); }
+int32_t logicConditionGetValue(int8_t index) { return item("conditions", index, ""); }
+bool getSensorTemperature(uint8_t index, int16_t *temperature) { return *temperature = item("temperatures", index, ""), true; }
+bool isGeozoneActive(void) { return has("fence.distance"); }
+float powerLimiterGetRemainingBurstTime(void) { return value("burstTime"); }
+uint16_t powerLimiterGetActiveCurrentLimit(void) { return value("settings.currentLimit") * 10; }
+uint16_t powerLimiterGetActivePowerLimit(void) { return value("settings.powerLimit") * 10; }
+bool powerLimiterIsLimitingCurrent(void) { return getAmperage() > powerLimiterGetActiveCurrentLimit(); }
+bool powerLimiterIsLimitingPower(void) { return getPower() > powerLimiterGetActivePowerLimit(); }
+
 static escSensorData_t esc;
 escSensorData_t *escSensorGetData(void) { return &esc; }
 
@@ -217,10 +227,13 @@ static int choice(const char *name, const char *const *choices) {
 
 static void readSettings(void) {
     static const char *const UNITS[] = { "imperial", "metric", "metric-mph", "uk", "aviation", NULL };
+    static const char *const SYMBOLS[] = { "inav", "dji", "betaflight", NULL };
+    static const videoSystem_e VIDEO_SYSTEMS[] = { VIDEO_SYSTEM_AVATAR, VIDEO_SYSTEM_DJI_NATIVE, VIDEO_SYSTEM_DJICOMPAT_HD };
     static const char *const SCROLLS[] = { "none", "altitude", "speed", "home-distance", NULL };
     osdConfig_t *config = osdConfigMutable();
     *config = pgResetTemplate_osdConfig;
     config->units = choice("settings.units", UNITS);
+    config->video_system = VIDEO_SYSTEMS[choice("settings.symbols", SYMBOLS)];
     config->rssi_alarm = value("settings.rssiAlarm");
     config->time_alarm = value("settings.timeAlarm");
     config->alt_alarm = value("settings.altitudeAlarm");
@@ -253,6 +266,52 @@ static void readSettings(void) {
     config->right_sidebar_scroll = choice("settings.rightSidebar", SCROLLS);
     config->sidebar_scroll_arrows = value("settings.hasSidebarArrows");
     config->sidebar_height = value("settings.sidebarHeight");
+    config->gforce_axis_alarm_min = value("settings.minAxisGForce");
+    config->gforce_axis_alarm_max = value("settings.maxAxisGForce");
+    config->airspeed_alarm_min = value("settings.minAirspeed");
+    config->airspeed_alarm_max = value("settings.maxAirspeed");
+    config->imu_temp_alarm_min = value("settings.temperature.min");
+    config->imu_temp_alarm_max = value("settings.temperature.max");
+    config->baro_temp_alarm_min = value("settings.barometerTemperature.min");
+    config->baro_temp_alarm_max = value("settings.barometerTemperature.max");
+    config->esc_temp_alarm_min = value("settings.escTemperature.min");
+    config->esc_temp_alarm_max = value("settings.escTemperature.max");
+    config->plus_code_digits = value("settings.plusCodeDigits");
+    config->plus_code_short = value("settings.plusCodeStart") / 2;
+    config->hud_radar_range_min = value("settings.hudPeerMin");
+    config->hud_radar_range_max = value("settings.hudPeerMax");
+    config->hud_margin_h = value("settings.hudMarginX");
+    config->hud_margin_v = value("settings.hudMarginY");
+    config->adsb_distance_warning = value("settings.planeWarning");
+    config->adsb_distance_alert = value("settings.planeAlert");
+    config->adsb_warning_style = value("settings.hasPlaneDetails");
+    config->ahi_reverse_roll = value("settings.isRollReversed");
+    config->ahi_camera_uptilt_comp = value("settings.isTiltCompensated");
+    config->sidebar_horizontal_offset = value("settings.sidebarOffset");
+    config->osd_switch_indicators_align_left = !value("settings.hasSwitchesFirst");
+    config->pan_servo_indicator_show_degrees = value("settings.hasPanDegrees");
+    config->temp_label_align = value("settings.isTemperatureAlignedRight") ? OSD_ALIGN_RIGHT : OSD_ALIGN_LEFT;
+    batteryProfile.powerLimits.continuousCurrent = value("settings.currentLimit");
+    batteryProfile.powerLimits.continuousPower = value("settings.powerLimit");
+    for (int i = 0; i < MAX_TEMP_SENSORS; i++) {
+        tempSensorConfig_t *sensor = tempSensorConfigMutable(i);
+        sensor->osdSymbol = item("settings.temperatureSensors", i, ".symbol");
+        sensor->alarm_min = item("settings.temperatureSensors", i, ".min");
+        sensor->alarm_max = item("settings.temperatureSensors", i, ".max");
+        strncpy(sensor->label, text(pathOf("settings.temperatureSensors", i, ".label")), TEMPERATURE_LABEL_LEN);
+    }
+    for (int i = 0; i < MAX_CUSTOM_ELEMENTS; i++) {
+        static char list[64];
+        osdCustomElement_t *element = osdCustomElementsMutable(i);
+        element->visibility.type = item("settings.customElements", i, ".visibility.type");
+        element->visibility.value = item("settings.customElements", i, ".visibility.value");
+        strcpy(element->osdCustomElementText, text(pathOf("settings.customElements", i, ".text")));
+        snprintf(list, sizeof(list), "settings.customElements.%d.parts", i);
+        for (int part = 0; part < CUSTOM_ELEMENTS_PARTS; part++) {
+            element->part[part].type = item(list, part, ".type");
+            element->part[part].value = item(list, part, ".value");
+        }
+    }
     config->osd_pan_servo_range_decadegrees = 36;
     config->osd_switch_indicator0_channel = 1;
     config->osd_switch_indicator1_channel = 2;
@@ -359,6 +418,15 @@ static void readSensors(void) {
         vehicle.calculatedVehicleValues.dir = value("plane.direction") * 100;
         vehicle.calculatedVehicleValues.verticalDistance = value("plane.verticalDistance");
         vehicle.calculatedVehicleValues.valid = true;
+        vehicle.vehicleValues.heading = value("plane.heading") * 100;
+        vehicle.vehicleValues.horVelocity = value("plane.speed");
+        vehicle.vehicleValues.emitterType = 1;
+    }
+
+    if (has("fence.distance")) {
+        geozone.distanceHorToNearestZone = value("fence.distance");
+        geozone.distanceVertToNearestZone = value("fence.verticalDistance");
+        geozone.directionToNearestZone = value("fence.direction") * 100;
     }
 
     memset(radar_pois, 0, sizeof(radar_pois));
@@ -389,7 +457,7 @@ static void readSensors(void) {
 
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     char line[256];
     int element, x, y;
     osdDisplayPort = &port;
@@ -398,10 +466,23 @@ int main(void) {
     hasExtendedFont = true;
     readDefaults();
 
+    if (argc > 1 && !strcmp(argv[1], "symbols")) {
+        osdConfigMutable()->highlight_djis_missing_characters = true;
+        for (int i = 0; i < 512; i++) printf("%d\n", getDJICharacter(i & 0xff, i >> 8));
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "layout")) {
+        pgResetFn_osdLayoutsConfig(osdLayoutsConfigMutable());
+        for (int i = 0; i < OSD_ITEM_COUNT; i++) printf("%d\n", osdLayoutsConfig()->item_pos[0][i]);
+        return 0;
+    }
+
     while (fgets(line, sizeof(line), stdin)) {
         if (!strcmp(line, "begin\n")) {
             valueCount = 0;
         } else if (!strcmp(line, "ready\n")) {
+            port.cols = value("grid.columns");
+            port.rows = value("grid.rows");
             readSettings();
             readSensors();
             clearScreen(&port);

@@ -16,7 +16,7 @@ import { listWork, removeWork, splitId, type Tool } from './recentWork'
 
 const KINDS: Record<Tool, string> = {
   font: 'Font',
-  ardupilot: 'OSD screens',
+  osd: 'OSD screens',
   params: 'Parameters',
 }
 
@@ -51,8 +51,8 @@ export function StartPage() {
             <FontPicture />
           </ToolCard>
           <ToolCard
-            tool="ardupilot"
-            description="Arrange the screens of your flight controller as the goggles show them."
+            tool="osd"
+            description="Arrange the screens of ArduPilot and INAV as the goggles show them."
           >
             <ScreenPicture font={font} />
           </ToolCard>

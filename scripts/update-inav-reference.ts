@@ -19,6 +19,7 @@ if (!source) {
 
 const HARNESS = fileURLToPath(new URL('osd-reference', import.meta.url))
 const REFERENCE = fileURLToPath(new URL('../src/lib/inav/reference.json', import.meta.url))
+const FIRMWARE = fileURLToPath(new URL('../src/lib/inav/firmware.json', import.meta.url))
 const VERSION = { major: 9, minor: 1, patch: 0 }
 
 const SOURCES = [
@@ -27,7 +28,7 @@ const SOURCES = [
   ),
   ...['display', 'display_canvas', 'display_font_metadata'].map((name) => `drivers/${name}`),
   ...['osd_canvas', 'osd_common', 'osd_grid', 'osd_hud', 'osd_utils'].map((name) => `io/${name}`),
-  'fc/runtime_config',
+  ...['fc/runtime_config', 'io/displayport_msp_dji_compat', 'io/osd/custom_elements'],
 ]
 
 function build(directory: string) {
@@ -70,12 +71,12 @@ const draw = (id: ElementId, { x, y }: { x: number; y: number }) =>
 
 /** INAV remembers what it has drawn, so every scenario starts anew. */
 function drawScenario(program: string, scenario: Scenario) {
-  const { settings, readings, together } = scenario
+  const { grid, settings, readings, together } = scenario
   const ids = comparedElements(scenario)
 
   const frames = drawFrames(program, [
     'begin',
-    ...flatten({ settings, ...readings, date: Date.parse(`${readings.date}Z`) }),
+    ...flatten({ grid, settings, ...readings, date: Date.parse(`${readings.date}Z`) }),
     'ready',
     ...ids.flatMap((id) => [draw(id, PLACE), 'print']),
     ...together.map((element) => draw(element.id, element)),
@@ -95,6 +96,11 @@ try {
   await mkdir(join(directory, 'generated'))
 
   const program = build(directory)
+
+  const numbers = (name: string) => run(program, [name]).trim().split('\n').map(Number)
+  const firmware = { layout: numbers('layout'), betaflightSymbols: numbers('symbols') }
+
+  await writeFile(FIRMWARE, `${JSON.stringify(firmware)}\n`)
 
   const reference = Array.from({ length: Number(count) }, (_, i) =>
     drawScenario(program, createScenario(i + 1)),

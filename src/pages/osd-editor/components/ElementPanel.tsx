@@ -20,25 +20,16 @@ import { NumberField } from '@/components/NumberField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import type { ElementId } from '@/lib/ardupilot/draw'
-import { ELEMENT_GROUPS, ELEMENT_LABELS } from '@/lib/ardupilot/labels'
-import {
-  MAX_COLUMN,
-  MAX_ROW,
-  type Axis,
-  type Edge,
-  type Measure,
-  type Measures,
-} from '@/lib/ardupilot/layout'
-import { elementOf, type Params } from '@/lib/ardupilot/params'
+import type { Axis, Edge, Measure, Measures } from '@/lib/osd/layout'
+import type { OsdModel } from '@/lib/osd/model'
 import { cn } from '@/lib/utils'
+import type { Values } from '@/lib/values'
 
 const AXES = [
   {
     axis: 'x',
     name: 'X',
     label: 'Column',
-    max: MAX_COLUMN,
     back: { label: 'Move left', icon: ChevronLeftIcon, step: [-1, 0] },
     forward: { label: 'Move right', icon: ChevronRightIcon, step: [1, 0] },
     alignments: [
@@ -51,7 +42,6 @@ const AXES = [
     axis: 'y',
     name: 'Y',
     label: 'Row',
-    max: MAX_ROW,
     back: { label: 'Move up', icon: ChevronUpIcon, step: [0, -1] },
     forward: { label: 'Move down', icon: ChevronDownIcon, step: [0, 1] },
     alignments: [
@@ -90,45 +80,51 @@ function SegmentButton({ label, title, icon: Icon, className, onClick }: Segment
   )
 }
 
-function problemOf({ isCut, overlaps }: Measure) {
+function problemOf({ isCut, overlaps }: Measure, labels: Record<string, string>) {
   const problems = [
     isCut && 'Does not fit the screen of the goggles',
     overlaps.size > 0 &&
-      `Overlaps with ${[...overlaps].map((id) => ELEMENT_LABELS[id].toLowerCase()).join(', ')}`,
+      `Overlaps with ${[...overlaps].map((id) => labels[id].toLowerCase()).join(', ')}`,
   ]
 
   return problems.filter(Boolean).join('. ')
 }
 
 interface ElementPanelProps {
-  params: Params
+  model: OsdModel
+  values: Values
   screen: number
-  elements: ElementId[]
   measures: Measures
-  selection: Set<ElementId>
-  onSelect: (selection: Set<ElementId>) => void
-  onToggle: (ids: ElementId[], isEnabled: boolean) => void
+  selection: Set<string>
+  onSelect: (selection: Set<string>) => void
+  onToggle: (ids: string[], isEnabled: boolean) => void
   onNudge: (step: [number, number]) => void
   onAlign: (axis: Axis, edge: Edge) => void
-  onPlace: (id: ElementId, axis: 'X' | 'Y', value: number) => void
+  onPlace: (id: string, axis: Axis, value: number) => void
 }
 
 export function ElementPanel(props: ElementPanelProps) {
-  const { params, screen, elements, measures, selection } = props
+  const { model, values, screen, measures, selection } = props
+  const { elements, labels, elementOf, nameOf } = model
   const { onSelect, onToggle, onNudge, onAlign, onPlace } = props
   const [query, setQuery] = useState('')
   const search = query.trim().toLowerCase()
 
   const selected = elements.filter((id) => selection.has(id))
-  const single = selected.length === 1 ? elementOf(params, screen, selected[0]) : null
-  const problem = single && measures.has(selected[0]) && problemOf(measures.get(selected[0])!)
+  const single = selected.length === 1 ? elementOf(values, screen, selected[0]) : null
+  const problem =
+    single && measures.has(selected[0]) && problemOf(measures.get(selected[0])!, labels)
 
-  const groups = ELEMENT_GROUPS.map(({ label, ids }) => ({
-    label,
-    ids: ids.filter(
-      (id) => elements.includes(id) && `${ELEMENT_LABELS[id]} ${id}`.toLowerCase().includes(search),
-    ),
-  })).filter(({ ids }) => ids.length > 0)
+  const isMovable = selected.some((id) => !model.fixed.has(id))
+
+  const groups = model.groups
+    .map(({ label, ids }) => ({
+      label,
+      ids: ids.filter(
+        (id) => elements.includes(id) && `${labels[id]} ${id}`.toLowerCase().includes(search),
+      ),
+    }))
+    .filter(({ ids }) => ids.length > 0)
 
   return (
     <div className="flex min-h-0 flex-col gap-3 text-sm">
@@ -142,13 +138,11 @@ export function ElementPanel(props: ElementPanelProps) {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="truncate font-medium">
-                  {single ? ELEMENT_LABELS[selected[0]] : `${selected.length} elements`}
+                  {single ? labels[selected[0]] : `${selected.length} elements`}
                 </h2>
                 <p className="truncate text-xs text-muted-foreground">
                   {single ? (
-                    <span className="font-mono">
-                      OSD{screen}_{single.id}
-                    </span>
+                    <span className="font-mono">{nameOf(screen, selected[0])}</span>
                   ) : (
                     'Move or align them together'
                   )}
@@ -165,53 +159,59 @@ export function ElementPanel(props: ElementPanelProps) {
                 <EyeOffIcon />
               </Button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {AXES.map(({ axis, name, label, max, back, forward, alignments }) => (
-                <Fragment key={axis}>
-                  <div className={SEGMENTS}>
-                    <SegmentButton
-                      {...back}
-                      className="w-9"
-                      onClick={() => onNudge([back.step[0], back.step[1]])}
-                    />
-                    <label className="flex min-w-0 flex-1 items-center justify-center gap-1 text-muted-foreground focus-within:bg-muted">
-                      {name}
-                      {single && (
-                        <NumberField
-                          label={label}
-                          value={single[axis]}
-                          min={0}
-                          max={max}
-                          className="h-full w-7 rounded-none border-0 bg-transparent px-0 text-center text-foreground tabular-nums focus-visible:ring-0 dark:bg-transparent"
-                          onChange={(value) => onPlace(selected[0], name, value)}
-                        />
-                      )}
-                    </label>
-                    <SegmentButton
-                      {...forward}
-                      className="w-9"
-                      onClick={() => onNudge([forward.step[0], forward.step[1]])}
-                    />
-                  </div>
-                  <div
-                    role="group"
-                    aria-label={single ? 'Align with the screen' : 'Align with each other'}
-                    className={SEGMENTS}
-                  >
-                    {alignments.map(({ label: edgeName, icon, edge }) => (
+            {isMovable ? (
+              <div className="grid grid-cols-2 gap-2">
+                {AXES.map(({ axis, name, label, back, forward, alignments }) => (
+                  <Fragment key={axis}>
+                    <div className={SEGMENTS}>
                       <SegmentButton
-                        key={edge}
-                        label={edgeName}
-                        title={`${edgeName} ${single ? 'on the screen' : 'with each other'}`}
-                        icon={icon}
-                        className="flex-1"
-                        onClick={() => onAlign(axis, edge)}
+                        {...back}
+                        className="w-9"
+                        onClick={() => onNudge([back.step[0], back.step[1]])}
                       />
-                    ))}
-                  </div>
-                </Fragment>
-              ))}
-            </div>
+                      <label className="flex min-w-0 flex-1 items-center justify-center gap-1 text-muted-foreground focus-within:bg-muted">
+                        {name}
+                        {single && (
+                          <NumberField
+                            label={label}
+                            value={single[axis]}
+                            min={0}
+                            max={axis === 'x' ? model.maxColumn : model.maxRow}
+                            className="h-full w-7 rounded-none border-0 bg-transparent px-0 text-center text-foreground tabular-nums focus-visible:ring-0 dark:bg-transparent"
+                            onChange={(value) => onPlace(selected[0], axis, value)}
+                          />
+                        )}
+                      </label>
+                      <SegmentButton
+                        {...forward}
+                        className="w-9"
+                        onClick={() => onNudge([forward.step[0], forward.step[1]])}
+                      />
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={single ? 'Align with the screen' : 'Align with each other'}
+                      className={SEGMENTS}
+                    >
+                      {alignments.map(({ label: edgeName, icon, edge }) => (
+                        <SegmentButton
+                          key={edge}
+                          label={edgeName}
+                          title={`${edgeName} ${single ? 'on the screen' : 'with each other'}`}
+                          icon={icon}
+                          className="flex-1"
+                          onClick={() => onAlign(axis, edge)}
+                        />
+                      ))}
+                    </div>
+                  </Fragment>
+                ))}
+              </div>
+            ) : (
+              <p className="text-pretty text-muted-foreground">
+                The firmware always draws it in the same place.
+              </p>
+            )}
             {problem && <p className="text-xs text-pretty text-destructive">{problem}</p>}
           </>
         )}
@@ -238,9 +238,9 @@ export function ElementPanel(props: ElementPanelProps) {
             <h3 className="pb-1 text-xs text-muted-foreground">{label}</h3>
             <ul className="@md:grid @md:grid-cols-2 @md:gap-x-4">
               {ids.map((id) => {
-                const { isEnabled } = elementOf(params, screen, id)
+                const { isEnabled } = elementOf(values, screen, id)
                 const measure = measures.get(id)
-                const warning = measure && problemOf(measure)
+                const warning = measure && problemOf(measure, labels)
 
                 return (
                   <li
@@ -251,13 +251,13 @@ export function ElementPanel(props: ElementPanelProps) {
                     )}
                   >
                     <Checkbox
-                      aria-label={`Show ${ELEMENT_LABELS[id]}`}
+                      aria-label={`Show ${labels[id]}`}
                       checked={isEnabled}
                       onCheckedChange={(checked) => onToggle([id], checked === true)}
                     />
                     <button
                       type="button"
-                      title={`OSD${screen}_${id}`}
+                      title={nameOf(screen, id)}
                       onClick={(event) => {
                         if (!isEnabled) {
                           return onToggle([id], true)
@@ -277,7 +277,7 @@ export function ElementPanel(props: ElementPanelProps) {
                         !isEnabled && 'text-muted-foreground',
                       )}
                     >
-                      <span className="truncate">{ELEMENT_LABELS[id]}</span>
+                      <span className="truncate">{labels[id]}</span>
                       {warning && (
                         <span title={warning} className="ml-auto shrink-0">
                           <TriangleAlertIcon

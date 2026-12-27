@@ -128,8 +128,21 @@ export interface Readings {
     verticalDistance: number
     /** Degrees from north. */
     direction: number
+    heading: number
+    /** Centimeters per second. */
+    speed: number
+    kind: string
   } | null
   peers: Peer[]
   /** INAV reads the altitude of the waypoint after this one. */
   waypoints: { number: number; distance: number; altitude: number; direction: number }[]
+  /** The nearest geozone. Centimeters and degrees from north. */
+  fence: { distance: number; verticalDistance: number; direction: number } | null
+  /** Decidegrees. */
+  temperatures: number[]
+  /** Seconds that the current can stay over its limit. */
+  burstTime: number
+  /** The global variables and logic conditions that the user has programmed. */
+  variables: number[]
+  conditions: number[]
 }

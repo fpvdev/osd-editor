@@ -28,7 +28,7 @@ function batteryAt(voltage: number) {
   }
 }
 
-function flightAt(time: number, { batteryCapacity, units }: Settings): Readings {
+function flightAt(time: number, settings: Settings): Readings {
   const t = simulate(time)
   const current = Math.round(t.current * 100)
   const voltage = Math.round(t.voltage * 100)
@@ -73,7 +73,7 @@ function flightAt(time: number, { batteryCapacity, units }: Settings): Readings 
     isBatteryFullAtStart: true,
     current,
     consumed: Math.round(t.drawn),
-    remaining: Math.max(0, batteryCapacity - Math.round(t.drawn)),
+    remaining: Math.max(0, settings.batteryCapacity - Math.round(t.drawn)),
     consumedEnergy: Math.round(t.drawn * 14.8),
     milliohms: 18,
     rssi: Math.round(93 + 4 * t.wave(7)),
@@ -95,7 +95,7 @@ function flightAt(time: number, { batteryCapacity, units }: Settings): Readings 
     barometerTemperature: 310,
     isArmed: true,
     mode: ' WP ',
-    message: { text: `TO WP 3/8 (${distance(WAYPOINT_DISTANCE * 100, units, 3)})` },
+    message: { text: `TO WP 3/8 (${distance(WAYPOINT_DISTANCE * 100, settings, 3)})` },
     mission: 'M1       ',
     onTime: t.flightTime + 147,
     flightTime: t.flightTime,
@@ -121,6 +121,9 @@ function flightAt(time: number, { batteryCapacity, units }: Settings): Readings 
       distance: Math.round(420000 + 180000 * t.wave(28)),
       verticalDistance: 21000,
       direction: 75,
+      heading: 210,
+      speed: 5200,
+      kind: 'LIGHT',
     },
     peers: [
       { distance: 640, altitude: 24, direction: 150, heading: t.cycle(360, 0.1), signal: 4 },
@@ -136,6 +139,15 @@ function flightAt(time: number, { batteryCapacity, units }: Settings): Readings 
       { number: 4, distance: 510, altitude: 20, direction: Math.trunc(t.heading) - 25 },
       { number: 5, distance: 830, altitude: -15, direction: Math.trunc(t.heading) + 40 },
     ],
+    fence: {
+      distance: Math.round(64000 + 12000 * t.wave(18)),
+      verticalDistance: 9000,
+      direction: 120,
+    },
+    temperatures: Array.from({ length: 8 }, (_, i) => 240 + i * 30),
+    burstTime: 10,
+    variables: Array.from({ length: 8 }, (_, i) => i + 1),
+    conditions: Array.from({ length: 64 }, () => 1),
   }
 }
 
@@ -199,6 +211,7 @@ const CHANGES: Record<SceneId, Partial<Readings>> = {
     plane: null,
     peers: [],
     waypoints: [],
+    fence: null,
   },
 }
 
@@ -206,4 +219,44 @@ const CHANGES: Record<SceneId, Partial<Readings>> = {
 export const readingsAt = (time: number, scene: SceneId, settings: Settings): Readings => ({
   ...flightAt(time, settings),
   ...CHANGES[scene],
+})
+
+/** The longest texts that the elements usually have. */
+export const widestReadings = (settings: Settings): Readings => ({
+  ...flightAt(0, settings),
+  roll: -1234,
+  pitch: -567,
+  altitude: -123456,
+  altitudeAboveSea: 234567,
+  verticalSpeed: -1234,
+  groundSpeed: 4567,
+  maxGroundSpeed: 4567,
+  airspeed: 4567,
+  maxAirspeed: 4567,
+  max3dSpeed: 4567,
+  gForceAxes: [-123, -234, -345],
+  satellites: 32,
+  latitude: -891234567,
+  longitude: -1791234567,
+  homeDistance: 12345,
+  travelled: 1234567,
+  current: 12050,
+  consumed: 12345,
+  consumedEnergy: 123456,
+  rssi: 100,
+  rssiDbm: -110,
+  signalToNoise: -12,
+  linkQuality: 100,
+  downlinkQuality: 100,
+  radioPower: 1000,
+  throttle: 100,
+  escRpm: 29999,
+  escTemperature: 1000,
+  imuTemperature: -100,
+  barometerTemperature: -100,
+  flightTime: 9000,
+  onTime: 9000,
+  crossTrack: 123400,
+  variables: Array.from({ length: 8 }, () => -12345),
+  conditions: Array.from({ length: 64 }, () => 12345),
 })

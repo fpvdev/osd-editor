@@ -5,6 +5,7 @@ import type { Settings, SidebarScroll } from '../../src/lib/inav/settings.ts'
 import { createRandom } from './random.ts'
 
 export interface Scenario {
+  grid: { columns: number; rows: number }
   settings: Settings
   readings: Omit<Readings, 'date'> & { date: string }
   /** Elements that depend on each other. */
@@ -17,9 +18,8 @@ const AROUND: ElementId[] = [
   ...(['HORIZON_SIDEBARS', 'CROSSHAIRS', 'ARTIFICIAL_HORIZON'] as const),
 ]
 
-/** Texts of the navigation, and elements that depend on sensors and settings unknown here. */
-const NOT_DRAWN =
-  /^(FLYMODE|MESSAGES|MISSION|VERSION|PLUS_CODE|MULTI_FUNCTION)$|^(TEMP_SENSOR|PLIMIT|CUSTOM_ELEMENT)_|_TO_FENCE$/
+/** Texts of the navigation, which the preview has only samples of. */
+const NOT_DRAWN = /^(FLYMODE|MESSAGES|MISSION|VERSION|MULTI_FUNCTION)$/
 
 /** With several aircraft around, the one that is shown depends on the frames before. */
 export const comparedElements = ({ readings }: Scenario) =>
@@ -44,6 +44,13 @@ const placeTogether = (map: ElementId) => [
 ]
 
 const SCROLLS: SidebarScroll[] = ['none', 'altitude', 'speed', 'home-distance']
+
+/** The types of icons need values that are not random. */
+function customPart(whole: (min: number, max: number) => number) {
+  const type = whole(0, 28)
+
+  return { type, value: type === 2 ? whole(33, 255) : whole(0, 7) }
+}
 
 /** Random settings and readings, some of them missing. */
 export function createScenario(seed: number): Scenario {
@@ -70,9 +77,15 @@ export function createScenario(seed: number): Scenario {
   })
 
   return {
+    grid: pick([
+      { columns: 53, rows: 20 },
+      { columns: 30, rows: 16 },
+    ]),
     together: placeTogether(pick(['MAP_NORTH', 'MAP_TAKEOFF', 'RADAR'])),
     settings: {
       units: pick(['imperial', 'metric', 'metric-mph', 'uk', 'aviation']),
+      symbols: pick(['inav', 'dji', 'betaflight']),
+      hasMissingMarks: true,
       rssiAlarm: 20,
       timeAlarm: pick([0, 10]),
       altitudeAlarm: pick([0, 100]),
@@ -80,12 +93,16 @@ export function createScenario(seed: number): Scenario {
       distanceAlarm: pick([0, 1000]),
       currentAlarm: pick([0, 20]),
       gForceAlarm: 5,
+      minAxisGForce: pick([-5, 0]),
+      maxAxisGForce: pick([5, 2]),
+      minAirspeed: pick([0, 500]),
+      maxAirspeed: pick([0, 2500]),
       linkQualityAlarm: 70,
       signalToNoiseAlarm: 4,
       rssiDbmAlarm: pick([0, -90]),
-      minTemperature: -200,
-      maxTemperature: 600,
-      maxEscTemperature: 900,
+      temperature: { min: -200, max: 600 },
+      barometerTemperature: { min: -200, max: 600 },
+      escTemperature: { min: pick([-200, 200]), max: 900 },
       crosshair: whole(1, 8),
       linkQualityFormat: pick([1, 2, 3]),
       voltageDecimals: pick([1, 2]),
@@ -94,6 +111,8 @@ export function createScenario(seed: number): Scenario {
       coordinateDigits: whole(8, 11),
       consumptionDigits: whole(4, 6),
       rpmDigits: whole(3, 6),
+      plusCodeDigits: whole(10, 13),
+      plusCodeStart: pick([0, 2, 4, 6]),
       batteryCapacity: pick([0, 1500, 6000]),
       minReturnDistance: 5,
       isWindInMetersPerSecond: isOn(0.5),
@@ -101,16 +120,42 @@ export function createScenario(seed: number): Scenario {
       hasHomePoint: isOn(0.5),
       hudPeers: whole(0, 4),
       hudWaypoints: whole(0, 3),
+      hudPeerMin: pick([3, 30]),
+      hudPeerMax: pick([4000, 9990]),
+      hudMarginX: whole(0, 4),
+      hudMarginY: whole(1, 3),
+      planeWarning: pick([20000, 5000]),
+      planeAlert: 3000,
+      hasPlaneDetails: isOn(0.5),
       cameraWidth: whole(60, 150),
       cameraHeight: whole(30, 120),
       cameraTilt: pick([0, whole(-40, 80)]),
       maxHorizonPitch: pick([20, 45]),
       horizonOffset: whole(-2, 2),
+      isRollReversed: isOn(0.3),
+      isTiltCompensated: isOn(0.3),
       leftSidebar: pick(SCROLLS),
       rightSidebar: pick(SCROLLS),
       hasSidebarArrows: isOn(0.5),
       sidebarHeight: whole(0, 5),
+      sidebarOffset: pick([0, whole(-3, 30)]),
       switchNames: ['FLAP', 'GEAR', 'CAM', 'LIGT'],
+      hasSwitchesFirst: isOn(0.5),
+      hasPanDegrees: isOn(0.5),
+      currentLimit: pick([0, 300]),
+      powerLimit: pick([0, 5000]),
+      temperatureSensors: Array.from({ length: 8 }, () => ({
+        symbol: pick([0, whole(1, 6)]),
+        label: pick(['', 'MOT', 'CELL']),
+        min: -200,
+        max: 600,
+      })),
+      isTemperatureAlignedRight: isOn(0.5),
+      customElements: Array.from({ length: 8 }, () => ({
+        parts: Array.from({ length: 3 }, () => customPart(whole)),
+        visibility: { type: whole(0, 2), value: whole(0, 7) },
+        text: pick(['', 'Trim', 'Gear up']),
+      })),
     },
     readings: {
       time,
@@ -204,6 +249,9 @@ export function createScenario(seed: number): Scenario {
             distance: upTo(90000, 900000, 3000000),
             verticalDistance: signed(90000, 900000),
             direction: whole(0, 359),
+            heading: whole(0, 359),
+            speed: upTo(3000, 20000),
+            kind: 'LIGHT',
           }
         : null,
       peers: Array.from({ length: whole(0, 4) }, () => ({
@@ -215,6 +263,17 @@ export function createScenario(seed: number): Scenario {
         number: firstWaypoint + i,
         ...place(),
       })),
+      fence: isOn()
+        ? {
+            distance: upTo(9000, 900000),
+            verticalDistance: signed(9000, 90000),
+            direction: whole(0, 359),
+          }
+        : null,
+      temperatures: Array.from({ length: 8 }, () => whole(-300, 900)),
+      burstTime: whole(0, 30),
+      variables: Array.from({ length: 8 }, () => signed(1, 90, 9000, 100000)),
+      conditions: Array.from({ length: 8 }, () => signed(1, 90, 9000, 100000)),
     },
   }
 }

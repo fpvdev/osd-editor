@@ -8,18 +8,11 @@ import {
   type VideoSystem,
 } from '../osd/display'
 import { clamp } from '../osd/firmware'
+import { HD_50, HD_60, HDZERO_PLACE, SD, WTFOS_50, WTFOS_60 } from '../osd/goggles'
+import type { GogglesOptions } from '../osd/model'
 import type { Firmware } from '../symbols'
 
 import { param, type Params } from './params'
-
-const SMALL_CELL = { cellWidth: 32, cellHeight: 48 }
-
-const SD = createDisplay({ columns: 30, rows: 16, cellWidth: 45, cellHeight: 67.5 })
-const HD_50 = createDisplay({ columns: 50, rows: 18 })
-const HD_60 = createDisplay({ columns: 60, rows: 22, ...SMALL_CELL })
-
-/** From hdzero-vtx and hdzero-goggle. */
-const HDZERO_PLACE = { columns: 50, rows: 18, left: 30, top: 60 }
 
 const HDZERO = [
   createDisplay({
@@ -31,20 +24,11 @@ const HDZERO = [
   createDisplay({ ...HDZERO_PLACE, visible: { x: 10, y: 1, columns: 30, rows: 16 } }),
 ]
 
-/** From msp-osd, which draws on a picture of 1440 × 810. */
-const WTFOS_HD = createDisplay({
-  columns: 50,
-  rows: 18,
-  left: 160,
-  top: 80 / 0.75,
-  ...SMALL_CELL,
-})
-
 const WTFOS = [
   createDisplay({ columns: 30, rows: 15, left: 240, top: 0, cellWidth: 48, cellHeight: 72 }),
-  WTFOS_HD,
-  WTFOS_HD,
-  createDisplay({ columns: 60, rows: 22, left: 0, top: 0, ...SMALL_CELL }),
+  WTFOS_50,
+  WTFOS_50,
+  WTFOS_60,
 ]
 
 interface Goggles {
@@ -54,26 +38,23 @@ interface Goggles {
   display: Display | Display[]
 }
 
-export const GOGGLES = [
+const GOGGLES = [
   { id: 'dji', label: 'DJI O3 / O4', display: HD_53 },
   { id: 'dji-uhd', label: 'DJI O3 / O4, UHD font', display: HD_60 },
   { id: 'walksnail', label: 'Walksnail Avatar', display: HD_53 },
   { id: 'hdzero', label: 'HDZero', display: HDZERO },
   { id: 'wtfos', label: 'DJI FPV with wtfos', display: WTFOS },
   { id: 'any', label: 'By OSDn_TXT_RES', display: [SD, HD_50, HD_60, HD_53] },
-] as const satisfies Goggles[]
+] satisfies Goggles[]
 
-export const ANALOG_GOGGLES = [
+const ANALOG_GOGGLES = [
   { id: 'pal', label: 'Analog, PAL' },
   { id: 'ntsc', label: 'Analog, NTSC' },
-] as const satisfies { id: VideoSystem; label: string }[]
+] satisfies { id: VideoSystem; label: string }[]
 
-export const ALL_GOGGLES = [...GOGGLES, ...ANALOG_GOGGLES]
+const ALL_GOGGLES = [...GOGGLES, ...ANALOG_GOGGLES]
 
-export type HdGogglesId = (typeof GOGGLES)[number]['id']
-export type GogglesId = HdGogglesId | VideoSystem
-
-export const isAnalog = (id: GogglesId): id is VideoSystem => id === 'pal' || id === 'ntsc'
+export const isAnalog = (id: string): id is VideoSystem => id === 'pal' || id === 'ntsc'
 
 export const resolutionOf = (params: Params, screen: number) =>
   param(params, `OSD${screen}_TXT_RES`)
@@ -86,7 +67,7 @@ const analogShift = (params: Params) => ({
 
 /** Returns null when the goggles do not support OSDn_TXT_RES of the screen. */
 export function displayOf(
-  id: GogglesId,
+  id: string,
   params: Params,
   screen: number,
   camera: CameraId,
@@ -95,12 +76,11 @@ export function displayOf(
     return createAnalogDisplay(id, camera, analogShift(params))
   }
 
-  const display: Goggles['display'] = GOGGLES.find((goggles) => goggles.id === id)!.display
+  const goggles: Goggles = GOGGLES.find((item) => item.id === id) ?? GOGGLES[0]
+  const { display } = goggles
 
   return Array.isArray(display) ? (display[resolutionOf(params, screen)] ?? null) : display
 }
-
-export const FALLBACK_DISPLAY = HD_50
 
 /** What OSDn_TXT_RES means for ArduPilot itself. */
 export const RESOLUTIONS: Grid[] = [
@@ -109,8 +89,6 @@ export const RESOLUTIONS: Grid[] = [
   { columns: 60, rows: 22 },
   { columns: 53, rows: 20 },
 ]
-
-export const gridLabel = ({ columns, rows }: Grid) => `${columns} × ${rows}`
 
 export const SYMBOL_OPTIONS = { betaflight: 1 << 2, inav: 1 << 3 }
 
@@ -130,3 +108,12 @@ export const OUTPUT = { analog: 1, displayPort: 5 }
 
 export const hasOutput = (params: Params, output: number) =>
   ['OSD_TYPE', 'OSD_TYPE2'].some((name) => param(params, name) === output)
+
+/** The parameters tell only the kind of the video, so the user chooses the goggles here. */
+export const GOGGLES_OPTIONS: GogglesOptions = {
+  options: ALL_GOGGLES,
+  isAnalog,
+  isAnalogLayout: (params) => hasOutput(params, OUTPUT.analog),
+  chosen: () => null,
+  choose: () => [],
+}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { parseAnalogFont } from '@/lib/font/analog'
 import type { GlyphSet } from '@/lib/font/types'
+import type { Firmware } from '@/lib/symbols'
 
 import { useStoredText } from './useStoredChoice'
 
@@ -37,8 +38,15 @@ async function packFile(file: File) {
 }
 
 /** The font of the OSD chip. A file of the user goes before the one from the parameters. */
-export function useAnalogFont(id: number, load: (id: number) => Promise<GlyphSet>) {
-  const [stored, setStored] = useStoredText('analog-font')
+export function useAnalogFont(
+  id: number,
+  load: (id: number) => Promise<GlyphSet>,
+  firmware: Firmware,
+) {
+  const [stored, setStored] = useStoredText(
+    firmware === 'ardupilot' ? 'analog-font' : `analog-font-${firmware}`,
+  )
+
   const [loaded, setLoaded] = useState<{ id: number; font: GlyphSet } | null>(null)
   const own = useMemo(() => readOwnFont(stored), [stored])
 

@@ -1,6 +1,6 @@
 <img src=".github/banner.svg" alt="FPVdev OSD Editor" width="100%">
 
-A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges ArduPilot OSD screens for HD goggles and analog video, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
+A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges the OSD screens of ArduPilot and INAV for HD goggles and analog video, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
 
 **[Open the app](https://fpvdev.github.io/osd-editor/)**
 
@@ -24,27 +24,29 @@ A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos
 - Search glyphs by name, code or firmware constant
 - Share a font with `?url=<link to font>`
 
-### ArduPilot OSD Editor
+### OSD Editor
 
-- **Open** a parameter file from Mission Planner, QGroundControl or MAVProxy, or start a new layout
-- **Connect a flight controller** over USB to read its screens and write only what you changed, with a check of each value and an optional backup
-- **See the screens** exactly as ArduPilot 4.7 draws them, on the grid of your goggles or on analog video, in flight, with warnings and on the ground
+- **Open** a parameter file of ArduPilot or a `dump` or `diff` from the CLI of INAV, or start a new layout
+- **See the screens** exactly as ArduPilot 4.7 and INAV 9.1 draw them, on the grid of your goggles or on analog video, in flight, with warnings and on the ground
 - **Drag elements** with the mouse or move them with the arrow keys, one by one or in groups, with undo and redo
 - **Align** an element with the screen, or several elements with each other, over an optional grid and center lines
 - **Find problems**: elements that overlap or do not fit the goggles
 - **Copy** elements or a whole screen to another screen, or fit a screen to another grid
 - **Change** units, warnings, symbols and other OSD settings
-- **Preview with your font** from a file, a link or the recent fonts, and with the analog fonts of `OSD_FONT` or your own MCM file
-- **Export** the OSD parameters, only the changes, or the whole file
+- **Preview with your font** from a file, a link or the recent fonts, and with the analog fonts of the firmware or your own MCM file
+- **Export** only the OSD, only the changes, or the whole file. INAV gets a text to paste into the CLI
+- **Connect a flight controller** with ArduPilot over USB to read its screens and write only what you changed, with a check of each value and an optional backup
 - **Continue** later: layouts are saved in your browser as you edit
 
-| Goggles                       | Grid                                           |
-| ----------------------------- | ---------------------------------------------- |
-| DJI O3 / O4, Walksnail Avatar | 53 × 20 for any `OSDn_TXT_RES`                 |
-| DJI O3 / O4 with a UHD font   | 60 × 22                                        |
-| HDZero                        | 30 × 16 or 50 × 18, by `OSDn_TXT_RES`          |
-| wtfos                         | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` |
-| Analog video, MAX7456         | 30 × 16 with PAL, 30 × 13 with NTSC            |
+| Goggles                       | ArduPilot                                      | INAV, `osd_video_system`                           |
+| ----------------------------- | ---------------------------------------------- | -------------------------------------------------- |
+| DJI O3 / O4                   | 53 × 20 for any `OSDn_TXT_RES`                 | 53 × 20, `DJI_NATIVE` or `BFHDCOMPAT`              |
+| DJI O3 / O4 with a UHD font   | 60 × 22                                        |                                                    |
+| DJI with a Betaflight SD font |                                                | 30 × 16, `BF43COMPAT`                              |
+| Walksnail Avatar              | 53 × 20 for any `OSDn_TXT_RES`                 | 53 × 20, `AVATAR`                                  |
+| HDZero                        | 30 × 16 or 50 × 18, by `OSDn_TXT_RES`          | 50 × 18, `HDZERO`                                  |
+| wtfos                         | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` | 60 × 22, `DJIWTF`                                  |
+| Analog video, MAX7456         | 30 × 16 with PAL, 30 × 13 with NTSC            | 30 × 16 with `PAL` and `AUTO`, 30 × 13 with `NTSC` |
 
 ### ArduPilot Parameter Editor
 

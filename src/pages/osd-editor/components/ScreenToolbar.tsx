@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { PlayButton } from '@/components/PlayButton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
-import { SCREENS } from '@/lib/ardupilot/params'
+import type { Option, ScreenInfo } from '@/lib/osd/model'
 import { SCENES, type SceneId } from '@/lib/osd/scenes'
 
 import type { ScreenView } from '../hooks/useScreenView'
@@ -35,7 +35,9 @@ function ViewToggle({ label, isOn, onChange, children }: ViewToggleProps) {
 }
 
 interface ScreenToolbarProps {
+  screens: ScreenInfo[]
   screen: number
+  goggles: readonly Option[]
   isOn: (screen: number) => boolean
   view: ScreenView
   /** The options of the screen. */
@@ -44,21 +46,23 @@ interface ScreenToolbarProps {
 }
 
 export function ScreenToolbar(props: ScreenToolbarProps) {
-  const { screen, isOn, view, children, onScreenChange } = props
+  const { screens, screen, goggles, isOn, view, children, onScreenChange } = props
 
   return (
     <div className="flex flex-wrap items-center gap-3 pb-4">
       <Tabs value={String(screen)} onValueChange={(value) => onScreenChange(Number(value))}>
         <TabsList aria-label="OSD screen">
-          {SCREENS.map((number) => (
+          {screens.map(({ id, label, short }) => (
             <TabsTrigger
-              key={number}
-              value={String(number)}
-              title={isOn(number) ? undefined : 'This screen is off'}
-              className={isOn(number) ? 'px-2.5' : 'px-2.5 opacity-60'}
+              key={id}
+              value={String(id)}
+              title={isOn(id) ? undefined : 'This screen is off'}
+              className={isOn(id) ? 'px-2.5' : 'px-2.5 opacity-60'}
             >
-              <span className="max-sm:sr-only">Screen </span>
-              {number}
+              <span className="max-sm:sr-only">{label}</span>
+              <span aria-hidden className="sm:hidden">
+                {short}
+              </span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -84,6 +88,7 @@ export function ScreenToolbar(props: ScreenToolbarProps) {
           </ViewToggle>
         </div>
         <ViewOptions
+          options={goggles}
           goggles={view.goggles}
           camera={view.camera}
           onGoggles={view.setGoggles}

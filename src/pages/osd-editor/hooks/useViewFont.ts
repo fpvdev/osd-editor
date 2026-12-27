@@ -7,9 +7,15 @@ import { guessFirmware, type Firmware } from '@/lib/symbols'
 
 import { useStoredText } from './useStoredChoice'
 
-/** The font that shows the screens. It is one of the recent fonts or the default one. */
-export function useViewFont(firmware: Firmware) {
-  const [id, setId] = useStoredText('view-font')
+/**
+ * The font that shows the screens. It is one of the recent fonts or the default one, and layouts of
+ * another firmware have another one.
+ */
+export function useViewFont(firmware: Firmware, layoutFirmware: Firmware) {
+  const [id, setId] = useStoredText(
+    layoutFirmware === 'ardupilot' ? 'view-font' : `view-font-${layoutFirmware}`,
+  )
+
   const [chosen, setChosen] = useState<LoadedFont | null>(null)
   const [isLoading, setIsLoading] = useState(id !== null)
   const initial = useDefaultFont(firmware)

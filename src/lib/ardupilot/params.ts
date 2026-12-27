@@ -1,7 +1,9 @@
+import type { Values } from '../values'
+
 import firmware from './firmware.json'
 
 /** Values by full parameter name, such as OSD1_ALTITUDE_X. */
-export type Params = ReadonlyMap<string, number>
+export type Params = Values
 
 export const SCREENS = [1, 2, 3, 4]
 
@@ -50,21 +52,6 @@ export function param(params: Params, name: string): number {
   const limit = INTEGER_LIMITS[type]
 
   return Math.min(limit, Math.max(-limit - 1, Math.trunc(value)))
-}
-
-/** Leaves out the changes that give the value of the file again. */
-export function applyParams(base: Params, changes: Params, added: Iterable<[string, number]>) {
-  const next = new Map(changes)
-
-  for (const [name, value] of added) {
-    if (base.get(name) === value) {
-      next.delete(name)
-    } else {
-      next.set(name, value)
-    }
-  }
-
-  return next
 }
 
 export const paramNames = () => [...known.keys()]

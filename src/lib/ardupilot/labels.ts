@@ -127,3 +127,6 @@ export const ELEMENT_GROUPS: { label: string; ids: ElementId[] }[] = [
     ids: ['CALLSIGN', 'CLK', 'TEMP', 'BTEMP', 'ATEMP', 'RPM', 'ESCTEMP', 'ESCRPM', 'ESCAMPS'],
   },
 ]
+
+export const listNames = (ids: string[]) =>
+  ids.map((id) => ELEMENT_LABELS[id as ElementId].toLowerCase()).join(', ')

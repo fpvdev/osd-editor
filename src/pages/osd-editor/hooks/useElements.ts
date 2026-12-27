@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
 
-import type { Changes } from '@/hooks/useParamChanges'
-import type { ElementId } from '@/lib/ardupilot/draw'
 import {
   alignElements,
   enableElement,
@@ -9,37 +7,38 @@ import {
   moveElements,
   type Axis,
   type Edge,
-} from '@/lib/ardupilot/layout'
-import { elementOf, type Params } from '@/lib/ardupilot/params'
-import type { Display } from '@/lib/osd/display'
+  type LayoutScreen,
+} from '@/lib/osd/layout'
+import type { Changes } from '@/lib/values'
 
 type Distance = [columns: number, rows: number]
 
-interface ElementsOptions {
-  params: Params
-  screen: number
-  display: Display
-  apply: (changes: Changes, mergeKey?: string) => void
-}
-
-const NO_SELECTION = new Set<ElementId>()
+const NO_SELECTION = new Set<string>()
 
 /** Selects, moves and copies the elements of one OSD screen. */
-export function useElements({ params, screen, display, apply }: ElementsOptions) {
+export function useElements(
+  { model, values, screen, display }: LayoutScreen,
+  apply: (changes: Changes, mergeKey?: string) => void,
+) {
   const [selected, setSelected] = useState(NO_SELECTION)
-  const [copied, setCopied] = useState<{ id: ElementId; x: number; y: number }[]>([])
+  const [copied, setCopied] = useState<{ id: string; x: number; y: number }[]>([])
   const [dragged, setDragged] = useState<Changes | null>(null)
 
-  const measures = useMemo(() => measureScreen(params, screen, display), [params, screen, display])
+  const target = useMemo(
+    () => ({ model, values, screen, display }),
+    [model, values, screen, display],
+  )
 
-  const shownParams = useMemo(
-    () => (dragged ? new Map([...params, ...dragged]) : params),
-    [params, dragged],
+  const measures = useMemo(() => measureScreen(target), [target])
+
+  const shown = useMemo(
+    () => (dragged ? { ...target, values: new Map([...values, ...dragged]) } : target),
+    [target, values, dragged],
   )
 
   const shownMeasures = useMemo(
-    () => (dragged ? measureScreen(shownParams, screen, display) : measures),
-    [dragged, shownParams, screen, display, measures],
+    () => (dragged ? measureScreen(shown) : measures),
+    [dragged, shown, measures],
   )
 
   const selection = useMemo(
@@ -47,26 +46,23 @@ export function useElements({ params, screen, display, apply }: ElementsOptions)
     [selected, measures],
   )
 
-  const moveBy = (distance: Distance) =>
-    moveElements(params, screen, selection, measures, display, distance)
+  const moveBy = (distance: Distance) => moveElements(target, selection, measures, distance)
 
-  const toggle = (ids: ElementId[], isEnabled: boolean) => {
+  const toggle = (ids: string[], isEnabled: boolean) => {
     if (isEnabled) {
-      apply(ids.flatMap((id) => enableElement(params, screen, id, display)))
+      apply(ids.flatMap((id) => enableElement(target, id)))
       setSelected(new Set(ids))
     } else {
-      apply(ids.map((id) => [`OSD${screen}_${id}_EN`, 0]))
+      apply(ids.flatMap((id) => model.changeElement(values, screen, id, { isEnabled: false })))
       setSelected(new Set([...selected].filter((id) => !ids.includes(id))))
     }
   }
 
   const paste = () => {
     apply(
-      copied.flatMap(({ id, x, y }): Changes => [
-        [`OSD${screen}_${id}_EN`, 1],
-        [`OSD${screen}_${id}_X`, x],
-        [`OSD${screen}_${id}_Y`, y],
-      ]),
+      copied.flatMap(({ id, x, y }) =>
+        model.changeElement(values, screen, id, { isEnabled: true, x, y }),
+      ),
     )
 
     setSelected(new Set(copied.map(({ id }) => id)))
@@ -83,7 +79,7 @@ export function useElements({ params, screen, display, apply }: ElementsOptions)
   return {
     measures,
     /** With the elements where they are dragged now. */
-    shownParams,
+    shownValues: shown.values,
     shownMeasures,
     selection,
     canPaste: copied.length > 0,
@@ -96,12 +92,13 @@ export function useElements({ params, screen, display, apply }: ElementsOptions)
     nudge: (distance: Distance) =>
       apply(moveBy(distance), `nudge ${screen} ${[...selection].join()}`),
     align: (axis: Axis, edge: Edge) =>
-      apply(alignElements(params, screen, selection, measures, display, axis, edge)),
-    place: (id: ElementId, axis: 'X' | 'Y', value: number) =>
-      apply([[`OSD${screen}_${id}_${axis}`, value]]),
+      apply(alignElements(target, selection, measures, axis, edge)),
+    place: (id: string, axis: Axis, value: number) =>
+      apply(model.changeElement(values, screen, id, { [axis]: value })),
     toggle,
     hide: () => toggle([...selection], false),
-    copy: () => setCopied([...selection].map((id) => ({ ...elementOf(params, screen, id), id }))),
+    copy: () =>
+      setCopied([...selection].map((id) => ({ ...model.elementOf(values, screen, id), id }))),
     paste,
   }
 }

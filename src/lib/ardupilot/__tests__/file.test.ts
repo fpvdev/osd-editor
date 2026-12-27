@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
-import { acceptChanges, isOsdParam, parseParams, writeParams } from '../file'
+import { acceptChanges } from '../../values'
+import { isOsdParam, PARAM_FORMAT, parseParams, writeParams } from '../file'
 
 const FILES = {
   'Mission Planner':
@@ -46,7 +47,7 @@ test('written values become the source, and undo gives the values before', () =>
     future: [],
   }
 
-  const result = acceptChanges('A,0\nB,1\n', history, new Map([['A', 10]]))
+  const result = acceptChanges(PARAM_FORMAT, 'A,0\nB,1\n', history, new Map([['A', 10]]))
 
   expect(result.source).toBe('A,10\nB,1\n')
 

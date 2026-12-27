@@ -1,15 +1,36 @@
 import { placeGlyphs, type Display } from '../osd/display'
-import type { Scene } from '../osd/scene'
-import type { SceneId } from '../osd/scenes'
+import { SAMPLE_TIMES, type Scene } from '../osd/scene'
+import { SCENES, type SceneId } from '../osd/scenes'
 
-import { drawScreen } from './draw'
-import { sensorsAt } from './flight'
-import { startMemory } from './layout'
+import { createMemory, drawScreen, type Memory } from './draw'
+import { chargedVoltage, sensorsAt, widestSensors } from './flight'
 import { elementOf, type Params } from './params'
+import type { Sensors } from './sensors'
 
 const PITCH_DEGREES_PER_ROW = 5
 const BLINK_PERIOD = 1
 const ANALOG_BLINK_PERIOD = 0.4
+
+const startMemory = ({ current }: Sensors, params: Params): Memory => ({
+  ...createMemory(),
+  averageCurrent: current,
+  maxBatteryVoltage: chargedVoltage(params),
+})
+
+/** Everything that the elements can show, with the largest values that a flight can have. */
+export function* drawSamples(params: Params, screen: number, { video }: Display) {
+  for (const sensors of widestSensors(params)) {
+    yield drawScreen(params, screen, sensors, startMemory(sensors, params), false, video)
+  }
+
+  for (const { id } of SCENES) {
+    const memory = startMemory(sensorsAt(0, id, params), params)
+
+    for (const time of SAMPLE_TIMES) {
+      yield drawScreen(params, screen, sensorsAt(time, id, params), memory, false, video)
+    }
+  }
+}
 
 export function createScene(
   params: Params,
