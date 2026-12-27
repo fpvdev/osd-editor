@@ -1,4 +1,4 @@
-import { GLYPHS_PER_PAGE } from '../font/types'
+import { ANALOG_TILE, GLYPHS_PER_PAGE } from '../font/types'
 
 export interface Grid {
   columns: number
@@ -21,6 +21,9 @@ export const CAMERAS = [
 
 export type CameraId = (typeof CAMERAS)[number]['id']
 
+/** The signal of an analog camera, which decides how many rows fit. */
+export type VideoSystem = 'pal' | 'ntsc'
+
 /** How goggles place characters on the picture. */
 export interface Display extends Grid {
   left: number
@@ -31,6 +34,8 @@ export interface Display extends Grid {
   visible: Area
   /** Texts start further to the right than told, but keep the distance between characters. */
   isStretched?: boolean
+  /** Only for the OSD chips of analog video. */
+  video?: VideoSystem
 }
 
 type DisplayOptions = Pick<Display, 'columns' | 'rows'> & Partial<Display>
@@ -49,6 +54,36 @@ export const createDisplay = (options: DisplayOptions): Display => {
 }
 
 export const HD_53 = createDisplay({ columns: 53, rows: 20 })
+
+const ANALOG_COLUMNS = 30
+
+const VIDEO: Record<VideoSystem, { rows: number; lines: number }> = {
+  pal: { rows: 16, lines: 288 },
+  ntsc: { rows: 13, lines: 240 },
+}
+
+export const cameraWidth = (camera: CameraId) => CAMERAS.find(({ id }) => id === camera)!.width
+
+/** The chip adds the characters to the video itself, so they are as wide as the camera image. */
+export function createAnalogDisplay(video: VideoSystem, camera: CameraId, shift = { x: 0, y: 0 }) {
+  const { rows, lines } = VIDEO[video]
+  const pixelWidth = cameraWidth(camera) / (ANALOG_COLUMNS * ANALOG_TILE.width)
+  const pixelHeight = PICTURE.height / lines
+
+  const display = createDisplay({
+    columns: ANALOG_COLUMNS,
+    rows,
+    cellWidth: ANALOG_TILE.width * pixelWidth,
+    cellHeight: ANALOG_TILE.height * pixelHeight,
+    video,
+  })
+
+  return {
+    ...display,
+    left: display.left + shift.x * pixelWidth,
+    top: display.top + shift.y * pixelHeight,
+  }
+}
 
 /** A text that a flight controller sends to the goggles. */
 export interface Write {

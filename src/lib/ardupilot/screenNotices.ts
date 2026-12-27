@@ -1,7 +1,7 @@
 import { FIRMWARES, type Firmware } from '../symbols'
 
 import type { ElementId } from './draw'
-import { gridLabel, isDisplayPort, RESOLUTIONS, resolutionOf, symbolSet } from './goggles'
+import { gridLabel, hasOutput, OUTPUT, RESOLUTIONS, resolutionOf, symbolSet } from './goggles'
 import { ELEMENT_LABELS } from './labels'
 import type { Measures } from './layout'
 import type { Params } from './params'
@@ -12,6 +12,7 @@ interface ScreenState {
   measures: Measures
   /** Whether the goggles can show the resolution of the screen. */
   isSupported: boolean
+  isAnalog: boolean
 }
 
 const nameOf = (firmware: Firmware) => FIRMWARES.find(({ id }) => id === firmware)?.label
@@ -22,7 +23,7 @@ const gridOf = (resolution: number) => RESOLUTIONS[resolution] ?? RESOLUTIONS[0]
 
 /** Everything that keeps the goggles from showing the screen like the preview. */
 export function screenWarnings(state: ScreenState, fontFirmware: Firmware | null | undefined) {
-  const { params, screen, measures, isSupported } = state
+  const { params, screen, measures, isSupported, isAnalog } = state
   const symbols = symbolSet(params)
   const cut = [...measures].filter(([, { isCut }]) => isCut).map(([id]) => id)
   const warnings: string[] = []
@@ -33,25 +34,34 @@ export function screenWarnings(state: ScreenState, fontFirmware: Firmware | null
     )
   }
 
-  if (!isDisplayPort(params)) {
-    warnings.push('OSD_TYPE in this file is not 5, so HD goggles will not show these screens.')
+  if (isAnalog && !hasOutput(params, OUTPUT.analog)) {
+    warnings.push(
+      'OSD_TYPE is not 1, so analog video will not have these screens. Change the output in Settings.',
+    )
   }
 
-  if (fontFirmware && fontFirmware !== symbols) {
+  if (!isAnalog && !hasOutput(params, OUTPUT.displayPort)) {
+    warnings.push(
+      'OSD_TYPE is not 5, so HD goggles will not show these screens. Change the output in Settings.',
+    )
+  }
+
+  if (!isAnalog && fontFirmware && fontFirmware !== symbols) {
     warnings.push(
       `The font of the preview is for ${nameOf(fontFirmware)}, but the flight controller sends ${nameOf(symbols)} symbols. Change the symbols in Settings or choose another font.`,
     )
   }
 
   if (cut.length > 0) {
-    warnings.push(`Does not fit the screen of the goggles: ${listNames(cut)}.`)
+    warnings.push(`Does not fit the screen: ${listNames(cut)}.`)
   }
 
   return warnings
 }
 
 /** ArduPilot 4.8 no longer sends what is outside of OSDn_TXT_RES. */
-export function nextVersionNote({ params, screen, measures, isSupported }: ScreenState) {
+export function nextVersionNote(state: ScreenState) {
+  const { params, screen, measures, isSupported, isAnalog } = state
   const resolution = resolutionOf(params, screen)
   const grid = gridOf(resolution)
 
@@ -63,7 +73,7 @@ export function nextVersionNote({ params, screen, measures, isSupported }: Scree
     })
     .map(([id]) => id)
 
-  if (!isSupported || outside.length === 0) {
+  if (isAnalog || !isSupported || outside.length === 0) {
     return null
   }
 

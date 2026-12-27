@@ -15,6 +15,8 @@ export type DrawFrame = (time: number, isBlinkHidden: boolean) => Map<number, Ce
 /** Something to show in the goggles, whichever firmware draws it. */
 export interface Scene {
   display: Display
+  /** Seconds from one blink to the next. */
+  blinkPeriod: number
   /** Firmwares carry values from frame to frame, so every run of the preview starts anew. */
   start: (time: number, fontPages: number) => DrawFrame
   horizonAt: (time: number) => Horizon

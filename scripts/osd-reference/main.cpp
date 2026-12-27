@@ -2,6 +2,7 @@
 #include "fake.h"
 #define private public
 #define protected public
+#include <AP_OSD/AP_OSD_MAX7456.h>
 #include <AP_OSD/AP_OSD_MSP.h>
 #include <AP_OSD/AP_OSD_MSP_DisplayPort.h>
 #undef private
@@ -47,12 +48,20 @@ void AP_Param::setup_object_defaults(const void *object, const GroupInfo *info) 
     }
 }
 
-void AP_MSP_Telem_Backend::msp_displayport_write_string(uint8_t col, uint8_t row, bool, const char *string, uint8_t font_table) {
-    const size_t length = strnlen(string, OSD_MSP_DISPLAYPORT_MAX_STRING_LENGTH);
-    printf("%u %u %u ", col, row, font_table);
-    for (size_t i = 0; i < length; i++) printf("%02x", (uint8_t)string[i]);
+static void print_text(uint8_t col, uint8_t row, uint8_t page, const char *text, size_t length) {
+    printf("%u %u %u ", col, row, page);
+    for (size_t i = 0; i < length; i++) printf("%02x", (uint8_t)text[i]);
     printf("\n");
 }
+
+void AP_MSP_Telem_Backend::msp_displayport_write_string(uint8_t col, uint8_t row, bool, const char *string, uint8_t font_table) {
+    print_text(col, row, font_table, string, strnlen(string, OSD_MSP_DISPLAYPORT_MAX_STRING_LENGTH));
+}
+
+struct AnalogOSD : AP_OSD_MAX7456 {
+    AnalogOSD(AP_OSD &osd, vid_format format) : AP_OSD_MAX7456(osd, nullptr) { _format = format; }
+    void write(uint8_t x, uint8_t y, const char *text) override { print_text(x, y, 0, text, strlen(text)); }
+};
 
 AP_OSD_Backend *AP_OSD_MSP::probe(AP_OSD &) { return nullptr; }
 
@@ -140,7 +149,12 @@ int main(int argc, char **) {
             osd->_stats.last_distance_m = sensors.distance;
             osd->_stats.avg_current_a = sensors.averageCurrent;
             osd->max_battery_voltage.set(sensors.maxBatteryVoltage);
-            osd->init_backend(AP_OSD::OSD_MSP_DISPLAYPORT, 0);
+            if (value.empty()) {
+                osd->init_backend(AP_OSD::OSD_MSP_DISPLAYPORT, 0);
+            } else {
+                osd->_backends[0] = new AnalogOSD(*osd, value == "pal" ? AP_OSD_Backend::FORMAT_PAL : AP_OSD_Backend::FORMAT_NTSC);
+                osd->_backends[0]->init_symbol_set(AP_OSD_AbstractScreen::symbols_lookup_table, AP_OSD_NUM_SYMBOLS);
+            }
             osd->_backends[0]->blink_phase = name == "hidden" ? 0 : 2;
             osd->screen[0].set_backend(osd->_backends[0]);
             osd->screen[0].draw();

@@ -38,11 +38,12 @@ interface ScreenOptionsProps {
   measures: Measures
   /** The grid of the goggles. */
   grid: Grid
+  isAnalog: boolean
   onApply: (changes: Changes) => void
 }
 
 export function ScreenOptions(props: ScreenOptionsProps) {
-  const { params, screen, measures, grid, onApply } = props
+  const { params, screen, measures, grid, isAnalog, onApply } = props
   const [from, setFrom] = useState<string | null>(null)
   const prefix = `OSD${screen}`
   const source = from ?? String(guessGrid(params, screen, measures))
@@ -71,20 +72,22 @@ export function ScreenOptions(props: ScreenOptionsProps) {
         >
           Use screen {screen}
         </CheckField>
-        <div className="space-y-1.5">
-          <p className="font-medium">Grid for the goggles</p>
-          <ChoiceSelect
-            label={`${prefix}_TXT_RES`}
-            options={RESOLUTION_OPTIONS}
-            value={String(resolutionOf(params, screen))}
-            className="w-full"
-            onChange={(value) => onApply([[`${prefix}_TXT_RES`, Number(value)]])}
-          />
-          <p className="text-xs text-pretty text-muted-foreground">
-            {prefix}_TXT_RES. DJI and Walksnail ignore it, HDZero and wtfos change the grid. Value 3
-            needs ArduPilot 4.8, except for wtfos.
-          </p>
-        </div>
+        {!isAnalog && (
+          <div className="space-y-1.5">
+            <p className="font-medium">Grid for the goggles</p>
+            <ChoiceSelect
+              label={`${prefix}_TXT_RES`}
+              options={RESOLUTION_OPTIONS}
+              value={String(resolutionOf(params, screen))}
+              className="w-full"
+              onChange={(value) => onApply([[`${prefix}_TXT_RES`, Number(value)]])}
+            />
+            <p className="text-xs text-pretty text-muted-foreground">
+              {prefix}_TXT_RES. DJI and Walksnail ignore it, HDZero and wtfos change the grid. Value
+              3 needs ArduPilot 4.8, except for wtfos.
+            </p>
+          </div>
+        )}
         <div className="space-y-1.5">
           <p className="font-medium">Move the layout to another grid</p>
           <div className="flex items-center gap-2">

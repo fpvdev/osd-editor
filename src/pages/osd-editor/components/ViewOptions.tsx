@@ -3,7 +3,7 @@ import { ChevronDownIcon } from 'lucide-react'
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { GOGGLES, type GogglesId } from '@/lib/ardupilot/goggles'
+import { ALL_GOGGLES, type GogglesId } from '@/lib/ardupilot/goggles'
 import { CAMERAS, type CameraId } from '@/lib/osd/display'
 
 interface ViewOptionsProps {
@@ -21,7 +21,7 @@ export function ViewOptions({ goggles, camera, onGoggles, onCamera }: ViewOption
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="outline" title="Goggles and camera">
-          {labelOf(GOGGLES, goggles)}
+          {labelOf(ALL_GOGGLES, goggles)}
           <span className="text-muted-foreground max-sm:sr-only">{labelOf(CAMERAS, camera)}</span>
           <ChevronDownIcon className="text-muted-foreground" />
         </Button>
@@ -31,7 +31,7 @@ export function ViewOptions({ goggles, camera, onGoggles, onCamera }: ViewOption
           <p className="font-medium">Goggles</p>
           <ChoiceSelect
             label="Goggles"
-            options={GOGGLES}
+            options={ALL_GOGGLES}
             value={goggles}
             className="w-full"
             onChange={onGoggles}

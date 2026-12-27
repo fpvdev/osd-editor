@@ -8,6 +8,7 @@ import type { ElementId } from './elements'
 import { readingsAt } from './flight'
 import type { Settings } from './settings'
 
+const BLINK_PERIOD = 0.5
 const STEPS_PER_ROW = 9
 const PITCH_STEPS = 25
 /** The row where a level horizon is drawn, counted from the position of the element. */
@@ -26,6 +27,7 @@ export function createScene(
 
   return {
     display,
+    blinkPeriod: BLINK_PERIOD,
     start: (_, fontPages) => (time, isBlinkHidden) => {
       const drawn = drawOsd(layout, readingsAt(time, sceneId, settings), isBlinkHidden)
 

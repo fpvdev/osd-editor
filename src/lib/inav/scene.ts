@@ -9,6 +9,7 @@ import { createMemory, crosshairPosition } from './hud'
 import { drawOsd } from './screen'
 import type { Settings } from './settings'
 
+const BLINK_PERIOD = 1
 const HORIZON_ROWS = 4.5
 
 export function createScene(
@@ -21,6 +22,7 @@ export function createScene(
 
   return {
     display,
+    blinkPeriod: BLINK_PERIOD,
     start: () => {
       const memory = createMemory()
 

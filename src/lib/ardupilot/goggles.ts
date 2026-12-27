@@ -1,4 +1,13 @@
-import { createDisplay, HD_53, type Display, type Grid } from '../osd/display'
+import {
+  createAnalogDisplay,
+  createDisplay,
+  HD_53,
+  type CameraId,
+  type Display,
+  type Grid,
+  type VideoSystem,
+} from '../osd/display'
+import { clamp } from '../osd/firmware'
 import type { Firmware } from '../symbols'
 
 import { param, type Params } from './params'
@@ -54,13 +63,38 @@ export const GOGGLES = [
   { id: 'any', label: 'By OSDn_TXT_RES', display: [SD, HD_50, HD_60, HD_53] },
 ] as const satisfies Goggles[]
 
-export type GogglesId = (typeof GOGGLES)[number]['id']
+export const ANALOG_GOGGLES = [
+  { id: 'pal', label: 'Analog, PAL' },
+  { id: 'ntsc', label: 'Analog, NTSC' },
+] as const satisfies { id: VideoSystem; label: string }[]
+
+export const ALL_GOGGLES = [...GOGGLES, ...ANALOG_GOGGLES]
+
+export type HdGogglesId = (typeof GOGGLES)[number]['id']
+export type GogglesId = HdGogglesId | VideoSystem
+
+export const isAnalog = (id: GogglesId): id is VideoSystem => id === 'pal' || id === 'ntsc'
 
 export const resolutionOf = (params: Params, screen: number) =>
   param(params, `OSD${screen}_TXT_RES`)
 
+/** From the registers of the MAX7456, where the middle of the range is no shift. */
+const analogShift = (params: Params) => ({
+  x: clamp(param(params, 'OSD_H_OFFSET'), 0, 63) - 32,
+  y: clamp(param(params, 'OSD_V_OFFSET'), 0, 31) - 16,
+})
+
 /** Returns null when the goggles do not support OSDn_TXT_RES of the screen. */
-export function displayOf(id: GogglesId, params: Params, screen: number): Display | null {
+export function displayOf(
+  id: GogglesId,
+  params: Params,
+  screen: number,
+  camera: CameraId,
+): Display | null {
+  if (isAnalog(id)) {
+    return createAnalogDisplay(id, camera, analogShift(params))
+  }
+
   const display: Goggles['display'] = GOGGLES.find((goggles) => goggles.id === id)!.display
 
   return Array.isArray(display) ? (display[resolutionOf(params, screen)] ?? null) : display
@@ -91,7 +125,8 @@ export function symbolSet(params: Params): Firmware {
   return options & SYMBOL_OPTIONS.betaflight ? 'betaflight' : 'ardupilot'
 }
 
-const DISPLAYPORT = 5
+/** Values of OSD_TYPE. */
+export const OUTPUT = { analog: 1, displayPort: 5 }
 
-export const isDisplayPort = (params: Params) =>
-  ['OSD_TYPE', 'OSD_TYPE2'].some((name) => param(params, name) === DISPLAYPORT)
+export const hasOutput = (params: Params, output: number) =>
+  ['OSD_TYPE', 'OSD_TYPE2'].some((name) => param(params, name) === output)

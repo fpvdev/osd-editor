@@ -12,6 +12,7 @@ import { SCENES } from '../osd/scenes'
 
 import { createMemory, drawScreen, ELEMENT_IDS, type ElementId, type Memory } from './draw'
 import { chargedVoltage, sensorsAt, widestSensors } from './flight'
+import { OUTPUT } from './goggles'
 import { elementOf, param, paramNames, type Params } from './params'
 import type { Sensors } from './sensors'
 
@@ -75,7 +76,7 @@ export function measureScreen(params: Params, screen: number, display: Display) 
   )
 
   const add = (sensors: Sensors, memory: Memory) => {
-    for (const element of drawScreen(params, screen, sensors, memory, false)) {
+    for (const element of drawScreen(params, screen, sensors, memory, false, display.video)) {
       const measure = found.get(element.id)!
 
       for (const { x, y, isBlank } of writtenGlyphs(element)) {
@@ -350,8 +351,8 @@ export function availableElements(params: Params): ElementId[] {
   return elements.length > 0 ? elements : usualElements
 }
 
-/** A parameter file with the defaults of ArduPilot, moved to a grid for HD goggles. */
-export function createSource(grid: Grid, resolution: number): string {
+/** A parameter file with the defaults of ArduPilot, moved to the grid of the goggles. */
+export function createSource({ visible, video }: Display, resolution: number): string {
   const initial = new Map<string, number>()
 
   for (const name of paramNames()) {
@@ -370,9 +371,9 @@ export function createSource(grid: Grid, resolution: number): string {
     }
   }
 
-  initial.set('OSD_TYPE', 5)
+  initial.set('OSD_TYPE', video ? OUTPUT.analog : OUTPUT.displayPort)
 
-  for (const [name, value] of fitScreen(initial, 1, { columns: 30, rows: 16 }, grid)) {
+  for (const [name, value] of fitScreen(initial, 1, { columns: 30, rows: 16 }, visible)) {
     initial.set(name, value)
   }
 

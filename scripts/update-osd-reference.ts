@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,7 @@ const LIBRARIES = resolve(source, 'libraries')
 const HARNESS = fileURLToPath(new URL('osd-reference', import.meta.url))
 const LIB = fileURLToPath(new URL('../src/lib/ardupilot', import.meta.url))
 
-const OSD_SOURCES = ['', '_Backend', '_Screen', '_Setting', '_MSP_DisplayPort'].map(
+const OSD_SOURCES = ['', '_Backend', '_Screen', '_Setting', '_MAX7456', '_MSP_DisplayPort'].map(
   (name) => `AP_OSD/AP_OSD${name}.cpp`,
 )
 
@@ -118,14 +118,22 @@ async function readFirmware(program: string) {
   }
 }
 
-const toInput = ({ params, sensors, isBlinkHidden }: Scenario) => [
+const toInput = ({ params, sensors, isBlinkHidden, video }: Scenario) => [
   'begin',
   ...Object.entries(params).map(([name, value]) =>
     name === 'MSP_OPTIONS' ? `sensor mspOptions ${value}` : `param ${name} ${value}`,
   ),
   ...Object.entries(sensors).map(([name, value]) => `sensor ${name} ${value}`),
-  `draw ${isBlinkHidden ? 'hidden' : 'shown'}`,
+  ['draw', isBlinkHidden ? 'hidden' : 'shown', video].join(' '),
 ]
+
+/** The fonts for analog video, by the number in OSD_FONT. */
+async function copyFonts() {
+  const fonts = join(LIBRARIES, 'AP_OSD/fonts')
+  const files = (await readdir(fonts)).filter((file) => /^font\d\.bin$/.test(file))
+
+  await Promise.all(files.map((file) => copyFile(join(fonts, file), join(LIB, 'fonts', file))))
+}
 
 const directory = await mkdtemp(join(tmpdir(), 'osd-reference-'))
 
@@ -134,6 +142,7 @@ try {
   const firmware = await readFirmware(program)
 
   await writeFile(join(LIB, 'firmware.json'), `${JSON.stringify(firmware)}\n`)
+  await copyFonts()
 
   const elements = firmware.params
     .map(({ name }) => /^OSD1_(\w+)_EN$/.exec(name)?.[1])

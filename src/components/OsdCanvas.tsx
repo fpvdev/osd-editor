@@ -1,11 +1,10 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
 
-import { pageCount, type OsdFont } from '@/lib/font/types'
-import { CAMERAS, PICTURE, type CameraId, type Cell } from '@/lib/osd/display'
+import { pageCount, type GlyphSet } from '@/lib/font/types'
+import { cameraWidth, PICTURE, type CameraId, type Cell } from '@/lib/osd/display'
 import { horizonBackground, type Scene } from '@/lib/osd/scene'
 
 const FRAMES_PER_SECOND = 10
-const BLINK_SECONDS = 1
 const START_TIME = 3
 
 const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
@@ -17,7 +16,7 @@ export interface GlyphLinks {
 }
 
 interface OsdCanvasProps {
-  font: OsdFont
+  font: GlyphSet
   scene: Scene
   label: string
   isPlaying: boolean
@@ -33,9 +32,11 @@ export function OsdCanvas(props: OsdCanvasProps) {
   const cellsRef = useRef(new Map<number, Cell>())
   const timeRef = useRef(START_TIME)
   const { tile, glyphs } = font
-  const { display } = scene
+  const { display, blinkPeriod } = scene
   const { columns, rows } = display
-  const { width } = CAMERAS.find(({ id }) => id === camera)!
+  const width = cameraWidth(camera)
+  /** Analog video has nothing outside of the camera image. */
+  const sideBar = display.video ? (PICTURE.width - width) / 2 : 0
 
   useEffect(() => {
     const context = canvasRef.current?.getContext('2d')
@@ -69,7 +70,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
 
     const drawOsd = () => {
       const time = timeRef.current
-      const isBlinkHidden = isPlaying && time % BLINK_SECONDS < BLINK_SECONDS / 2
+      const isBlinkHidden = isPlaying && time % blinkPeriod < blinkPeriod / 2
 
       cellsRef.current = drawFrame(time, isBlinkHidden)
       context.clearRect(0, 0, context.canvas.width, context.canvas.height)
@@ -110,7 +111,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
     })
 
     return () => cancelAnimationFrame(request)
-  }, [font, glyphs, tile, scene, display, columns, width, isPlaying])
+  }, [font, glyphs, tile, scene, display, blinkPeriod, columns, width, isPlaying])
 
   const glyphAt = (event: MouseEvent<HTMLCanvasElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -143,22 +144,27 @@ export function OsdCanvas(props: OsdCanvasProps) {
         className="absolute inset-y-0 left-1/2 -translate-x-1/2"
         style={{ width: percent(width, PICTURE.width) }}
       />
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={label}
-        width={columns * tile.width}
-        height={rows * tile.height}
-        className="absolute"
-        onMouseMove={glyphLinks && ((event) => showLink(event, glyphLinks))}
-        onClick={glyphLinks && ((event) => openLink(event, glyphLinks))}
-        style={{
-          left: percent(display.left, PICTURE.width),
-          top: percent(display.top, PICTURE.height),
-          width: percent(columns * display.cellWidth, PICTURE.width),
-          height: percent(rows * display.cellHeight, PICTURE.height),
-        }}
-      />
+      <div
+        className="absolute inset-0"
+        style={{ clipPath: `inset(0 ${percent(sideBar, PICTURE.width)})` }}
+      >
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={label}
+          width={columns * tile.width}
+          height={rows * tile.height}
+          className="absolute"
+          onMouseMove={glyphLinks && ((event) => showLink(event, glyphLinks))}
+          onClick={glyphLinks && ((event) => openLink(event, glyphLinks))}
+          style={{
+            left: percent(display.left, PICTURE.width),
+            top: percent(display.top, PICTURE.height),
+            width: percent(columns * display.cellWidth, PICTURE.width),
+            height: percent(rows * display.cellHeight, PICTURE.height),
+          }}
+        />
+      </div>
     </div>
   )
 }

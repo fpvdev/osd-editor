@@ -11,11 +11,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctype.h>
+#include <memory>
 #include <string>
 
 #define OSD_ENABLED 1
 #define OSD_PARAM_ENABLED 0
 #define HAL_WITH_MSP_DISPLAYPORT 1
+#define HAL_WITH_OSD_BITMAP 1
 #define HAL_WITH_ESC_TELEM 1
 #define HAL_MSP_ENABLED 1
 #define HAL_GCS_ENABLED 0
@@ -169,6 +171,15 @@ struct Scheduler {
     void delay(int) {}
 };
 struct HAL { Util *util; Scheduler *scheduler; };
+struct Semaphore { void take_blocking() {} void give() {} };
+struct Device {
+    Semaphore *get_semaphore() { static Semaphore s; return &s; }
+    bool write_register(uint8_t, uint8_t) { return true; }
+    bool read_registers(uint8_t, uint8_t *, uint32_t) { return true; }
+    bool transfer(const uint8_t *, uint32_t, uint8_t *, uint32_t) { return true; }
+    bool transfer_fullduplex(uint8_t *, uint32_t) { return true; }
+};
+template <typename T> using OwnPtr = std::unique_ptr<T>;
 inline uint32_t millis() { return 1000000; }
 [[noreturn]] inline void panic(const char *) { abort(); }
 }

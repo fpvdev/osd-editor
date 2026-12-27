@@ -23,6 +23,7 @@ export const placeElements = <Id extends string>(places: Places<Id>) =>
 /** A screen without elements that change. */
 export const stillScene = (writesFor: (fontPages: number) => Write[]): Scene => ({
   display: HD_53,
+  blinkPeriod: 1,
   start: (_, fontPages) => {
     const drawn = limitPages([{ id: 'text', writes: writesFor(fontPages) }], fontPages)
     const cells = placeGlyphs(drawn, HD_53)

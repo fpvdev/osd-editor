@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { canConnect, type FlightControllerState } from '@/hooks/useFlightController'
 import { useParamChanges } from '@/hooks/useParamChanges'
 import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
+import { loadFont } from '@/lib/ardupilot/analogFonts'
 import { osdScopes } from '@/lib/ardupilot/exportScopes'
 import { displayOf, FALLBACK_DISPLAY, gridLabel, symbolSet } from '@/lib/ardupilot/goggles'
 import { availableElements } from '@/lib/ardupilot/layout'
@@ -20,11 +21,13 @@ import { nextVersionNote, screenWarnings } from '@/lib/ardupilot/screenNotices'
 import { SECTIONS } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 
+import { useAnalogFont } from '../hooks/useAnalogFont'
 import { useElementKeys } from '../hooks/useElementKeys'
 import { useElements } from '../hooks/useElements'
 import { useScreenView } from '../hooks/useScreenView'
 import { useViewFont } from '../hooks/useViewFont'
 
+import { AnalogFontDialog } from './AnalogFontDialog'
 import { ElementMenu } from './ElementMenu'
 import { ElementPanel } from './ElementPanel'
 import { FlightControllerDialog } from './FlightControllerDialog'
@@ -68,9 +71,16 @@ export function ScreenEditor(props: ScreenEditorProps) {
     () => SCREENS.find((number) => isScreenOn(params, number)) ?? SCREENS[0],
   )
 
-  const view = useScreenView()
+  const view = useScreenView(params)
   const viewFont = useViewFont(symbolSet(params))
-  const supported = displayOf(view.goggles, params, screen)
+  const analogFont = useAnalogFont(param(params, 'OSD_FONT'), loadFont)
+  const font = view.isAnalog ? analogFont.font : viewFont.font
+
+  const supported = useMemo(
+    () => displayOf(view.goggles, params, screen, view.camera),
+    [view.goggles, params, screen, view.camera],
+  )
+
   const display = supported ?? FALLBACK_DISPLAY
 
   const available = useMemo(() => availableElements(base), [base])
@@ -89,7 +99,14 @@ export function ScreenEditor(props: ScreenEditorProps) {
     [name, source, isNew, isDevice, history, onChange],
   )
 
-  const screenState = { params, screen, measures, isSupported: supported !== null }
+  const screenState = {
+    params,
+    screen,
+    measures,
+    isSupported: supported !== null,
+    isAnalog: view.isAnalog,
+  }
+
   const warnings = screenWarnings(screenState, viewFont.firmware)
 
   const addedScreens = SCREENS.filter(
@@ -144,6 +161,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
             screen={screen}
             measures={measures}
             grid={display.visible}
+            isAnalog={view.isAnalog}
             onApply={apply}
           />
         </ScreenToolbar>
@@ -163,9 +181,9 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 onCancel={elements.cancelDrag}
                 menu={<ElementMenu elements={elements} />}
               >
-                {viewFont.font ? (
+                {font ? (
                   <OsdCanvas
-                    font={viewFont.font}
+                    font={font}
                     scene={scene}
                     label={`OSD screen ${screen}`}
                     camera={view.camera}
@@ -213,11 +231,24 @@ export function ScreenEditor(props: ScreenEditorProps) {
         </div>
       </main>
 
-      {dialog === 'font' && (
+      {dialog === 'font' && view.isAnalog && (
+        <AnalogFontDialog
+          font={analogFont}
+          selected={param(params, 'OSD_FONT')}
+          onSelect={(id) => apply([['OSD_FONT', id]])}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === 'font' && !view.isAnalog && (
         <ViewFontDialog current={viewFont.name} onChoose={viewFont.choose} onClose={closeDialog} />
       )}
       {dialog === 'settings' && (
-        <OsdSettingsDialog params={params} onApply={apply} onClose={closeDialog} />
+        <OsdSettingsDialog
+          params={params}
+          isAnalog={view.isAnalog}
+          onApply={apply}
+          onClose={closeDialog}
+        />
       )}
       {dialog === 'device' && (
         <FlightControllerDialog

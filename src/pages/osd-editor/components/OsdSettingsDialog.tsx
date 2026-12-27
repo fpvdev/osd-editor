@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import type { Changes } from '@/hooks/useParamChanges'
-import { SYMBOL_OPTIONS, symbolSet } from '@/lib/ardupilot/goggles'
+import { OUTPUT, SYMBOL_OPTIONS, symbolSet } from '@/lib/ardupilot/goggles'
 import { param, type Params } from '@/lib/ardupilot/params'
 import { FIRMWARES, type Firmware } from '@/lib/symbols'
 
@@ -22,6 +22,11 @@ const UNITS = [
   { id: '1', label: 'Imperial' },
   { id: '2', label: 'SI' },
   { id: '3', label: 'Aviation' },
+]
+
+const OUTPUTS = [
+  { id: String(OUTPUT.displayPort), label: 'HD goggles, DisplayPort' },
+  { id: String(OUTPUT.analog), label: 'Analog video, MAX7456' },
 ]
 
 const OPTIONS = [
@@ -60,15 +65,23 @@ const NUMBERS: NumberSetting[] = [
   { name: 'OSD_MSG_TIME', label: 'Message time, s', min: 1, max: 20 },
 ]
 
+const ANALOG_NUMBERS: NumberSetting[] = [
+  { name: 'OSD_H_OFFSET', label: 'Horizontal offset', min: 0, max: 63 },
+  { name: 'OSD_V_OFFSET', label: 'Vertical offset', min: 0, max: 31 },
+]
+
 interface OsdSettingsDialogProps {
   params: Params
+  isAnalog: boolean
   onApply: (changes: Changes) => void
   onClose: () => void
 }
 
-export function OsdSettingsDialog({ params, onApply, onClose }: OsdSettingsDialogProps) {
+export function OsdSettingsDialog(props: OsdSettingsDialogProps) {
+  const { params, isAnalog, onApply, onClose } = props
   const id = useId()
   const options = param(params, 'OSD_OPTIONS')
+  const numbers = isAnalog ? [...NUMBERS, ...ANALOG_NUMBERS] : NUMBERS
 
   const changeSymbols = (firmware: Firmware) => {
     const others = param(params, 'MSP_OPTIONS') & ~(SYMBOL_OPTIONS.betaflight | SYMBOL_OPTIONS.inav)
@@ -85,7 +98,18 @@ export function OsdSettingsDialog({ params, onApply, onClose }: OsdSettingsDialo
           <DialogDescription>They are the same for all screens.</DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
+          <div className="space-y-1.5">
+            <p className="font-medium">Output</p>
+            <ChoiceSelect
+              label="OSD_TYPE"
+              options={OUTPUTS}
+              value={String(param(params, 'OSD_TYPE'))}
+              placeholder={`OSD_TYPE ${param(params, 'OSD_TYPE')}`}
+              className="w-full"
+              onChange={(value) => onApply([['OSD_TYPE', Number(value)]])}
+            />
+          </div>
           <div className="space-y-1.5">
             <p className="font-medium">Units</p>
             <ChoiceSelect
@@ -96,23 +120,26 @@ export function OsdSettingsDialog({ params, onApply, onClose }: OsdSettingsDialo
               onChange={(value) => onApply([['OSD_UNITS', Number(value)]])}
             />
           </div>
-          <div className="space-y-1.5">
-            <p className="font-medium">Symbols for the font of</p>
-            <ChoiceSelect
-              label="MSP_OPTIONS"
-              options={FIRMWARES}
-              value={symbolSet(params)}
-              className="w-full"
-              onChange={changeSymbols}
-            />
-          </div>
+          {!isAnalog && (
+            <div className="space-y-1.5">
+              <p className="font-medium">Symbols for the font of</p>
+              <ChoiceSelect
+                label="MSP_OPTIONS"
+                options={FIRMWARES}
+                value={symbolSet(params)}
+                className="w-full"
+                onChange={changeSymbols}
+              />
+            </div>
+          )}
         </div>
 
         <div className="space-y-3">
           <h3 className="font-medium">Warnings and values</h3>
           <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            {NUMBERS.filter(({ name, isCustom }) => !isCustom || params.has(name)).map(
-              ({ name, label, min, max, isInteger }) => (
+            {numbers
+              .filter(({ name, isCustom }) => !isCustom || params.has(name))
+              .map(({ name, label, min, max, isInteger }) => (
                 <div key={name} className="flex items-center justify-between gap-3" title={name}>
                   <label htmlFor={id + name} className="text-muted-foreground">
                     {label}
@@ -128,8 +155,7 @@ export function OsdSettingsDialog({ params, onApply, onClose }: OsdSettingsDialo
                     onChange={(value) => onApply([[name, value]])}
                   />
                 </div>
-              ),
-            )}
+              ))}
           </div>
         </div>
 

@@ -1,10 +1,10 @@
 /*
  * Draws the OSD screens exactly as ArduPilot does.
- * Ported from AP_OSD_Screen.cpp, AP_OSD_Backend.cpp, AP_OSD_MSP_DisplayPort.cpp and AP_OLC.cpp of
- * ArduPilot (https://github.com/ArduPilot/ardupilot), licensed under GPL-3.0-or-later.
+ * Ported from AP_OSD_Screen.cpp, AP_OSD_Backend.cpp, AP_OSD_MSP_DisplayPort.cpp, AP_OSD_MAX7456.cpp
+ * and AP_OLC.cpp of ArduPilot (https://github.com/ArduPilot/ardupilot), licensed under GPL-3.0-or-later.
  * `npm run update-osd-reference` compares the result with the original code.
  */
-import type { DrawnElement, Write } from '../osd/display'
+import type { DrawnElement, VideoSystem, Write } from '../osd/display'
 
 import firmware from './firmware.json'
 import { format } from './format'
@@ -42,6 +42,7 @@ const OPTION = {
 const MSP_OPTION = { betaflightSymbols: 1 << 2, inavSymbols: 1 << 3 }
 
 const TILE_RATIO = f(12 / 18)
+const ANALOG_TILE_RATIO = { pal: f(12 / 15), ntsc: f(12 / f(18.46)) }
 const HORIZON_REACH = 4
 const MAX_PITCH = f((Math.PI / 180) * 20)
 const ROWS_PER_RADIAN = f(16 / ((Math.PI / 180) * 80))
@@ -178,13 +179,22 @@ class Frame {
   readonly units: number
   /** The original draws some texts in letters when the font is from Betaflight. */
   readonly hasBetaflightLetters: boolean
+  /** Width of a character to its height. */
+  readonly tileRatio: number
   private readonly params: Params
   private readonly isBlinkHidden: boolean
   private readonly symbols: Record<SymbolName, number>
   private readonly isInav: boolean
   private readonly isPacked: boolean
+  private readonly maxSent: number
 
-  constructor(params: Params, sensors: Sensors, memory: Memory, isBlinkHidden: boolean) {
+  constructor(
+    params: Params,
+    sensors: Sensors,
+    memory: Memory,
+    isBlinkHidden: boolean,
+    video?: VideoSystem,
+  ) {
     this.params = params
     this.s = sensors
     this.memory = memory
@@ -193,11 +203,16 @@ class Frame {
 
     const options = param(params, 'MSP_OPTIONS')
     const isBetaflight = (options & MSP_OPTION.betaflightSymbols) !== 0
+    const isInav = (options & MSP_OPTION.inavSymbols) !== 0
 
-    this.isInav = (options & MSP_OPTION.inavSymbols) !== 0
-    this.hasBetaflightLetters = isBetaflight && !this.isInav
-    this.symbols = firmware.symbols[this.hasBetaflightLetters ? 'betaflight' : 'ardupilot']
-    this.isPacked = this.hasOption('decimalPack') && !isBetaflight
+    // An analog OSD keeps the symbols of ArduPilot, but still takes the letters.
+    this.hasBetaflightLetters = isBetaflight && !isInav
+    this.symbols =
+      firmware.symbols[this.hasBetaflightLetters && !video ? 'betaflight' : 'ardupilot']
+    this.isInav = isInav && !video
+    this.isPacked = this.hasOption('decimalPack') && !(isBetaflight && !video)
+    this.tileRatio = video ? ANALOG_TILE_RATIO[video] : TILE_RATIO
+    this.maxSent = video ? MAX_TEXT : MAX_SENT
   }
 
   setting(name: string) {
@@ -239,7 +254,7 @@ class Frame {
     if (this.isInav) {
       this.sendInav(column, row, text.slice(0, MAX_SENT_INAV))
     } else if (text) {
-      this.writes.push({ x: column, y: row, page: 0, text: text.slice(0, MAX_SENT) })
+      this.writes.push({ x: column, y: row, page: 0, text: text.slice(0, this.maxSent) })
     }
   }
 
@@ -521,7 +536,7 @@ function drawHorizon(o: Frame, x: number, y: number) {
     const steps = o.symbol('AH_H_COUNT')
 
     for (let dx = -HORIZON_REACH; dx <= HORIZON_REACH; dx++) {
-      const position = f(f(f(f(TILE_RATIO * dx) * slope) + offset) + 0.5)
+      const position = f(f(f(f(o.tileRatio * dx) * slope) + offset) + 0.5)
       const dy = floor(position)
       const step = trunc(f(f(position - dy) * steps))
 
@@ -536,7 +551,7 @@ function drawHorizon(o: Frame, x: number, y: number) {
     const steps = o.symbol('AH_V_COUNT')
 
     for (let dy = -HORIZON_REACH; dy <= HORIZON_REACH; dy++) {
-      const position = f(f(f(f(dy / TILE_RATIO) - offset) * slope) + 0.5)
+      const position = f(f(f(f(dy / o.tileRatio) - offset) * slope) + 0.5)
       const dx = floor(position)
       const step = trunc(f(f(position - dx) * steps))
 
@@ -957,6 +972,7 @@ export function drawScreen(
   sensors: Sensors,
   memory: Memory,
   isBlinkHidden: boolean,
+  video?: VideoSystem,
 ): DrawnElement<ElementId>[] {
   return ELEMENT_IDS.flatMap((id) => {
     const { isEnabled, x, y } = elementOf(params, screen, id)
@@ -965,7 +981,7 @@ export function drawScreen(
       return []
     }
 
-    const frame = new Frame(params, sensors, memory, isBlinkHidden)
+    const frame = new Frame(params, sensors, memory, isBlinkHidden, video)
 
     ELEMENTS[id](frame, x & 0xff, y & 0xff)
 

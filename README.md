@@ -1,6 +1,6 @@
 <img src=".github/banner.svg" alt="FPVdev OSD Editor" width="100%">
 
-A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges ArduPilot OSD screens, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
+A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges ArduPilot OSD screens for HD goggles and analog video, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
 
 **[Open the app](https://fpvdev.github.io/osd-editor/)**
 
@@ -28,13 +28,13 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 
 - **Open** a parameter file from Mission Planner, QGroundControl or MAVProxy, or start a new layout
 - **Connect a flight controller** over USB to read its screens and write only what you changed, with a check of each value and an optional backup
-- **See the screens** exactly as ArduPilot 4.7 draws them, on the grid of your goggles, in flight, with warnings and on the ground
+- **See the screens** exactly as ArduPilot 4.7 draws them, on the grid of your goggles or on analog video, in flight, with warnings and on the ground
 - **Drag elements** with the mouse or move them with the arrow keys, one by one or in groups, with undo and redo
 - **Align** an element with the screen, or several elements with each other, over an optional grid and center lines
 - **Find problems**: elements that overlap or do not fit the goggles
 - **Copy** elements or a whole screen to another screen, or fit a screen to another grid
 - **Change** units, warnings, symbols and other OSD settings
-- **Preview with your font** from a file, a link or the recent fonts
+- **Preview with your font** from a file, a link or the recent fonts, and with the analog fonts of `OSD_FONT` or your own MCM file
 - **Export** the OSD parameters, only the changes, or the whole file
 - **Continue** later: layouts are saved in your browser as you edit
 
@@ -44,6 +44,7 @@ A browser app for HD FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wt
 | DJI O3 / O4 with a UHD font   | 60 × 22                                        |
 | HDZero                        | 30 × 16 or 50 × 18, by `OSDn_TXT_RES`          |
 | wtfos                         | 30 × 15, 50 × 18 or 60 × 22, by `OSDn_TXT_RES` |
+| Analog video, MAX7456         | 30 × 16 with PAL, 30 × 13 with NTSC            |
 
 ### ArduPilot Parameter Editor
 

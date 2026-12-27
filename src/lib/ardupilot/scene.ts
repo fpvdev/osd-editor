@@ -8,6 +8,8 @@ import { startMemory } from './layout'
 import { elementOf, type Params } from './params'
 
 const PITCH_DEGREES_PER_ROW = 5
+const BLINK_PERIOD = 1
+const ANALOG_BLINK_PERIOD = 0.4
 
 export function createScene(
   params: Params,
@@ -22,13 +24,16 @@ export function createScene(
 
   return {
     display,
+    blinkPeriod: display.video ? ANALOG_BLINK_PERIOD : BLINK_PERIOD,
     start: (startTime) => {
       const memory = startMemory(sensorsAt(startTime, sceneId, params), params)
 
       return (time, isBlinkHidden) => {
         const sensors = sensorsAt(time, sceneId, params)
 
-        return placeGlyphs(drawScreen(params, screen, sensors, memory, isBlinkHidden), display)
+        const drawn = drawScreen(params, screen, sensors, memory, isBlinkHidden, display.video)
+
+        return placeGlyphs(drawn, display)
       }
     },
     horizonAt: (time) => {

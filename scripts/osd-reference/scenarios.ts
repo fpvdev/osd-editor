@@ -4,6 +4,8 @@ export interface Scenario {
   params: Record<string, number>
   sensors: Record<string, number | string>
   isBlinkHidden: boolean
+  /** Only for an analog OSD. */
+  video?: 'pal' | 'ntsc'
 }
 
 const MESSAGES = [
@@ -49,6 +51,7 @@ export function createScenario(seed: number, elements: string[]): Scenario {
   return {
     params,
     isBlinkHidden: flag(0.3) === 1,
+    video: ([undefined, undefined, 'pal', 'ntsc'] as const)[seed % 4],
     sensors: {
       roll: real(-Math.PI, Math.PI) * pick([1, 1, 0.1, 0.002]),
       pitch: real(-1.5, 1.5) * pick([1, 0.2, 0.002]),
