@@ -1,10 +1,10 @@
 import { RecentList } from '@/components/RecentList'
 import { listRecent, removeRecent, type RecentFont } from '@/lib/font/recent'
 import { FHD_TILE } from '@/lib/font/types'
-import { FIRMWARES } from '@/lib/symbols'
+import { firmwareLabel } from '@/lib/symbols'
 
 const details = ({ firmware, tileWidth }: RecentFont) => [
-  FIRMWARES.find(({ id }) => id === firmware)?.label,
+  firmwareLabel(firmware),
   tileWidth === FHD_TILE.width ? '1080p' : '720p',
 ]
 

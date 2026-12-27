@@ -25,7 +25,7 @@ import { toHdzero } from '@/lib/font/convert'
 import { HD_TILE, pageCount, type OsdFont } from '@/lib/font/types'
 import { CARD_SIGNS } from '@/lib/goggles/card'
 import { describeExport, stepsBefore, waysFor, type WriteWay } from '@/lib/goggles/guide'
-import { FIRMWARES, hasColorPages, type Firmware } from '@/lib/symbols'
+import { firmwareLabel, hasColorPages, type Firmware } from '@/lib/symbols'
 
 import { useFontWriter } from '../hooks/useFontWriter'
 
@@ -50,8 +50,6 @@ interface ExportDialogProps {
   onExported: (title: string) => void
   onClose: () => void
 }
-
-const labelOf = (firmware: Firmware) => FIRMWARES.find(({ id }) => id === firmware)?.label
 
 function gogglesOf({ format }: OsdFont): Goggles {
   if (format === 'hdzero') {
@@ -123,7 +121,7 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
     hdzero: [
       pages > 2 && 'HDZero reads two pages, so the other pages are left out.',
       'HDZero cannot show half-transparent pixels, so soft edges and shadows look sharper.',
-      `The files replace the ${labelOf(replaced)} font on the card.`,
+      `The files replace the ${firmwareLabel(replaced)} font on the card.`,
     ]
       .filter(Boolean)
       .join(' '),
@@ -162,7 +160,7 @@ export function ExportDialog({ name, font, firmware, onExported, onClose }: Expo
     <Dialog open onOpenChange={(open) => !open && !isWriting && onClose()}>
       <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl lg:max-w-4xl short:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Export for {labelOf(firmware)}</DialogTitle>
+          <DialogTitle>Export for {firmwareLabel(firmware)}</DialogTitle>
           <DialogDescription className="pr-6">{describeExport(target, ways)}</DialogDescription>
         </DialogHeader>
 

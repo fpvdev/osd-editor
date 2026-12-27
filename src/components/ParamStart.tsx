@@ -8,7 +8,7 @@ import { StartHeader } from '@/components/StartHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import type { DeviceParams, FlightControllerState } from '@/hooks/useFlightController'
 import type { ParamFiles } from '@/hooks/useParamFiles'
-import type { ParamRecent } from '@/lib/ardupilot/recent'
+import type { ParamRecent, RecentFile } from '@/lib/ardupilot/recent'
 import type { Section } from '@/lib/sections'
 
 export const PARAM_FILES = '.param,.params,.parm,.txt'
@@ -33,6 +33,7 @@ interface ParamStartProps {
   fileHint: string
   files: ParamFiles
   recent: ParamRecent
+  recentDetails?: (file: RecentFile) => string[]
   device: FlightControllerState
   onDevice: (read: DeviceParams) => void
   children?: ReactNode
@@ -41,7 +42,7 @@ interface ParamStartProps {
 /** The start page of a tool that works with parameter files. */
 export function ParamStart(props: ParamStartProps) {
   const { section, title, description, fileLabel, fileHint } = props
-  const { files, recent, device, onDevice, children } = props
+  const { files, recent, recentDetails, device, onDevice, children } = props
 
   return (
     <>
@@ -62,7 +63,12 @@ export function ParamStart(props: ParamStartProps) {
             {fileLabel}
           </FileDrop>
           <DeviceReader device={device} onStart={() => files.setError(null)} onRead={onDevice} />
-          <RecentList list={recent.list} remove={recent.remove} onOpen={files.openRecent} />
+          <RecentList
+            list={recent.list}
+            remove={recent.remove}
+            details={recentDetails}
+            onOpen={files.openRecent}
+          />
           {children}
         </div>
       </main>

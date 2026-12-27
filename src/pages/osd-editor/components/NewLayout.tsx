@@ -2,7 +2,8 @@ import { PlusIcon } from 'lucide-react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { Button } from '@/components/ui/button'
-import { OSD_FIRMWARES, type LayoutFirmware } from '@/lib/osd/firmwares'
+import type { LayoutFirmware } from '@/lib/osd/detectFirmware'
+import { OSD_FIRMWARES } from '@/lib/osd/firmwares'
 import { FIRMWARES } from '@/lib/symbols'
 
 import { useNewGoggles } from '../hooks/useGoggles'

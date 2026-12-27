@@ -25,6 +25,10 @@ interface StoredFile extends Omit<ParamFile, 'history'> {
   savedAt: number
 }
 
+export interface RecentFile extends RecentItem {
+  source: string
+}
+
 type PackedFile = Omit<StoredFile, 'savedAt'>
 
 /** The flight controller was read again, and nothing was changed here or there. */
@@ -36,7 +40,7 @@ const isRepeated = (stored: PackedFile, added: PackedFile) =>
   isSameReading(parseParams(stored.source), parseParams(added.source))
 
 function createParamRecent(database: string, storeName: string) {
-  const recent = createRecent<ParamFile, StoredFile, Omit<RecentItem, 'id'>>({
+  const recent = createRecent<ParamFile, StoredFile, Omit<RecentFile, 'id'>>({
     database,
     storeName,
     pack: async ({ name, source, isNew, isDevice, history, defaults }) => ({
@@ -49,8 +53,9 @@ function createParamRecent(database: string, storeName: string) {
     }),
     content: ({ source }) => new TextEncoder().encode(source).buffer,
     isEdited: ({ history }) => history !== undefined,
-    toItem: ({ name, savedAt, isNew, history }) => ({
+    toItem: ({ name, source, savedAt, isNew, history }) => ({
       name,
+      source,
       savedAt,
       isWork: isNew || history !== undefined,
     }),

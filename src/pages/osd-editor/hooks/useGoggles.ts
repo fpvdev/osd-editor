@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import type { LayoutFirmware } from '@/lib/osd/firmwares'
+import type { LayoutFirmware } from '@/lib/osd/detectFirmware'
 import type { GogglesOptions } from '@/lib/osd/model'
 import type { Changes, Values } from '@/lib/values'
 

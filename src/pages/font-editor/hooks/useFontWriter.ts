@@ -8,7 +8,7 @@ import { installHaloOsFont } from '@/lib/goggles/haloOs'
 import { GogglesError } from '@/lib/goggles/types'
 import { chooseGoggles, withGoggles } from '@/lib/goggles/usb'
 import { installWtfosFont } from '@/lib/goggles/wtfos'
-import { FIRMWARES, type Firmware } from '@/lib/symbols'
+import { firmwareLabel, type Firmware } from '@/lib/symbols'
 
 import type { ExportResult } from '../components/ResultAlert'
 
@@ -79,7 +79,7 @@ export function useFontWriter({ font, name, firmware, onResult, onWritten }: Fon
         installHaloOsFont(adb, firmware, haloOsFiles(font, firmware)),
       )
 
-      const label = FIRMWARES.find(({ id }) => id === firmware)?.label
+      const label = firmwareLabel(firmware)
 
       return ['Open Settings › Display › OSD font', `Choose Custom for ${label}`]
     }

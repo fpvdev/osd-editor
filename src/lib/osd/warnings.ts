@@ -1,8 +1,6 @@
-import { FIRMWARES, type Firmware } from '../symbols'
+import { firmwareLabel, type Firmware } from '../symbols'
 
 import type { OsdModel, ScreenState } from './model'
-
-const nameOf = (firmware: Firmware) => FIRMWARES.find(({ id }) => id === firmware)?.label
 
 /** Everything that keeps the goggles from showing the screen like the preview. */
 export function screenWarnings(
@@ -17,7 +15,7 @@ export function screenWarnings(
 
   if (!isAnalog && fontFirmware && fontFirmware !== symbols) {
     found.push(
-      `The font of the preview is for ${nameOf(fontFirmware)}, but the flight controller sends ${nameOf(symbols)} symbols. ${symbolsHint}`,
+      `The font of the preview is for ${firmwareLabel(fontFirmware)}, but the flight controller sends ${firmwareLabel(symbols)} symbols. ${symbolsHint}`,
     )
   }
 

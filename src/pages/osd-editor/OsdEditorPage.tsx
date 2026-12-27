@@ -5,14 +5,18 @@ import { useFlightController, type DeviceParams } from '@/hooks/useFlightControl
 import { openSource, useParamFiles } from '@/hooks/useParamFiles'
 import { toSource } from '@/lib/ardupilot/device'
 import { checkScreens } from '@/lib/ardupilot/file'
-import { recentLayouts } from '@/lib/ardupilot/recent'
+import { recentLayouts, type RecentFile } from '@/lib/ardupilot/recent'
+import { detectFirmware } from '@/lib/osd/detectFirmware'
 import { checkLayout } from '@/lib/osd/firmwares'
 import { SECTIONS, startPath } from '@/lib/sections'
+import { firmwareLabel } from '@/lib/symbols'
 
 import { NewLayout } from './components/NewLayout'
 import { ScreenEditor } from './components/ScreenEditor'
 
 const SECTION = SECTIONS.osd
+
+const recentDetails = ({ source }: RecentFile) => [firmwareLabel(detectFirmware(source))]
 
 export function OsdEditorPage() {
   const device = useFlightController()
@@ -61,6 +65,7 @@ export function OsdEditorPage() {
         fileHint="Parameters of ArduPilot, or a dump or diff from the CLI of INAV"
         files={files}
         recent={recentLayouts}
+        recentDetails={recentDetails}
         device={device}
         onDevice={openDevice}
       >

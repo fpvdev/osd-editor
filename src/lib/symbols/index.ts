@@ -17,6 +17,9 @@ export const FIRMWARES: { id: Firmware; label: string }[] = [
   { id: 'ardupilot', label: 'ArduPilot' },
 ]
 
+export const firmwareLabel = (firmware: Firmware) =>
+  FIRMWARES.find(({ id }) => id === firmware)!.label
+
 function humanize(name: string) {
   const words = name
     .replace(/^SYM_/, '')
@@ -164,9 +167,7 @@ export function symbolName(firmware: Firmware, index: number): string | null {
 }
 
 export function glyphTitle(firmware: Firmware, index: number): string {
-  const firmwareLabel = FIRMWARES.find(({ id }) => id === firmware)?.label
-
-  return symbolName(firmware, index) ?? `Not used by ${firmwareLabel}`
+  return symbolName(firmware, index) ?? `Not used by ${firmwareLabel(firmware)}`
 }
 
 /** Betaflight fonts with four pages use the extra ones for message colors. */

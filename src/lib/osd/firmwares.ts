@@ -1,11 +1,10 @@
 import { checkScreens, parseParams } from '../ardupilot/file'
 import { GOGGLES_OPTIONS as ARDUPILOT_GOGGLES } from '../ardupilot/goggles'
 import { createModel as createArdupilotModel, createSource } from '../ardupilot/model'
-import { firmwareName, readCommands } from '../cli'
 import { DEFAULT_GOGGLES as INAV_DEFAULT, GOGGLES_OPTIONS as INAV_GOGGLES } from '../inav/goggles'
 import { createModel as createInavModel, createSource as createInavSource } from '../inav/model'
-import type { Firmware } from '../symbols'
 
+import { detectFirmware, type LayoutFirmware } from './detectFirmware'
 import type { GogglesOptions, OsdModel } from './model'
 
 interface OsdFirmware {
@@ -15,8 +14,6 @@ interface OsdFirmware {
   createSource: (goggles: string) => string
   defaultGoggles: string
 }
-
-export type LayoutFirmware = Exclude<Firmware, 'betaflight'>
 
 export const OSD_FIRMWARES: Record<LayoutFirmware, OsdFirmware> = {
   ardupilot: {
@@ -31,14 +28,6 @@ export const OSD_FIRMWARES: Record<LayoutFirmware, OsdFirmware> = {
     goggles: INAV_GOGGLES,
     defaultGoggles: INAV_DEFAULT,
   },
-}
-
-function detectFirmware(source: string): LayoutFirmware {
-  const isInav =
-    firmwareName(source) === 'inav' ||
-    [...readCommands(source).keys()].some((name) => name.startsWith('osd_layout '))
-
-  return isInav ? 'inav' : 'ardupilot'
 }
 
 export const createModel = (source: string) =>

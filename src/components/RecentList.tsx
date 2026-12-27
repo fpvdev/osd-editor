@@ -18,7 +18,7 @@ interface RecentListProps<Item extends RecentItem> {
   /** These functions must stay the same between renders. */
   list: () => Promise<Item[]>
   remove?: (id: string) => Promise<void>
-  details?: (item: Item) => (string | undefined)[]
+  details?: (item: Item) => string[]
   icon?: (item: Item) => ReactNode
   onOpen: (id: string) => void
 }

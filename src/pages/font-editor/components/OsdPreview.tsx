@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { OsdCanvas } from '@/components/OsdCanvas'
 import type { OsdFont } from '@/lib/font/types'
 import type { Preview } from '@/lib/osd/previews'
-import { FIRMWARES, glyphTitle, type Firmware } from '@/lib/symbols'
+import { firmwareLabel, glyphTitle, type Firmware } from '@/lib/symbols'
 
 interface OsdPreviewProps {
   font: OsdFont
@@ -15,7 +15,7 @@ interface OsdPreviewProps {
 
 /** The OSD in flight. A click on a glyph leads to its place in the font. */
 export function OsdPreview({ font, firmware, preview, isPlaying, onSelect }: OsdPreviewProps) {
-  const firmwareLabel = FIRMWARES.find(({ id }) => id === firmware)?.label
+  const label = firmwareLabel(firmware)
 
   const glyphLinks = useMemo(
     () => onSelect && { titleOf: (index: number) => glyphTitle(firmware, index), onOpen: onSelect },
@@ -28,15 +28,14 @@ export function OsdPreview({ font, firmware, preview, isPlaying, onSelect }: Osd
         <OsdCanvas
           font={font}
           scene={preview.scene}
-          label={`${firmwareLabel} ${preview.label} screen drawn with this font`}
+          label={`${label} ${preview.label} screen drawn with this font`}
           isPlaying={isPlaying}
           glyphLinks={glyphLinks}
         />
       </div>
       {onSelect && (
         <p className="text-sm text-muted-foreground">
-          Together these screens show every {firmwareLabel} symbol. Click one to find it in the
-          glyph table.
+          Together these screens show every {label} symbol. Click one to find it in the glyph table.
         </p>
       )}
     </div>
