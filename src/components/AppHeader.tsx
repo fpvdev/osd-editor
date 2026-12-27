@@ -29,50 +29,38 @@ export function AppHeader(props: AppHeaderProps) {
     document.title = `${section?.label ?? 'OSD Editor'} - FPVdev`
   }, [section])
 
-  const logo = (
-    <>
-      {title && <img src="./favicon.svg" alt="" className="size-6 sm:hidden" />}
-      <img
-        src="./logo.svg"
-        alt="FPVdev"
-        className={cn('h-[26px] w-[130px]', title && 'max-sm:hidden')}
-      />
-    </>
-  )
-
-  const sectionClass = cn(
-    'shrink-0 text-sm text-muted-foreground',
-    title ? 'hidden xl:inline' : 'max-[359px]:hidden',
-  )
-
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
       <div
         className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6', !isWide && 'max-w-7xl')}
       >
-        {section ? (
-          <Link
-            href={HOME_PATH}
-            aria-label="FPVdev, all tools"
-            title="All tools"
-            onClick={(event) => onLeave?.(event, HOME_PATH)}
-            className={cn('shrink-0', LINK_CLASS)}
-          >
-            {logo}
-          </Link>
-        ) : (
-          <div className="shrink-0">{logo}</div>
-        )}
-        {section && title && (
+        <Link
+          href={HOME_PATH}
+          aria-label="FPVdev, all tools"
+          title="All tools"
+          onClick={(event) => onLeave?.(event, HOME_PATH)}
+          className={cn('shrink-0', LINK_CLASS)}
+        >
+          {title && <img src="./favicon.svg" alt="" className="size-6 sm:hidden" />}
+          <img
+            src="./logo.svg"
+            alt=""
+            className={cn('h-[26px] w-[130px]', title && 'max-sm:hidden')}
+          />
+        </Link>
+        {section && (
           <Link
             href={startPath(section)}
             onClick={(event) => onLeave?.(event, startPath(section))}
-            className={cn(sectionClass, LINK_CLASS, 'transition-colors hover:text-foreground')}
+            className={cn(
+              'shrink-0 text-sm text-muted-foreground transition-colors hover:text-foreground',
+              title ? 'hidden xl:inline' : 'max-[359px]:hidden',
+              LINK_CLASS,
+            )}
           >
             {section.label}
           </Link>
         )}
-        {section && !title && <span className={sectionClass}>{section.label}</span>}
         {title && onRename && (
           <>
             <span aria-hidden className="hidden h-5 border-l xl:block" />
