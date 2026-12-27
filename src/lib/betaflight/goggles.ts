@@ -81,6 +81,7 @@ function choose(id: string): Changes {
 
 export const GOGGLES_OPTIONS: GogglesOptions = {
   options: GOGGLES,
+  settings: ['vcd_video_system'],
   hiddenForNew: ['sd', 'auto'],
   isAnalog,
   isAnalogLayout: (values) => isAnalog(gogglesOf(values)),

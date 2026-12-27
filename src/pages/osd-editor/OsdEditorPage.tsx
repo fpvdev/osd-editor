@@ -3,18 +3,17 @@ import { Redirect } from 'wouter'
 import { ParamFileError, ParamStart } from '@/components/ParamStart'
 import { useFlightController } from '@/hooks/useFlightController'
 import { openSource, useParamFiles } from '@/hooks/useParamFiles'
-import { recentLayouts, type RecentFile } from '@/lib/ardupilot/recent'
+import { recentLayouts } from '@/lib/ardupilot/recent'
 import type { Reading } from '@/lib/device/reading'
-import { checkLayout, describeLayout, hasOsd } from '@/lib/osd/firmwares'
+import { checkLayout, describeLayout, deviceProblem } from '@/lib/osd/firmwares'
 import { SECTIONS, startPath } from '@/lib/sections'
 import { FIRMWARES } from '@/lib/symbols'
 
+import { ConvertLayout } from './components/ConvertLayout'
 import { NewLayout } from './components/NewLayout'
 import { ScreenEditor } from './components/ScreenEditor'
 
 const SECTION = SECTIONS.osd
-
-const recentDetails = ({ source, changes }: RecentFile) => describeLayout(source, changes)
 
 export function OsdEditorPage() {
   const device = useFlightController()
@@ -22,14 +21,12 @@ export function OsdEditorPage() {
   const { opened, isEditorAddress } = files
 
   const openDevice = ({ firmware, source, params, board }: Reading) => {
-    if (hasOsd(firmware, params)) {
-      files.show(openSource(board ?? 'Flight controller', source, { isDevice: true }))
+    const problem = deviceProblem(firmware, params)
+
+    if (problem) {
+      files.setError(problem)
     } else {
-      files.setError(
-        params.get('OSD_TYPE') === 0
-          ? 'The OSD of this flight controller is off. Set OSD_TYPE to 5 for HD goggles or to 1 for analog video, restart it and connect again.'
-          : 'The firmware of this flight controller has no OSD.',
-      )
+      files.show(openSource(board ?? 'Flight controller', source, { isDevice: true }))
     }
   }
 
@@ -57,19 +54,25 @@ export function OsdEditorPage() {
       <ParamStart
         section={SECTION}
         title="Arrange your OSD"
-        description="See the screens exactly as Betaflight, INAV and ArduPilot draw them in HD and analog goggles and arrange them with the mouse. Files stay in your browser."
+        description="See the screens exactly as Betaflight, INAV and ArduPilot draw them in HD and analog goggles and arrange them with the mouse. Convert a layout from one firmware to another. Files stay in your browser."
         fileLabel="Choose a file or drop it here"
         fileHint="A dump or diff from the CLI of Betaflight or INAV, or parameters of ArduPilot"
         files={files}
         recent={recentLayouts}
-        recentDetails={recentDetails}
+        recentDetails={describeLayout}
         device={device}
         firmwares={FIRMWARES.map(({ id }) => id)}
         onDevice={openDevice}
       >
-        <NewLayout
-          onCreate={(source) => files.show(openSource('New layout', source, { isNew: true }))}
-        />
+        <div className="grid grid-cols-2 gap-3">
+          <NewLayout
+            onCreate={(source) => files.show(openSource('New layout', source, { isNew: true }))}
+          />
+          <ConvertLayout
+            device={device}
+            onCreate={(name, source) => files.show(openSource(name, source, { isNew: true }))}
+          />
+        </div>
       </ParamStart>
     </div>
   )

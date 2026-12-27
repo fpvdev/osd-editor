@@ -61,5 +61,5 @@
     "vitest": "^5.1.2"
   },
   "license": "GPL-3.0-or-later",
-  "description": "Browser editor for HD FPV OSD fonts, OSD screens of Betaflight, INAV and ArduPilot, and ArduPilot parameters"
+  "description": "Browser editor for HD FPV OSD fonts, OSD screens of Betaflight, INAV and ArduPilot with conversion between them, and ArduPilot parameters"
 }

@@ -114,6 +114,7 @@ const isAnalogLayout = (params: Params) => hasOutput(params, OUTPUT.analog)
 /** The parameters tell only the kind of the video, so the user chooses the goggles here. */
 export const GOGGLES_OPTIONS: GogglesOptions = {
   options: ALL_GOGGLES,
+  settings: ['OSD_TYPE', 'MSP_OPTIONS', 'OSD_H_OFFSET', 'OSD_V_OFFSET'],
   hiddenForNew: ['dji-uhd', 'any'],
   isAnalog,
   isAnalogLayout,

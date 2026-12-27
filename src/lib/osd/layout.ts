@@ -11,7 +11,7 @@ import {
   type DrawnElement,
   type Grid,
 } from './display'
-import type { OsdModel } from './model'
+import { GRIDS, type OsdModel } from './model'
 
 /** What is edited and how the goggles show it. */
 export interface LayoutScreen {
@@ -299,18 +299,32 @@ export function enableElement(target: LayoutScreen, id: string): Changes {
   return model.changeElement(values, screen, id, { isEnabled: true, x: nearest.x, y: nearest.y })
 }
 
-/** The outer thirds keep the distance to their edge, and the middle one stays in the middle. */
-function fitLine(start: number, size: number, from: number, to: number) {
+/**
+ * The outer thirds keep the distance to their edge, and the middle one stays in the middle. The
+ * element can get another size.
+ */
+export function fitLine(start: number, size: number, from: number, to: number, nextSize = size) {
   const center = start + size / 2
-  let shift = (to - from) / 2
+  const change = to - from + size - nextSize
+  let shift = change / 2
 
   if (center < from / 3) {
     shift = 0
   } else if (center > (from * 2) / 3) {
-    shift = to - from
+    shift = change
   }
 
-  return Math.max(0, Math.min(to - size, start + Math.round(shift)))
+  return Math.max(0, Math.min(to - nextSize, start + Math.round(shift)))
+}
+
+/** The grid the elements were placed for, which can be larger than the expected one. */
+export function guessGrid(model: OsdModel, measures: Measures, expected: Grid | null) {
+  const areas = [...measures].filter(([id]) => !model.fixed.has(id)).map(([, { area }]) => area)
+
+  const isEnough = ({ columns, rows }: Grid) =>
+    areas.every(({ x, y, ...size }) => x + size.columns <= columns && y + size.rows <= rows)
+
+  return [...(expected ? [expected] : []), ...GRIDS].find(isEnough) ?? GRIDS[GRIDS.length - 1]
 }
 
 /** Moves the elements of a layout that was made for a grid of another size. */

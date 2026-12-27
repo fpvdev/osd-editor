@@ -7,12 +7,22 @@ interface HeaderButtonProps {
   label: string
   icon: ReactNode
   variant?: 'default' | 'outline'
+  className?: string
   onClick: () => void
 }
 
-export function HeaderButton({ label, icon, variant = 'outline', onClick }: HeaderButtonProps) {
+export function HeaderButton(props: HeaderButtonProps) {
+  const { label, icon, variant = 'outline', className, onClick } = props
+
   return (
-    <Button variant={variant} size="sm" aria-label={label} title={label} onClick={onClick}>
+    <Button
+      variant={variant}
+      size="sm"
+      aria-label={label}
+      title={label}
+      className={className}
+      onClick={onClick}
+    >
       {icon}
       <span className="hidden lg:inline">{label}</span>
     </Button>

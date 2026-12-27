@@ -1,4 +1,4 @@
-import { DownloadIcon, Settings2Icon, TypeIcon, UsbIcon } from 'lucide-react'
+import { DownloadIcon, ImportIcon, Settings2Icon, TypeIcon, UsbIcon } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { AppHeader } from '@/components/AppHeader'
@@ -13,6 +13,7 @@ import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
 import type { ParamFile } from '@/lib/ardupilot/recent'
 import { createModel } from '@/lib/osd/firmwares'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
+import type { ImportedScreens } from '@/lib/osd/importScreens'
 import { gridLabel } from '@/lib/osd/model'
 import { screenWarnings } from '@/lib/osd/warnings'
 import { SECTIONS } from '@/lib/sections'
@@ -28,6 +29,7 @@ import { AnalogFontDialog } from './AnalogFontDialog'
 import { ElementMenu } from './ElementMenu'
 import { ElementPanel } from './ElementPanel'
 import { FlightControllerDialog } from './FlightControllerDialog'
+import { ImportDialog } from './ImportDialog'
 import { OsdSettingsDialog } from './OsdSettingsDialog'
 import { ScreenNotes } from './ScreenNotes'
 import { ScreenOptions } from './ScreenOptions'
@@ -41,7 +43,7 @@ const PICTURE_WIDTH = 'lg:[--picture:max(28rem,(100svh-12.125rem)*16/9)]'
 const NOT_SAVED =
   'The browser did not let the app save this layout. Export it before you close the page.'
 
-type OpenDialog = 'font' | 'settings' | 'device' | 'export'
+type OpenDialog = 'font' | 'settings' | 'import' | 'device' | 'export'
 
 interface ScreenEditorProps {
   layout: ParamFile
@@ -113,6 +115,16 @@ export function ScreenEditor(props: ScreenEditorProps) {
   const exportNote = model.exportNote(base, changes)
   const closeDialog = () => setDialog(null)
 
+  const importScreens = ({ changes: added, screens }: ImportedScreens) => {
+    apply(added)
+
+    if (!screens.includes(screen)) {
+      setScreen(screens[0])
+    }
+
+    closeDialog()
+  }
+
   const openDevice = () => {
     if (device.reading?.firmware !== model.firmware) {
       device.cancel()
@@ -137,6 +149,12 @@ export function ScreenEditor(props: ScreenEditorProps) {
           label="Settings"
           icon={<Settings2Icon />}
           onClick={() => setDialog('settings')}
+        />
+        <HeaderButton
+          label="Import"
+          icon={<ImportIcon />}
+          className="max-sm:hidden"
+          onClick={() => setDialog('import')}
         />
         {canConnect() && <HeaderButton label="Write" icon={<UsbIcon />} onClick={openDevice} />}
         <HeaderButton
@@ -167,6 +185,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
             measures={measures}
             isAnalog={view.isAnalog}
             onApply={apply}
+            onImport={() => setDialog('import')}
           />
         </ScreenToolbar>
 
@@ -249,6 +268,16 @@ export function ScreenEditor(props: ScreenEditorProps) {
         <OsdSettingsDialog
           settings={model.settings(values, view.isAnalog)}
           onApply={apply}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === 'import' && (
+        <ImportDialog
+          device={device}
+          model={model}
+          values={values}
+          goggles={view.goggles}
+          onImport={importScreens}
           onClose={closeDialog}
         />
       )}

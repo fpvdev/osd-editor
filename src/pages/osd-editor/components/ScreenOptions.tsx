@@ -1,11 +1,10 @@
-import { SlidersHorizontalIcon } from 'lucide-react'
+import { ImportIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type { Grid } from '@/lib/osd/display'
-import { fitScreen, type LayoutScreen, type Measures } from '@/lib/osd/layout'
+import { fitScreen, guessGrid, type LayoutScreen, type Measures } from '@/lib/osd/layout'
 import { gridLabel, GRIDS } from '@/lib/osd/model'
 import type { Changes } from '@/lib/values'
 
@@ -13,29 +12,19 @@ import { CheckSettingField, ChoiceSettingField } from './SettingFields'
 
 const GRID_OPTIONS = GRIDS.map((grid) => ({ id: gridLabel(grid), label: gridLabel(grid) }))
 
-/** The grid the elements were placed for, which can be larger than the settings tell. */
-function guessGrid({ model, values, screen }: LayoutScreen, measures: Measures) {
-  const areas = [...measures].filter(([id]) => !model.fixed.has(id)).map(([, { area }]) => area)
-
-  const isEnough = ({ columns, rows }: Grid) =>
-    areas.every(({ x, y, ...size }) => x + size.columns <= columns && y + size.rows <= rows)
-
-  const set = model.gridOf(values, screen)
-
-  return [...(set ? [set] : []), ...GRIDS].find(isEnough) ?? GRIDS[GRIDS.length - 1]
-}
-
 interface ScreenOptionsProps {
   target: LayoutScreen
   measures: Measures
   isAnalog: boolean
   onApply: (changes: Changes) => void
+  onImport: () => void
 }
 
-export function ScreenOptions({ target, measures, isAnalog, onApply }: ScreenOptionsProps) {
+export function ScreenOptions(props: ScreenOptionsProps) {
+  const { target, measures, isAnalog, onApply, onImport } = props
   const { model, values, screen, display } = target
   const [from, setFrom] = useState<string | null>(null)
-  const source = from ?? gridLabel(guessGrid(target, measures))
+  const source = from ?? gridLabel(guessGrid(model, measures, model.gridOf(values, screen)))
   const { checks, choices } = model.screenSettings(values, screen, isAnalog)
   const current = model.screens.find(({ id }) => id === screen)!
 
@@ -93,6 +82,10 @@ export function ScreenOptions({ target, measures, isAnalog, onApply }: ScreenOpt
             className="w-full"
             onChange={(other) => onApply(model.copyScreen(values, Number(other), screen))}
           />
+          <Button variant="secondary" className="w-full" onClick={onImport}>
+            <ImportIcon />
+            Import from another layout
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

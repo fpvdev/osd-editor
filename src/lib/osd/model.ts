@@ -72,6 +72,8 @@ export interface AnalogFonts {
 
 export interface GogglesOptions {
   options: readonly Option[]
+  /** The settings of the video, which belong to the goggles and not to the layout. */
+  settings: string[]
   /** Modes that few people need. They can still be chosen in the editor. */
   hiddenForNew: string[]
   isAnalog: (id: string) => boolean
@@ -101,6 +103,8 @@ export interface OsdModel {
   screens: ScreenInfo[]
   isScreenOn: (values: Values, screen: number) => boolean
   turnOn: (screen: number) => Changes
+  /** Makes a screen ready for the elements of another layout. */
+  prepareScreen: (values: Values, screen: number) => Changes
   /** The largest position that the firmware takes. */
   maxColumn: number
   maxRow: number

@@ -1,6 +1,6 @@
 <img src=".github/banner.svg" alt="FPVdev OSD Editor" width="100%">
 
-A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges their OSD screens for HD goggles and analog video, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
+A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos goggles with Betaflight, INAV and ArduPilot, arranges their OSD screens for HD goggles and analog video, converts them from one firmware to another, and edits ArduPilot parameters. Everything runs locally, so your files are never uploaded.
 
 **[Open the app](https://fpvdev.github.io/osd-editor/)**
 
@@ -26,12 +26,14 @@ A browser app for FPV OSD. It edits fonts for Walksnail Avatar, HDZero and wtfos
 
 ### OSD Editor
 
+- **Convert** a layout between ArduPilot, INAV and Betaflight, or to other goggles. Elements move to the new grid, and the app lists the ones that the other firmware does not have
 - **Open** a `dump` or `diff` from the CLI of Betaflight or INAV or a parameter file of ArduPilot, or start a new layout
 - **See the screens** exactly as Betaflight 2026.12, INAV 9.1 and ArduPilot 4.7 draw them, on the grid of your goggles or on analog video, in flight, with warnings and on the ground
 - **Drag elements** with the mouse or move them with the arrow keys, one by one or in groups, with undo and redo
 - **Align** an element with the screen, or several elements with each other, over an optional grid and center lines
 - **Find problems**: elements that overlap or do not fit the goggles
 - **Copy** elements or a whole screen to another screen, or fit a screen to another grid
+- **Import** screens into the open layout from a recent layout, a file or a flight controller
 - **Change** units, warnings, symbols and other OSD settings
 - **Preview with your font** from a file, a link or the recent fonts, and with the analog fonts of the firmware or your own MCM file
 - **Export** only the OSD, only the changes, or the whole file. Betaflight and INAV get a text to paste into the CLI

@@ -40,6 +40,7 @@ interface ParamStartProps {
   /** What the flight controller can run. */
   firmwares: readonly Firmware[]
   onDevice: (reading: Reading) => void
+  /** Other ways to start. */
   children?: ReactNode
 }
 
@@ -66,19 +67,21 @@ export function ParamStart(props: ParamStartProps) {
           >
             {fileLabel}
           </FileDrop>
-          <DeviceReader
-            device={device}
-            firmwares={firmwares}
-            onStart={() => files.setError(null)}
-            onRead={onDevice}
-          />
+          <div className="space-y-3">
+            <DeviceReader
+              device={device}
+              firmwares={firmwares}
+              onStart={() => files.setError(null)}
+              onRead={onDevice}
+            />
+            {children}
+          </div>
           <RecentList
             list={recent.list}
             remove={recent.remove}
             details={recentDetails}
             onOpen={files.openRecent}
           />
-          {children}
         </div>
       </main>
     </>

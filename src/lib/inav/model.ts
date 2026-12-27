@@ -93,6 +93,7 @@ export function createModel(source: string): OsdModel {
     screens: SCREENS,
     isScreenOn: () => true,
     turnOn: () => [],
+    prepareScreen: () => [],
     maxColumn: 63,
     maxRow: 63,
     looks: {},

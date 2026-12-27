@@ -63,6 +63,7 @@ export function displayOf(id: string, camera: CameraId) {
 
 export const GOGGLES_OPTIONS: GogglesOptions = {
   options: GOGGLES,
+  settings: ['osd_video_system'],
   hiddenForNew: [VIDEO_SYSTEM.betaflightHd, VIDEO_SYSTEM.betaflightSd, VIDEO_SYSTEM.automatic].map(
     String,
   ),

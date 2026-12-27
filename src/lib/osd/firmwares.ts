@@ -56,7 +56,7 @@ export const createModel = (source: string) =>
   OSD_FIRMWARES[detectFirmware(source)].createModel(source)
 
 /** The firmware and the video of a layout. */
-export function describeLayout(source: string, changes?: Values) {
+export function describeLayout({ source, changes }: { source: string; changes?: Values }) {
   const firmware = detectFirmware(source)
   const { goggles, format } = OSD_FIRMWARES[firmware]
   const values = new Map([...format.parse(source), ...(changes ?? [])])
@@ -65,10 +65,21 @@ export function describeLayout(source: string, changes?: Values) {
 }
 
 /** Firmware can be built without the OSD, and ArduPilot hides it while it is off. */
-export const hasOsd = (firmware: Firmware, values: Values) =>
+const hasOsd = (firmware: Firmware, values: Values) =>
   [...values.keys()].some((name) =>
     firmware === 'ardupilot' ? /^OSD\d_/.test(name) : name.startsWith('osd_'),
   )
+
+/** Tells why the layout of a flight controller cannot be opened. */
+export function deviceProblem(firmware: Firmware, values: Values) {
+  if (hasOsd(firmware, values)) {
+    return null
+  }
+
+  return values.get('OSD_TYPE') === 0
+    ? 'The OSD of this flight controller is off. Set OSD_TYPE to 5 for HD goggles or to 1 for analog video, restart it and connect again.'
+    : 'The firmware of this flight controller has no OSD.'
+}
 
 /** Throws when the text has no OSD screens. */
 export function checkLayout(source: string) {

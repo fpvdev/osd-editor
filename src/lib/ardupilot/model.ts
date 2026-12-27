@@ -45,6 +45,20 @@ const copyScreen = (params: Params, from: number, to: number): [string, number][
     .filter((name) => params.has(name))
     .map((name) => [name.replace(`OSD${from}_`, `OSD${to}_`), param(params, name)])
 
+/** A screen that was off gets the grid of the ones that are on. */
+function prepareScreen(params: Params, screen: number): [string, number][] {
+  const used = SCREENS.find((other) => isScreenOn(params, other))
+
+  if (isScreenOn(params, screen) || !used) {
+    return [[`OSD${screen}_ENABLE`, 1]]
+  }
+
+  return [
+    [`OSD${screen}_ENABLE`, 1],
+    [`OSD${screen}_TXT_RES`, resolutionOf(params, used)],
+  ]
+}
+
 /** Parameters of a screen are hidden while it is off. */
 function addedScreensNote(base: Params, changes: Params) {
   const added = SCREENS.filter((screen) => {
@@ -64,6 +78,7 @@ const createModelFor = (elements: ElementId[], source: string): OsdModel => ({
   screens: SCREENS.map((id) => ({ id, label: `Screen ${id}`, short: String(id) })),
   isScreenOn,
   turnOn: (screen) => [[`OSD${screen}_ENABLE`, 1]],
+  prepareScreen,
   maxColumn: 59,
   maxRow: 21,
   looks: {},
