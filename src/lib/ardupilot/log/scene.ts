@@ -6,6 +6,7 @@ import type { Ribbon } from '../../osd/ribbon'
 import {
   createMemory,
   drawScreen,
+  hasAviationHorizon,
   hasInvertedRoll,
   horizonOffset,
   isMovingPart,
@@ -76,15 +77,22 @@ function createHorizon(options: LogSceneOptions): LogScene['horizonAt'] {
 
   const { x, y } = elementOf(params, screen, HORIZON)
   const direction = hasInvertedRoll(params) ? -1 : 1
+  const isAviation = hasAviationHorizon(params)
 
-  return (time) => ({
-    glyph,
-    x,
-    y,
-    width: HORIZON_WIDTH,
-    roll: log.steadyAttitude.rollAt(time) * direction,
-    offset: horizonOffset(log.steadyAttitude.pitchAt(time)),
-  })
+  return (time) => {
+    const roll = log.steadyAttitude.rollAt(time)
+    const pitch = log.steadyAttitude.pitchAt(time)
+    const isTurned = isAviation && Math.cos(roll) < 0
+
+    return {
+      glyph,
+      x,
+      y,
+      width: HORIZON_WIDTH,
+      roll: roll * direction,
+      offset: horizonOffset(isTurned ? -pitch : pitch),
+    }
+  }
 }
 
 function createSmoothCompass(options: LogSceneOptions) {

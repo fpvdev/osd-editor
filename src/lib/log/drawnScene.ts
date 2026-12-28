@@ -24,7 +24,7 @@ interface DrawnSceneOptions {
     width: number
     isRollReversed?: boolean
     /** How many rows the horizon is above the crosshair. */
-    offsetAt: (pitch: number) => number
+    offsetAt: (pitch: number, roll: number) => number
   }
   /** The element with the compass and the place of its first cell. */
   compass: { id: string; x: number; y: number } | null
@@ -76,7 +76,7 @@ export function createDrawnScene(options: DrawnSceneOptions): LogScene {
             y,
             width,
             roll: attitude.rollAt(time) * (isRollReversed ? -1 : 1),
-            offset: offsetAt(attitude.pitchAt(time)),
+            offset: offsetAt(attitude.pitchAt(time), attitude.rollAt(time)),
           })
         : null,
     ribbonsAt: isSmooth && compassAt ? (time) => [compassAt(time)] : null,

@@ -13,11 +13,11 @@ export interface SmoothHorizon {
   /** The cell of the crosshair. */
   x: number
   y: number
-  /** How many cells it is wide. */
+  /** How many cells it is wide in level flight. In a turn it goes on to the edges of its area. */
   width: number
   /** Radians. */
   roll: number
-  /** How many rows the horizon is above the crosshair in level flight. */
+  /** How many rows the horizon is above the crosshair, under any roll. */
   offset: number
 }
 
@@ -53,10 +53,11 @@ export function createHorizonPainter(font: GlyphSet, display: Display) {
       height: 2 * REACH * cellHeight,
     }
 
+    const middle = centerY - offset * cellHeight
+
     const isCovered = (along: number) => {
-      const up = offset * cellHeight
-      const left = centerX + along * Math.cos(roll) - up * Math.sin(roll)
-      const top = centerY - along * Math.sin(roll) - up * Math.cos(roll)
+      const left = centerX + along * Math.cos(roll)
+      const top = middle - along * Math.sin(roll)
       const column = Math.floor(left / cellWidth)
       const row = Math.floor(top / cellHeight)
 
@@ -69,11 +70,13 @@ export function createHorizonPainter(font: GlyphSet, display: Display) {
     context.clip()
     context.imageSmoothingEnabled = true
     context.imageSmoothingQuality = 'high'
-    context.translate(centerX, centerY)
+    context.translate(centerX, middle)
     context.rotate(-roll)
-    context.translate(0, -offset * cellHeight)
 
-    for (let i = 0; i < width; i++) {
+    const longest = Math.hypot(area.width, area.height + 2 * Math.abs(offset) * cellHeight)
+    const added = Math.ceil((longest - area.width) / 2 / cellWidth)
+
+    for (let i = -added; i < width + added; i++) {
       const left = (i - width / 2) * cellWidth
 
       if (!isCovered(left + cellWidth / 2)) {

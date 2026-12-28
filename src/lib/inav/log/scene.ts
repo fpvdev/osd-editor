@@ -70,7 +70,8 @@ export function createLogScene(options: LogSceneOptions) {
       ...crosshairPosition(display, settings),
       width: HORIZON_WIDTH,
       isRollReversed,
-      offsetAt: (pitch) => ((pitch - tilt) * HORIZON_ROWS) / largestPitch,
+      offsetAt: (pitch, roll) =>
+        (Math.sign(Math.cos(roll)) * (pitch - tilt) * HORIZON_ROWS) / largestPitch,
     },
     compass: layout.elements.find(({ id }) => id === COMPASS) ?? null,
     attitude,

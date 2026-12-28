@@ -1016,6 +1016,10 @@ export const createMemory = (): Memory => ({
 export const hasInvertedRoll = (params: Params) =>
   (param(params, 'OSD_OPTIONS') & OPTION.invertedRoll) !== 0
 
+/** The pitch is then turned around in inverted flight. */
+export const hasAviationHorizon = (params: Params) =>
+  (param(params, 'OSD_OPTIONS') & OPTION.aviationHorizon) !== 0
+
 /** Returns what each enabled element of a screen sends to the goggles, in order. */
 export function drawScreen(
   params: Params,
