@@ -14,7 +14,7 @@ import { CheckSettingField, ChoiceSettingField, NumberSettingField } from './Set
 
 interface OsdSettingsDialogProps {
   settings: OsdSettings
-  onApply: (changes: Changes) => void
+  onApply: (changes: Changes, mergeKey?: string) => void
   onClose: () => void
 }
 

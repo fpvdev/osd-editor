@@ -11,10 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import type { AnalogFont } from '@/hooks/useAnalogFont'
 import { ANALOG_TILE, FontError } from '@/lib/font/types'
 import type { AnalogFonts } from '@/lib/osd/model'
-
-import type { AnalogFont } from '../hooks/useAnalogFont'
 
 const SAMPLE = 'ABC 123'
 

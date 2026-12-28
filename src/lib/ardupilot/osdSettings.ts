@@ -2,7 +2,7 @@ import { gridLabel, NO_SETTINGS, type NumberSetting, type OsdSettings } from '..
 import { FIRMWARES, type Firmware } from '../symbols'
 import type { Changes } from '../values'
 
-import { OUTPUT, RESOLUTIONS, SYMBOL_OPTIONS, symbolSet } from './goggles'
+import { changeSymbols, OUTPUT, RESOLUTIONS, symbolSet } from './goggles'
 import { param, type Params } from './params'
 
 const UNITS = [
@@ -56,13 +56,6 @@ const ANALOG_NUMBERS: NumberInfo[] = [
 const setText =
   (name: string) =>
   (value: string): Changes => [[name, Number(value)]]
-
-function changeSymbols(params: Params, firmware: Firmware): Changes {
-  const others = param(params, 'MSP_OPTIONS') & ~(SYMBOL_OPTIONS.betaflight | SYMBOL_OPTIONS.inav)
-  const added = firmware === 'ardupilot' ? 0 : SYMBOL_OPTIONS[firmware]
-
-  return [['MSP_OPTIONS', others | added]]
-}
 
 export function osdSettings(params: Params, isAnalog: boolean): OsdSettings {
   const options = param(params, 'OSD_OPTIONS')

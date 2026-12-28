@@ -1,4 +1,9 @@
-import { RectangleGogglesIcon, SlidersHorizontalIcon, TypeIcon } from 'lucide-react'
+import {
+  ClapperboardIcon,
+  RectangleGogglesIcon,
+  SlidersHorizontalIcon,
+  TypeIcon,
+} from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
@@ -9,6 +14,10 @@ const ICONS = {
   osd: {
     Icon: RectangleGogglesIcon,
     className: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+  },
+  video: {
+    Icon: ClapperboardIcon,
+    className: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
   },
   params: {
     Icon: SlidersHorizontalIcon,

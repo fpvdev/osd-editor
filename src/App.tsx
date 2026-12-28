@@ -4,6 +4,7 @@ import { useHashRoute } from '@/hooks/useHashRoute'
 import { SECTIONS } from '@/lib/sections'
 import { FontEditorPage } from '@/pages/font-editor/FontEditorPage'
 import { OsdEditorPage } from '@/pages/osd-editor/OsdEditorPage'
+import { OsdVideoPage } from '@/pages/osd-video/OsdVideoPage'
 import { ParamEditorPage } from '@/pages/param-editor/ParamEditorPage'
 import { StartPage } from '@/pages/start/StartPage'
 
@@ -19,6 +20,9 @@ export default function App() {
         </Route>
         <Route path={`${SECTIONS.osd.path}/*?`}>
           <OsdEditorPage />
+        </Route>
+        <Route path={`${SECTIONS.video.path}/*?`}>
+          <OsdVideoPage />
         </Route>
         <Route path={`${SECTIONS.params.path}/*?`}>
           <ParamEditorPage />

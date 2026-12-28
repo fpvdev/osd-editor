@@ -53,7 +53,8 @@ const MAX_SENT_INAV = 29
 const TRAILING_DOT_OFFSET = 0x90
 const LEADING_DOT_OFFSET = 0xa0
 
-const MESSAGE_WIDTH = 26
+/** Longer messages are scrolled. */
+export const MESSAGE_WIDTH = 26
 const MESSAGE_STEP_MS = 200
 const MESSAGE_PAUSE = 5
 
@@ -172,6 +173,10 @@ function packDecimals(text: string) {
 
 const untilZero = (text: string) => text.split('\0', 1)[0]
 
+const unitsOf = (params: Params) => Math.min(3, Math.max(0, param(params, 'OSD_UNITS')))
+
+export const isInFeet = (params: Params) => [IMPERIAL, AVIATION].includes(unitsOf(params))
+
 class Frame {
   readonly writes: Write[] = []
   readonly s: Sensors
@@ -181,7 +186,7 @@ class Frame {
   readonly hasBetaflightLetters: boolean
   /** Width of a character to its height. */
   readonly tileRatio: number
-  private readonly params: Params
+  readonly params: Params
   private readonly isBlinkHidden: boolean
   private readonly symbols: Record<SymbolName, number>
   private readonly isInav: boolean
@@ -199,7 +204,7 @@ class Frame {
     this.s = sensors
     this.memory = memory
     this.isBlinkHidden = isBlinkHidden
-    this.units = Math.min(3, Math.max(0, param(params, 'OSD_UNITS')))
+    this.units = unitsOf(params)
 
     const options = param(params, 'MSP_OPTIONS')
     const isBetaflight = (options & MSP_OPTION.betaflightSymbols) !== 0
@@ -308,6 +313,14 @@ class Frame {
       this.write(x, y, false, '%c %1.1f%c', arrow, speed, this.icon('speed'))
     } else {
       this.write(x, y, false, '%c%3d%c', arrow, roundAway(speed), this.icon('speed'))
+    }
+  }
+
+  altitude(x: number, y: number, pattern: string, meters: number, isBlinking = false) {
+    if (!Number.isNaN(meters)) {
+      const altitude = trunc(this.scale('altitude', meters))
+
+      this.write(x, y, isBlinking, pattern, altitude, this.icon('altitude'), this.symbol('TERALT'))
     }
   }
 
@@ -445,7 +458,6 @@ type Draw = (frame: Frame, x: number, y: number) => void
 function drawSidebars(o: Frame, x: number, y: number) {
   const speed = o.scale('speed', o.s.hasAirspeed ? o.s.airspeed : 0)
   const altitude = o.scale('altitude', o.s.altitude)
-  const isInFeet = o.units === AVIATION || o.units === IMPERIAL
   const height = 7 + o.setting('SB_V_EXT') * 2
   const middle = trunc(height / 2)
   const rightX = x + 16 + o.setting('SB_H_OFS')
@@ -473,7 +485,11 @@ function drawSidebars(o: Frame, x: number, y: number) {
     o.write(x, row, false, '%3d%c%c', trunc(speed), o.icon('speed'), o.symbol('SIDEBAR_R_ARROW')),
   )
 
-  const interval = isInFeet ? 20 : 10
+  if (Number.isNaN(altitude)) {
+    return
+  }
+
+  const interval = isInFeet(o.params) ? 20 : 10
   const rest = f(f(altitude % interval) + interval) % interval
 
   ladder(rest, interval, rightX, (row) =>
@@ -489,29 +505,47 @@ function drawSidebars(o: Frame, x: number, y: number) {
   )
 }
 
-function drawMessage(o: Frame, x: number, y: number) {
-  if (o.s.messageAge >= o.setting('MSG_TIME') * 1000) {
-    return
+/** The text that is shown, or nothing when the message is old. */
+export function messageText({ message, messageAge }: Sensors, params: Params) {
+  if (messageAge >= param(params, 'OSD_MSG_TIME') * 1000) {
+    return ''
   }
 
-  const text = untilZero(o.s.message)
+  return untilZero(message)
     .slice(0, 50)
     .replace(/[a-z]/g, (letter) => letter.toUpperCase())
     .replace(/[\t-\r]/g, ' ')
+}
 
-  const hidden = text.length - MESSAGE_WIDTH
-  let start = 0
+/** How many characters are scrolled away. A long message waits, goes to its end, waits and returns. */
+export function messageScroll(length: number, age: number, isSmooth = false) {
+  const hidden = length - MESSAGE_WIDTH
 
-  if (hidden > 0) {
-    const cycles = 2 * MESSAGE_PAUSE + 2 * hidden
-    const cycle = trunc(o.s.messageAge / MESSAGE_STEP_MS) % cycles
-    const position = cycle < cycles / 2 ? cycle - MESSAGE_PAUSE : cycles - cycle
-
-    start = Math.min(hidden, Math.max(0, position))
+  if (hidden <= 0) {
+    return 0
   }
+
+  const steps = age / MESSAGE_STEP_MS
+  const cycles = 2 * MESSAGE_PAUSE + 2 * hidden
+  const cycle = (isSmooth ? steps : trunc(steps)) % cycles
+  const position = cycle < cycles / 2 ? cycle - MESSAGE_PAUSE : cycles - cycle
+
+  return Math.min(hidden, Math.max(0, position))
+}
+
+function drawMessage(o: Frame, x: number, y: number) {
+  const text = messageText(o.s, o.params)
+  const start = messageScroll(text.length, o.s.messageAge)
 
   o.send(x, y, text.slice(start, start + MESSAGE_WIDTH))
 }
+
+/** How many rows the horizon is above the crosshair. */
+export const horizonOffset = (pitch: number) =>
+  Math.min(MAX_PITCH, Math.max(-MAX_PITCH, -pitch)) * ROWS_PER_RADIAN
+
+/** The horizon is written in single characters, unlike the crosshair. */
+export const isHorizonLine = ({ text }: Write) => text.length === 1
 
 function drawHorizon(o: Frame, x: number, y: number) {
   let roll = f(o.s.roll)
@@ -639,9 +673,7 @@ function drawStatistics(o: Frame, x: number, y: number) {
   o.write(x, y + 1, false, '%c', o.symbol('GSPD'))
   o.write(x + 1, y + 1, false, '%4d%c', trunc(o.scale('speed', o.s.maxSpeed)), o.icon('speed'))
   o.write(x, y + 2, false, '%5.1f%c', f(o.s.maxCurrent), o.symbol('AMP'))
-  const altitude = trunc(o.scale('altitude', o.s.maxAltitude))
-
-  o.write(x, y + 3, false, '%5d%c', altitude, o.icon('altitude'))
+  o.altitude(x, y + 3, '%5d%c', o.s.maxAltitude)
   o.write(x, y + 4, false, '%c', o.symbol('HOME'))
   o.distance(x + 1, y + 4, o.s.maxDistance)
   o.write(x, y + 5, false, '%c', o.symbol('DIST'))
@@ -788,13 +820,10 @@ const ELEMENTS = {
   MESSAGE: drawMessage,
   HORIZON: drawHorizon,
   COMPASS: drawCompass,
-  ALTITUDE: (o, x, y) =>
-    o.write(x, y, false, '%4d%c', trunc(o.scale('altitude', o.s.altitude)), o.icon('altitude')),
+  ALTITUDE: (o, x, y) => o.altitude(x, y, '%4d%c', o.s.altitude),
   TER_HGT: (o, x, y) => {
-    const icons = [o.icon('altitude'), o.symbol('TERALT')]
-
     if (!o.s.hasTerrain) {
-      o.write(x, y, false, ' ---%c%c', ...icons)
+      o.write(x, y, false, ' ---%c%c', o.icon('altitude'), o.symbol('TERALT'))
 
       return
     }
@@ -802,7 +831,7 @@ const ELEMENTS = {
     const warning = o.setting('W_TERR')
     const isLow = warning !== -1 && f(o.s.terrainAltitude) < warning
 
-    o.write(x, y, isLow, '%4d%c%c', trunc(o.scale('altitude', o.s.terrainAltitude)), ...icons)
+    o.altitude(x, y, '%4d%c%c', o.s.terrainAltitude, isLow)
   },
   RNGF: (o, x, y) => {
     const icon = o.symbol('RNGFD')
@@ -964,6 +993,9 @@ export const createMemory = (): Memory => ({
   maxBatteryVoltage: 0,
   shownFlap: 0,
 })
+
+export const hasInvertedRoll = (params: Params) =>
+  (param(params, 'OSD_OPTIONS') & OPTION.invertedRoll) !== 0
 
 /** Returns what each enabled element of a screen sends to the goggles, in order. */
 export function drawScreen(

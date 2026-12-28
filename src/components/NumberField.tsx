@@ -9,23 +9,34 @@ interface NumberFieldProps {
   min: number
   max: number
   isInteger?: boolean
+  /** How far an arrow key goes. */
+  step?: number
   format?: (value: number) => string
   className?: string
   onChange: (value: number) => void
 }
 
-/** Applies the number when the field is left or Enter is pressed. */
+const ARROWS: Record<string, number> = { ArrowUp: 1, ArrowDown: -1 }
+
+/** Sums of decimal steps are not exact. */
+const round = (value: number) => Number(value.toFixed(6))
+
+/** Applies the number when the field is left, or Enter or an arrow key is pressed. */
 export function NumberField(props: NumberFieldProps) {
   const { id, label, value, min, max, isInteger = true, className, onChange } = props
-  const { format = String } = props
+  const { step = isInteger ? 1 : 0.1, format = String } = props
   const [draft, setDraft] = useState<string | null>(null)
 
-  const finish = () => {
-    const next = Number(draft?.replace(',', '.'))
+  const readDraft = () => {
+    const number = Number(draft?.replace(',', '.'))
 
+    return draft?.trim() && Number.isFinite(number) ? number : value
+  }
+
+  const finish = (next = readDraft()) => {
     setDraft(null)
 
-    if (!draft?.trim() || !Number.isFinite(next)) {
+    if (next === value) {
       return
     }
 
@@ -45,8 +56,15 @@ export function NumberField(props: NumberFieldProps) {
       value={draft ?? format(value)}
       onFocus={(event) => event.target.select()}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={finish}
+      onBlur={() => finish()}
       onKeyDown={(event) => {
+        const direction = ARROWS[event.key]
+
+        if (direction) {
+          event.preventDefault()
+          finish(round(readDraft() + direction * step))
+        }
+
         if (event.key === 'Enter') {
           finish()
         }

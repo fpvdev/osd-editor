@@ -4,6 +4,7 @@ import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { CheckField } from '@/components/Fields'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
+import { useLayoutGoggles } from '@/hooks/useGoggles'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import {
   filledScreens,
@@ -16,8 +17,6 @@ import {
 } from '@/lib/osd/importScreens'
 import { gridLabel, GRIDS } from '@/lib/osd/model'
 import { firmwareLabel } from '@/lib/symbols'
-
-import { useLayoutGoggles } from '../hooks/useGoggles'
 
 const NOTHING = 'nothing'
 

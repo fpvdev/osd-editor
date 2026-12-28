@@ -2,8 +2,8 @@ import { Grid3x3Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { PlayButton } from '@/components/PlayButton'
+import { ViewToggle } from '@/components/ViewToggle'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Toggle } from '@/components/ui/toggle'
 import type { Option, ScreenInfo } from '@/lib/osd/model'
 import { SCENES, type SceneId } from '@/lib/osd/scenes'
 
@@ -11,28 +11,6 @@ import type { ScreenView } from '../hooks/useScreenView'
 
 import { CenterLinesIcon } from './CenterLinesIcon'
 import { ViewOptions } from './ViewOptions'
-
-interface ViewToggleProps {
-  label: string
-  isOn: boolean
-  onChange: (isOn: boolean) => void
-  children: ReactNode
-}
-
-function ViewToggle({ label, isOn, onChange, children }: ViewToggleProps) {
-  return (
-    <Toggle
-      variant="outline"
-      className="aria-pressed:border-primary/50 aria-pressed:text-primary"
-      aria-label={label}
-      title={label}
-      pressed={isOn}
-      onPressedChange={onChange}
-    >
-      {children}
-    </Toggle>
-  )
-}
 
 interface ScreenToolbarProps {
   screens: ScreenInfo[]

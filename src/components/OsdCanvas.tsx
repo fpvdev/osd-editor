@@ -1,29 +1,12 @@
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 
-import { pageCount, type GlyphSet, type TileSize } from '@/lib/font/types'
+import { pageCount, type GlyphSet } from '@/lib/font/types'
 import { cameraWidth, PICTURE, type CameraId, type Cell } from '@/lib/osd/display'
+import { createPainter, osdSize } from '@/lib/osd/paint'
 import { horizonBackground, type Scene } from '@/lib/osd/scene'
 
 const FRAMES_PER_SECOND = 10
 const START_TIME = 3
-
-/** Analog fonts have large pixels. Enlarged by a whole number, they stay sharp and even. */
-const ANALOG_SCALE = 6
-
-function enlarge(pixels: Uint8ClampedArray, { width, height }: TileSize, scale: number) {
-  const image = new ImageData(width * scale, height * scale)
-  const source = new Uint32Array(pixels.slice().buffer)
-  const target = new Uint32Array(image.data.buffer)
-
-  for (let i = 0; i < target.length; i++) {
-    const x = Math.floor((i % image.width) / scale)
-    const y = Math.floor(i / image.width / scale)
-
-    target[i] = source[y * width + x]
-  }
-
-  return image
-}
 
 const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
 
@@ -40,22 +23,21 @@ interface OsdCanvasProps {
   isPlaying: boolean
   camera?: CameraId
   glyphLinks?: GlyphLinks
+  /** Covers the simulated horizon. */
+  picture?: ReactNode
 }
 
 /** The picture in the goggles: the camera and the OSD over it. */
 export function OsdCanvas(props: OsdCanvasProps) {
-  const { font, scene, label, isPlaying, camera = 'wide', glyphLinks } = props
+  const { font, scene, label, isPlaying, camera = 'wide', glyphLinks, picture } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const cameraRef = useRef<HTMLDivElement>(null)
   const cellsRef = useRef(new Map<number, Cell>())
   const timeRef = useRef(START_TIME)
-  const { tile, glyphs } = font
+  const { glyphs } = font
   const { display, blinkPeriod } = scene
   const { columns, rows } = display
   const width = cameraWidth(camera)
-  const scale = display.video ? ANALOG_SCALE : 1
-  const tileWidth = tile.width * scale
-  const tileHeight = tile.height * scale
   /** Analog video has nothing outside of the camera image. */
   const sideBar = display.video ? (PICTURE.width - width) / 2 : 0
 
@@ -67,19 +49,8 @@ export function OsdCanvas(props: OsdCanvasProps) {
       return
     }
 
-    const images = new Map<number, ImageData>()
+    const paint = createPainter(font, display)
     const drawFrame = scene.start(timeRef.current, pageCount(font))
-
-    const imageOf = (glyph: number) => {
-      let image = images.get(glyph)
-
-      if (!image) {
-        image = enlarge(glyphs[glyph], tile, scale)
-        images.set(glyph, image)
-      }
-
-      return image
-    }
 
     const drawCamera = () => {
       background.style.background = horizonBackground(
@@ -94,17 +65,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
       const isBlinkHidden = isPlaying && time % blinkPeriod < blinkPeriod / 2
 
       cellsRef.current = drawFrame(time, isBlinkHidden)
-      context.clearRect(0, 0, context.canvas.width, context.canvas.height)
-
-      for (const [position, { glyph }] of cellsRef.current) {
-        if (!glyphs[glyph]) {
-          continue
-        }
-
-        const row = Math.floor(position / columns)
-
-        context.putImageData(imageOf(glyph), (position % columns) * tileWidth, row * tileHeight)
-      }
+      paint(context, cellsRef.current)
     }
 
     drawCamera()
@@ -132,20 +93,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
     })
 
     return () => cancelAnimationFrame(request)
-  }, [
-    font,
-    glyphs,
-    tile,
-    scale,
-    tileWidth,
-    tileHeight,
-    scene,
-    display,
-    blinkPeriod,
-    columns,
-    width,
-    isPlaying,
-  ])
+  }, [font, scene, display, blinkPeriod, width, isPlaying])
 
   const glyphAt = (event: MouseEvent<HTMLCanvasElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -177,7 +125,9 @@ export function OsdCanvas(props: OsdCanvasProps) {
         ref={cameraRef}
         className="absolute inset-y-0 left-1/2 -translate-x-1/2"
         style={{ width: percent(width, PICTURE.width) }}
-      />
+      >
+        {picture}
+      </div>
       <div
         className="absolute inset-0"
         style={{ clipPath: `inset(0 ${percent(sideBar, PICTURE.width)})` }}
@@ -186,8 +136,7 @@ export function OsdCanvas(props: OsdCanvasProps) {
           ref={canvasRef}
           role="img"
           aria-label={label}
-          width={columns * tileWidth}
-          height={rows * tileHeight}
+          {...osdSize(font, display)}
           className="absolute"
           onMouseMove={glyphLinks && ((event) => showLink(event, glyphLinks))}
           onClick={glyphLinks && ((event) => openLink(event, glyphLinks))}

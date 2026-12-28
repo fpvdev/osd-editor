@@ -8,7 +8,7 @@ import {
 
 interface ChoiceSelectProps<T extends string> {
   label: string
-  options: readonly { id: T; label: string }[]
+  options: readonly { id: T; label: string; isDisabled?: boolean }[]
   value: T | undefined
   placeholder?: string
   className?: string
@@ -25,7 +25,7 @@ export function ChoiceSelect<T extends string>(props: ChoiceSelectProps<T>) {
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (
-          <SelectItem key={option.id} value={option.id}>
+          <SelectItem key={option.id} value={option.id} disabled={option.isDisabled}>
             {option.label}
           </SelectItem>
         ))}

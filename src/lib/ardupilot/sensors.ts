@@ -6,7 +6,7 @@ export interface Sensors {
   /** Positive with the nose up. */
   pitch: number
   yaw: number
-  /** Above home. */
+  /** Above home. Altitudes that must not be shown are NaN. */
   altitude: number
   hasVelocity: boolean
   velocityNorth: number

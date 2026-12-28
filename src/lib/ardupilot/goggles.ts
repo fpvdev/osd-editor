@@ -11,6 +11,7 @@ import { clamp } from '../osd/firmware'
 import { HD_50, HD_60, HDZERO_PLACE, SD, WTFOS_50, WTFOS_60 } from '../osd/goggles'
 import type { GogglesOptions } from '../osd/model'
 import type { Firmware } from '../symbols'
+import type { Changes } from '../values'
 
 import { param, type Params } from './params'
 
@@ -90,7 +91,7 @@ export const RESOLUTIONS: Grid[] = [
   { columns: 53, rows: 20 },
 ]
 
-export const SYMBOL_OPTIONS = { betaflight: 1 << 2, inav: 1 << 3 }
+const SYMBOL_OPTIONS = { betaflight: 1 << 2, inav: 1 << 3 }
 
 /** ArduPilot can send the symbols of another firmware, which needs its font in the goggles. */
 export function symbolSet(params: Params): Firmware {
@@ -101,6 +102,14 @@ export function symbolSet(params: Params): Firmware {
   }
 
   return options & SYMBOL_OPTIONS.betaflight ? 'betaflight' : 'ardupilot'
+}
+
+/** Makes ArduPilot send the symbols for the font of a firmware. */
+export function changeSymbols(params: Params, firmware: Firmware): Changes {
+  const others = param(params, 'MSP_OPTIONS') & ~(SYMBOL_OPTIONS.betaflight | SYMBOL_OPTIONS.inav)
+  const added = firmware === 'ardupilot' ? 0 : SYMBOL_OPTIONS[firmware]
+
+  return [['MSP_OPTIONS', others | added]]
 }
 
 /** Values of OSD_TYPE. */

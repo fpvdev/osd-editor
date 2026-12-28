@@ -11,11 +11,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { useNewGoggles } from '@/hooks/useGoggles'
+import { useStoredChoice } from '@/hooks/useStoredChoice'
 import { OSD_FIRMWARES } from '@/lib/osd/firmwares'
 import { FIRMWARES, type Firmware } from '@/lib/symbols'
-
-import { useNewGoggles } from '../hooks/useGoggles'
-import { useStoredChoice } from '../hooks/useStoredChoice'
 
 import { FirmwareTabs } from './FirmwareTabs'
 

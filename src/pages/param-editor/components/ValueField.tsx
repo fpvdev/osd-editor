@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Choice, ParamDoc } from '@/lib/ardupilot/docs'
-import { formatValue, hasBit, meaningOf, toggleBit } from '@/lib/ardupilot/paramRows'
+import { formatValue, hasBit, lastDigitOf, meaningOf, toggleBit } from '@/lib/ardupilot/paramRows'
 import { cn } from '@/lib/utils'
 
 const SEARCH_FROM = 8
@@ -110,6 +110,7 @@ export function ValueField({ name, doc, value, className, onChange }: ValueField
       min={-Infinity}
       max={Infinity}
       isInteger={false}
+      step={doc?.step ?? lastDigitOf(value)}
       className="h-8 min-w-0 flex-1 px-2 tabular-nums"
       onChange={onChange}
     />

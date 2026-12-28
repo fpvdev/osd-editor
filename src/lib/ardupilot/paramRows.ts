@@ -90,6 +90,13 @@ export function searchRows(rows: ParamRow[], query: string) {
 export const formatValue = (value: number) =>
   String(Number.isInteger(value) ? value : shorten(Math.fround(value)))
 
+/** 0.01 for 2.75, for the parameters without a known step. */
+export const lastDigitOf = (value: number) => {
+  const [, fraction = ''] = formatValue(value).split('.')
+
+  return 10 ** -fraction.length
+}
+
 export const hasBit = (value: number, bit: number) => ((value >>> bit) & 1) === 1
 export const toggleBit = (value: number, bit: number) => value ^ (1 << bit)
 

@@ -8,7 +8,7 @@ import type { Changes } from '@/lib/values'
 
 interface FieldProps<Setting> {
   setting: Setting
-  onApply: (changes: Changes) => void
+  onApply: (changes: Changes, mergeKey?: string) => void
 }
 
 export function ChoiceSettingField({ setting, onApply }: FieldProps<ChoiceSetting>) {
@@ -44,7 +44,7 @@ export function NumberSettingField({ setting, onApply }: FieldProps<NumberSettin
         id={id}
         label={label}
         className="w-20 text-right tabular-nums"
-        onChange={(value) => onApply(change(value))}
+        onChange={(value) => onApply(change(value), name)}
       />
     </div>
   )

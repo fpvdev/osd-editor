@@ -6,6 +6,7 @@ export interface Section {
 export const SECTIONS = {
   font: { label: 'OSD Font Editor', path: '/font' },
   osd: { label: 'OSD Editor', path: '/osd' },
+  video: { label: 'OSD Video', path: '/video' },
   params: { label: 'ArduPilot Parameter Editor', path: '/params' },
 } satisfies Record<string, Section>
 

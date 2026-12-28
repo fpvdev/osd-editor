@@ -74,7 +74,7 @@ export function ParamEditor(props: ParamEditorProps) {
     <ParamDetails
       row={row}
       docs={docs}
-      onChange={(value) => apply([[row.name, value]])}
+      onChange={(value) => apply([[row.name, value]], row.name)}
       onRevert={() => revert([row.name])}
     />
   )
@@ -127,7 +127,7 @@ export function ParamEditor(props: ParamEditorProps) {
             selected={selected}
             hasDefaults={defaults !== undefined}
             onSelect={select}
-            onChange={(param, value) => apply([[param, value]])}
+            onChange={(param, value) => apply([[param, value]], param)}
             onRevert={(param) => revert([param])}
           />
           <aside className="hidden w-80 shrink-0 overflow-y-auto rounded-lg border p-4 lg:block">

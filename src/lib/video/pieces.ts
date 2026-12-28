@@ -1,0 +1,82 @@
+import type { Clip } from './clips'
+import type { Composer } from './compose'
+import type { Sample, Track, Video } from './readVideo'
+
+/** Seconds of a file. */
+export interface Range {
+  from: number
+  to: number
+}
+
+/** A part of a file that is saved, with the OSD for it. */
+export interface Piece extends Range {
+  video: Video
+  /** 1 saves every frame, 2 every second one. */
+  frameStep: number
+  composer: Composer
+}
+
+/** Finds which seconds of the files are between two moments, as if the files were one. */
+export function cutClips(clips: Clip[], { from, to }: Range) {
+  let start = 0
+
+  return clips.flatMap((clip) => {
+    const { duration } = clip.video
+    const cut = { clip, from: Math.max(0, from - start), to: Math.min(duration, to - start) }
+
+    start += duration
+
+    return cut.from < cut.to ? [cut] : []
+  })
+}
+
+const inOrder = (samples: Sample[]) => samples.toSorted((a, b) => a.time - b.time)
+
+/** The frames that are shown in a range, in this order. */
+export function framesIn({ samples, timescale }: Track, { from, to }: Range) {
+  const first = Math.round(from * timescale)
+  const end = Math.round(to * timescale)
+
+  return inOrder(samples.filter(({ time }) => time >= first && time < end))
+}
+
+/** Moves a range to the edges of frames, so that all saved frames last equally long. */
+export function alignPiece<T extends Piece>(piece: T): T {
+  const { video } = piece.video
+  const frames = framesIn(video, piece)
+  const extraFrames = frames.length % piece.frameStep
+  const last = frames.at(-1 - extraFrames) ?? frames.at(-1)
+
+  if (!last) {
+    return piece
+  }
+
+  return {
+    ...piece,
+    from: frames[0].time / video.timescale,
+    to: (last.time + last.duration) / video.timescale,
+  }
+}
+
+/** Some of the frames can be outside of the shown time, so the length of the video does not help. */
+export function framerateOf({ video: { samples, timescale } }: Video) {
+  const ticks = samples.reduce((sum, { duration }) => sum + duration, 0)
+
+  return (samples.length * timescale) / ticks
+}
+
+const isSame = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>
+  a?.length === b?.length && (a?.every((value, i) => value === b?.[i]) ?? true)
+
+/** One file can hold only one size of the picture and one kind of sound. */
+export const canJoin = (clips: Clip[]) =>
+  clips.every(({ video: { video, audio } }) => {
+    const first = clips[0].video
+
+    return (
+      video.width === first.video.width &&
+      video.height === first.video.height &&
+      audio?.timescale === first.audio?.timescale &&
+      isSame(audio?.description, first.audio?.description)
+    )
+  })

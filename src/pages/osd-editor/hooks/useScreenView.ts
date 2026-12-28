@@ -1,13 +1,12 @@
 import { useState } from 'react'
 
+import { useLayoutGoggles } from '@/hooks/useGoggles'
 import { usePlaying } from '@/hooks/usePlaying'
+import { useStoredChoice, useStoredText } from '@/hooks/useStoredChoice'
 import { CAMERAS } from '@/lib/osd/display'
 import type { GogglesOptions } from '@/lib/osd/model'
 import type { SceneId } from '@/lib/osd/scenes'
 import type { Changes, Values } from '@/lib/values'
-
-import { useLayoutGoggles } from './useGoggles'
-import { useStoredChoice, useStoredText } from './useStoredChoice'
 
 /** How the preview looks. */
 export function useScreenView(

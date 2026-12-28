@@ -5,11 +5,10 @@ import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { FlightControllerState } from '@/hooks/useFlightController'
+import { useNewGoggles } from '@/hooks/useGoggles'
 import { OSD_FIRMWARES } from '@/lib/osd/firmwares'
 import { createTarget, type ImportedScreens, type ImportSource } from '@/lib/osd/importScreens'
 import { firmwareLabel, type Firmware } from '@/lib/symbols'
-
-import { useNewGoggles } from '../hooks/useGoggles'
 
 import { FirmwareTabs } from './FirmwareTabs'
 import { ImportScreens } from './ImportScreens'

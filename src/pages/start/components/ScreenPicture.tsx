@@ -2,20 +2,11 @@ import { OsdCanvas } from '@/components/OsdCanvas'
 import { usePlaying } from '@/hooks/usePlaying'
 import { placeParams, type Places } from '@/lib/ardupilot/places'
 import { createScene } from '@/lib/ardupilot/scene'
-import { FHD_TILE, type OsdFont } from '@/lib/font/types'
-import { PICTURE, type Display } from '@/lib/osd/display'
+import type { OsdFont } from '@/lib/font/types'
 
-/** Goggles have more cells, but this picture is small. */
-const GRID = { x: 0, y: 0, columns: 35, rows: 13 }
-const CELL = { cellWidth: 52, cellHeight: 78 }
+import { NO_FONT, pictureDisplay } from './pictureDisplay'
 
-const DISPLAY: Display = {
-  ...GRID,
-  ...CELL,
-  left: (PICTURE.width - GRID.columns * CELL.cellWidth) / 2,
-  top: (PICTURE.height - GRID.rows * CELL.cellHeight) / 2,
-  visible: GRID,
-}
+const DISPLAY = pictureDisplay(35, 13, [52, 78])
 
 const PLACES: Places = {
   RSSI: [1, 1],
@@ -35,9 +26,6 @@ const PLACES: Places = {
 }
 
 const SCENE = createScene(placeParams(PLACES), 1, 'flight', DISPLAY)
-
-/** Shows the camera alone until the font is ready. */
-const NO_FONT: OsdFont = { format: 'new', tile: FHD_TILE, glyphs: [] }
 
 /** A tidy layout in flight. */
 export function ScreenPicture({ font }: { font: OsdFont | null }) {

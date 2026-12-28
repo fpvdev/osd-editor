@@ -6,9 +6,11 @@ import { SECTIONS } from '@/lib/sections'
 const MAX_SHOWN = 6
 
 export type Tool = keyof typeof SECTIONS
+/** Videos are too large to be kept in the browser. */
+export type SavingTool = Exclude<Tool, 'video'>
 
 const LISTS: Record<
-  Tool,
+  SavingTool,
   { list: () => Promise<RecentItem[]>; remove: (id: string) => Promise<void> }
 > = {
   font: { list: listRecent, remove: removeRecent },
@@ -16,13 +18,13 @@ const LISTS: Record<
   params: recentParams,
 }
 
-const TOOLS = Object.keys(LISTS) as Tool[]
+const TOOLS = Object.keys(LISTS) as SavingTool[]
 
 /** Each tool has a list of its own, so the ids here begin with the tool. */
 export function splitId(id: string) {
   const end = id.indexOf(':')
 
-  return { tool: id.slice(0, end) as Tool, id: id.slice(end + 1) }
+  return { tool: id.slice(0, end) as SavingTool, id: id.slice(end + 1) }
 }
 
 /** The last documents of all tools. */
