@@ -37,10 +37,10 @@ export function OsdOptions({ options }: { options: Options }) {
         </div>
         <div className="space-y-1">
           <CheckField checked={isSmooth} onChange={setSmooth}>
-            Smooth horizon, compass and messages
+            Smooth movement
           </CheckField>
           <p className="text-xs text-pretty text-muted-foreground">
-            They move in every frame of the video. In the goggles they move in steps.
+            The horizon, compass, ladders and messages move without steps.
           </p>
         </div>
         <div className="space-y-1">

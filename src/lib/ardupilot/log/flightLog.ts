@@ -14,11 +14,17 @@ import { readBatteries, readFlap, readMotors } from './readers/power'
 import { readChannels, readMessages, readRadio } from './readers/radio'
 import { readSurroundings } from './readers/surroundings'
 import { countStatistics } from './statistics'
-import { createSteadyAngle } from './steadyAngle'
+import { createSteady } from './steady'
 
 /** The horizon is seen over the real one, so it has to be closer to the truth than the compass. */
 const HORIZON_SLACK = Math.PI / 180
 const COMPASS_SLACK = 3 * HORIZON_SLACK
+/** Meters per second. */
+const AIRSPEED_SLACK = 0.2
+/** Meters. */
+const ALTITUDE_SLACK = 0.1
+
+const TURN = 2 * Math.PI
 
 export interface FlightLog {
   /** The parameters, as a file would have them. */
@@ -45,6 +51,9 @@ export interface FlightLog {
   steadyRollAt: (time: number) => number
   steadyPitchAt: (time: number) => number
   steadyYawAt: (time: number) => number
+  /** Without small changes, for the ladders. The airspeed is 0 while it is not known. */
+  steadyAirspeedAt: (time: number) => number
+  steadyAltitudeAt: (time: number) => number
 }
 
 /** Reads a log of ArduPilot. */
@@ -99,8 +108,14 @@ export function readLog(buffer: ArrayBuffer): FlightLog {
     callsign: '',
   })
 
-  const steady = (angleAt: (time: number) => number, slack: number) =>
-    createSteadyAngle({ angleAt, start, end, slack })
+  const knownAirspeedAt = (time: number) => {
+    const { hasAirspeed, airspeed } = airAt(time)
+
+    return hasAirspeed ? airspeed : 0
+  }
+
+  const steady = (valueAt: (time: number) => number, slack: number, turn?: number) =>
+    createSteady({ valueAt, start, end, slack, turn })
 
   return {
     source: toSource(params),
@@ -116,8 +131,10 @@ export function readLog(buffer: ArrayBuffer): FlightLog {
     channelAt: readChannels(log),
     sensorsAt,
     rollAt,
-    steadyRollAt: steady(rollAt, HORIZON_SLACK),
-    steadyPitchAt: steady(pitchAt, HORIZON_SLACK),
-    steadyYawAt: steady(yawAt, COMPASS_SLACK),
+    steadyRollAt: steady(rollAt, HORIZON_SLACK, TURN),
+    steadyPitchAt: steady(pitchAt, HORIZON_SLACK, TURN),
+    steadyYawAt: steady(yawAt, COMPASS_SLACK, TURN),
+    steadyAirspeedAt: steady(knownAirspeedAt, AIRSPEED_SLACK),
+    steadyAltitudeAt: steady((time) => positionAt(time).altitude, ALTITUDE_SLACK),
   }
 }

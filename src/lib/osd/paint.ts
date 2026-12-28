@@ -35,16 +35,18 @@ export function osdSize(font: GlyphSet, display: Display) {
   return { width: display.columns * cellWidth, height: display.rows * cellHeight }
 }
 
-/** Puts glyphs next to each other in an image. */
-export function createStrip({ tile, glyphs }: GlyphSet, row: number[]) {
-  const strip = new OffscreenCanvas(tile.width * row.length, tile.height)
+/** Puts glyphs next to each other or below each other in an image. */
+export function createStrip({ tile, glyphs }: GlyphSet, row: number[], isVertical = false) {
+  const { width, height } = tile
+  const columns = isVertical ? 1 : row.length
+  const strip = new OffscreenCanvas(width * columns, (height * row.length) / columns)
   const context = strip.getContext('2d')!
 
   for (const [i, glyph] of row.entries()) {
     if (glyphs[glyph]) {
-      const pixels = new Uint8ClampedArray(glyphs[glyph])
+      const image = new ImageData(new Uint8ClampedArray(glyphs[glyph]), width, height)
 
-      context.putImageData(new ImageData(pixels, tile.width, tile.height), i * tile.width, 0)
+      context.putImageData(image, isVertical ? 0 : i * width, isVertical ? i * height : 0)
     }
   }
 

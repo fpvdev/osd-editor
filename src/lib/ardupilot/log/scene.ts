@@ -6,7 +6,8 @@ import {
   drawScreen,
   hasInvertedRoll,
   horizonOffset,
-  isHorizonLine,
+  isMovingPart,
+  ladderSize,
   MESSAGE_WIDTH,
   messageScroll,
   messageText,
@@ -26,13 +27,24 @@ const WARM_UP_FRAMES = 20
 const HORIZON = 'HORIZON'
 const COMPASS = 'COMPASS'
 const MESSAGE = 'MESSAGE'
+const LADDERS = 'SIDEBARS'
 /** How many glyphs the compass has for a turn and shows, and which one is in the middle. */
 const COMPASS_TURN = 16
 const COMPASS_WIDTH = 9
 const COMPASS_MIDDLE = 4
 
+/** The rows between two long ticks of a ladder. */
+const LADDER_INTERVAL = 3
+/** Here a long tick is on the upper edge of the first row, so that the glyphs make one picture. */
+const LADDER_SEAM = 0.86
+
 /** Moving glyphs appear and disappear over so many cells. */
 const FADE = 1.5
+/** The cells are higher than wide. */
+const LADDER_FADE = 1
+/** The arrows are lower than their cells, so the ticks can come closer to them. */
+const ARROW_EDGE = 0.2
+const ARROW_FADE = 0.35
 
 const TURN = 2 * Math.PI
 
@@ -130,6 +142,57 @@ function createCompass(options: LogSceneOptions): ((time: number) => Ribbon) | n
   }
 }
 
+/** Gives the ladders without their values, which change with the OSD frames. */
+function createLadders(options: LogSceneOptions) {
+  const { log, params, screen, altitudeLimit } = options
+  const { height, middle, speed, altitude } = ladderSize(params)
+
+  const rows = glyphsOf(LADDERS, options, {
+    hasAirspeed: true,
+    airspeed: (LADDER_SEAM * speed.interval) / speed.scale,
+  }).slice(0, LADDER_INTERVAL)
+
+  if (!options.isSmooth || rows.length === 0) {
+    return null
+  }
+
+  // Betaflight and INAV have no glyphs for it. Theirs have a long tick in the middle of every cell.
+  const isPicture = new Set(rows).size === LADDER_INTERVAL
+  const tick = isPicture ? 0 : 0.5
+  const { x, y } = elementOf(params, screen, LADDERS)
+
+  const glyphs = Array.from({ length: height + LADDER_INTERVAL }, (_, i) =>
+    isPicture ? rows[i % LADDER_INTERVAL] : rows[0],
+  )
+
+  const ladderOf = ({ column, interval, scale }: typeof speed, value: number): Ribbon => {
+    // A long tick is in the middle of the first row when the value is a multiple of the interval.
+    const intervals = (value * scale) / interval + (0.5 - tick) / LADDER_INTERVAL
+
+    return {
+      glyphs,
+      isVertical: true,
+      x: x + column,
+      y,
+      visible: height,
+      start: (Math.ceil(intervals) - intervals) * LADDER_INTERVAL,
+      fades: [LADDER_FADE, LADDER_FADE],
+      gap: { cell: middle, edge: ARROW_EDGE, fade: ARROW_FADE },
+    }
+  }
+
+  return (frame: number, time: number) => {
+    const isAltitudeVisible = log.sensorsAt(frame / FRAMES_PER_SECOND).altitude < altitudeLimit
+    const ladders = [ladderOf(speed, log.steadyAirspeedAt(time))]
+
+    if (isAltitudeVisible) {
+      ladders.push(ladderOf(altitude, log.steadyAltitudeAt(time)))
+    }
+
+    return ladders
+  }
+}
+
 /** Gives the message while it is too long for its place. The text changes with the OSD frames. */
 function createMessage(options: LogSceneOptions) {
   const { log, params, screen, isSmooth } = options
@@ -179,7 +242,9 @@ export function createLogScene(options: LogSceneOptions): LogScene {
   const { log, params, screen, display, isSmooth, altitudeLimit } = options
   const horizonAt = createHorizon(options)
   const compassAt = createCompass(options)
+  const laddersAt = createLadders(options)
   const messageAt = createMessage(options)
+  const partlySmooth = [horizonAt && HORIZON, laddersAt && LADDERS]
   let memory = createMemory()
   let previous: number | null = null
 
@@ -203,17 +268,20 @@ export function createLogScene(options: LogSceneOptions): LogScene {
       .filter(({ id }) => !(compassAt && id === COMPASS) && !(isScrolling && id === MESSAGE))
       .map(({ id, writes }) => ({
         id,
-        writes:
-          horizonAt && id === HORIZON ? writes.filter((write) => !isHorizonLine(write)) : writes,
+        writes: partlySmooth.includes(id) ? writes.filter((write) => !isMovingPart(write)) : writes,
       }))
+  }
+
+  const ribbonsAt = (time: number) => {
+    const frame = osdFrameAt(time)
+    const ribbons = [compassAt?.(time), messageAt(frame, time), ...(laddersAt?.(frame, time) ?? [])]
+
+    return ribbons.filter((ribbon) => ribbon != null)
   }
 
   return {
     horizonAt,
-    ribbonsAt: isSmooth
-      ? (time) =>
-          [compassAt?.(time), messageAt(osdFrameAt(time), time)].filter((ribbon) => ribbon != null)
-      : null,
+    ribbonsAt: isSmooth ? ribbonsAt : null,
     cellsAt: (frame) => {
       if (previous === null || frame !== previous + 1) {
         memory = { ...createMemory(), maxBatteryVoltage: log.highestVoltage }

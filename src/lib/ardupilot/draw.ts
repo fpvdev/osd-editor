@@ -455,12 +455,31 @@ class Frame {
 
 type Draw = (frame: Frame, x: number, y: number) => void
 
+/** The rows, the columns and the units of the ladders. */
+export function ladderSize(params: Params) {
+  const units = UNITS[unitsOf(params)]
+  const height = 7 + param(params, 'OSD_SB_V_EXT') * 2
+
+  return {
+    height,
+    /** The row with the values. */
+    middle: trunc(height / 2),
+    /** An interval is between two long ticks, in the units that are shown. */
+    speed: { column: 4, interval: 10, scale: units.speed[1] },
+    altitude: {
+      column: 16 + param(params, 'OSD_SB_H_OFS'),
+      interval: isInFeet(params) ? 20 : 10,
+      scale: units.altitude[1],
+    },
+  }
+}
+
 function drawSidebars(o: Frame, x: number, y: number) {
   const speed = o.scale('speed', o.s.hasAirspeed ? o.s.airspeed : 0)
   const altitude = o.scale('altitude', o.s.altitude)
-  const height = 7 + o.setting('SB_V_EXT') * 2
-  const middle = trunc(height / 2)
-  const rightX = x + 16 + o.setting('SB_H_OFS')
+  const size = ladderSize(o.params)
+  const { height, middle } = size
+  const rightX = x + size.altitude.column
 
   const ladder = (
     rest: number,
@@ -481,7 +500,7 @@ function drawSidebars(o: Frame, x: number, y: number) {
     }
   }
 
-  ladder(speed % 10, 10, x + 4, (row) =>
+  ladder(speed % size.speed.interval, size.speed.interval, x + size.speed.column, (row) =>
     o.write(x, row, false, '%3d%c%c', trunc(speed), o.icon('speed'), o.symbol('SIDEBAR_R_ARROW')),
   )
 
@@ -489,7 +508,7 @@ function drawSidebars(o: Frame, x: number, y: number) {
     return
   }
 
-  const interval = isInFeet(o.params) ? 20 : 10
+  const { interval } = size.altitude
   const rest = f(f(altitude % interval) + interval) % interval
 
   ladder(rest, interval, rightX, (row) =>
@@ -544,8 +563,8 @@ function drawMessage(o: Frame, x: number, y: number) {
 export const horizonOffset = (pitch: number) =>
   Math.min(MAX_PITCH, Math.max(-MAX_PITCH, -pitch)) * ROWS_PER_RADIAN
 
-/** The horizon is written in single characters, unlike the crosshair. */
-export const isHorizonLine = ({ text }: Write) => text.length === 1
+/** The horizon and the ladders are written in single characters, the crosshair and the values not. */
+export const isMovingPart = ({ text }: Write) => text.length === 1
 
 function drawHorizon(o: Frame, x: number, y: number) {
   let roll = f(o.s.roll)
