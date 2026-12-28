@@ -6,13 +6,12 @@ import { PARAM_FILES } from '@/components/ParamStart'
 import { RecentList } from '@/components/RecentList'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { FlightControllerState } from '@/hooks/useFlightController'
-import { ParamsError } from '@/lib/ardupilot/file'
-import { recentLayouts } from '@/lib/ardupilot/recent'
 import type { Reading } from '@/lib/device/reading'
 import { checkLayout, createModel, describeLayout, deviceProblem } from '@/lib/osd/firmwares'
 import { filledScreens, type ImportSource } from '@/lib/osd/importScreens'
+import { recentLayouts } from '@/lib/paramFiles'
 import { FIRMWARES } from '@/lib/symbols'
-import type { Values } from '@/lib/values'
+import { ParamsError, readingProblem, type Values } from '@/lib/values'
 
 /** Throws when there is nothing to import. */
 function readLayout(name: string, source: string, changes?: Values): ImportSource {
@@ -47,7 +46,7 @@ export function ImportSources(props: ImportSourcesProps) {
     try {
       onChoose(await read())
     } catch (cause) {
-      setError(cause instanceof ParamsError ? cause.message : 'The browser could not read it.')
+      setError(readingProblem(cause))
     }
   }
 

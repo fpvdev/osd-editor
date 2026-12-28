@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
 import { Slider } from '@/components/ui/slider'
 import type { ModeSpan } from '@/lib/ardupilot/log/modes'
+import { percentOf } from '@/lib/numbers'
 import { formatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { Range } from '@/lib/video/pieces'
@@ -95,7 +96,6 @@ export function Timeline({ modes, time, duration, chosenTime, onSeek }: Timeline
   const { range } = chosenTime
   const played = { from: range.from, to: Math.min(range.to, Math.max(range.from, time)) }
   const { ref, width } = useWidth()
-  const percent = (seconds: number) => `${(seconds / duration) * 100}%`
 
   const timeAt = (clientX: number) =>
     ((clientX - ref.current!.getBoundingClientRect().left) / width) * duration
@@ -154,7 +154,7 @@ export function Timeline({ modes, time, duration, chosenTime, onSeek }: Timeline
                 MODE_COLORS[mode.kind],
                 brightnessOf(mode),
               )}
-              style={{ left: percent(mode.from), marginLeft: NAME_OFFSET }}
+              style={{ left: percentOf(mode.from, duration), marginLeft: NAME_OFFSET }}
               onClick={() => onSeek(mode.from > 0 ? mode.from + SHOWN_AFTER : 0)}
             >
               {mode.name}

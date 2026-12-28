@@ -1,19 +1,16 @@
 import type { Size } from './frame'
-import { alignPiece, framesIn, type Piece } from './pieces'
+import type { SaveJob } from './output'
+import { framesIn, placePieces, type Piece } from './pieces'
 import { createFrameEncoder } from './prores/encodeFrame'
-import { VideoWriter, type Output } from './writeVideo'
+import { VideoWriter } from './writeVideo'
 
 /** How long the page can wait for the next frame. */
 const BUDGET_MS = 30
 
-interface ExportOsdOptions {
+interface ExportOsdOptions extends SaveJob {
   /** They follow each other in the saved video. */
   pieces: Piece[]
   size: Size
-  output: Output
-  /** Gets a part from 0 to 1 and the last frame. */
-  onProgress: (part: number, frame: OffscreenCanvas) => void
-  signal: AbortSignal
 }
 
 /** Lets the page react. Timers are slow in a hidden tab, but messages are not. */
@@ -31,22 +28,19 @@ function rest() {
 }
 
 /** Saves the OSD on a transparent background, for the same moments as the frames of the video. */
-export async function exportOsd(options: ExportOsdOptions) {
-  const { size, output, onProgress, signal } = options
-  const pieces = options.pieces.map(alignPiece)
-  const duration = pieces.reduce((sum, { from, to }) => sum + to - from, 0)
+export async function exportOsd({ pieces, size, output, onProgress, signal }: ExportOsdOptions) {
+  const { placed, duration } = placePieces(pieces)
   const { timescale } = pieces[0].video.video
   const canvas = new OffscreenCanvas(size.width, size.height)
   // Reading is slower without the graphics card, although the option promises the opposite.
   const context = canvas.getContext('2d', { willReadFrequently: false })!
   const encoder = createFrameEncoder(size)
   const writer = new VideoWriter(output, { ...size, timescale, sample: 'ap4h' }, null)
-  let start = 0
   let restedAt = performance.now()
 
   await writer.start()
 
-  for (const { video, composer, frameStep, from, to } of pieces) {
+  for (const { video, composer, frameStep, from, to, start } of placed) {
     const frames = framesIn(video.video, { from, to }).filter((_, i) => i % frameStep === 0)
     let isFirst = true
 
@@ -75,8 +69,6 @@ export async function exportOsd(options: ExportOsdOptions) {
 
       signal.throwIfAborted()
     }
-
-    start += to - from
   }
 
   await writer.finish(duration)

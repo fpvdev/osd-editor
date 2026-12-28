@@ -12,7 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { cleanName, download } from '@/lib/export'
+import { download } from '@/lib/download'
+import { cleanName } from '@/lib/export'
 import type { ExportScope } from '@/lib/osd/exportScopes'
 import type { FileGuide, ValueFormat, Values } from '@/lib/values'
 

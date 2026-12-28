@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { useStoredText } from '@/hooks/useStoredChoice'
+import { keyFor, useStoredText } from '@/hooks/useStoredChoice'
 import { parseAnalogFont } from '@/lib/font/analog'
 import type { GlyphSet } from '@/lib/font/types'
 import type { Firmware } from '@/lib/symbols'
@@ -42,9 +42,7 @@ export function useAnalogFont(
   load: (id: number) => Promise<GlyphSet>,
   firmware: Firmware,
 ) {
-  const [stored, setStored] = useStoredText(
-    firmware === 'ardupilot' ? 'analog-font' : `analog-font-${firmware}`,
-  )
+  const [stored, setStored] = useStoredText(keyFor('analog-font', firmware))
 
   const [loaded, setLoaded] = useState<{ id: number; font: GlyphSet } | null>(null)
   const own = useMemo(() => readOwnFont(stored), [stored])

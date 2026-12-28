@@ -1,7 +1,6 @@
 import { useKeyDown } from '@/hooks/useKeyDown'
 import { useMouseFocus } from '@/hooks/useMouseFocus'
-import { isPopupOpen } from '@/hooks/useOutsideClick'
-import { isTyping } from '@/hooks/useUndoKeys'
+import { isPopupOpen, isTyping } from '@/lib/popups'
 
 import { exactTime, type Playback } from './usePlayback'
 

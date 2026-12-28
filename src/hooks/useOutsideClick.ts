@@ -1,11 +1,9 @@
 import { useEffect, useEffectEvent } from 'react'
 
+import { isPopupOpen } from '@/lib/popups'
+
 /** Clicks on the elements with this attribute are not outside. */
 export const INSIDE = { 'data-inside': '' }
-
-const POPUPS = '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]'
-
-export const isPopupOpen = () => document.querySelector(POPUPS) !== null
 
 /** A click that only closes a menu or a dialog does not count. */
 const isOutside = ({ target }: Event) =>

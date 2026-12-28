@@ -1,9 +1,10 @@
 import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 
+import { ElementMenu } from '@/components/ElementMenu'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
 import { PICTURE, type Area, type Display } from '@/lib/osd/display'
-import type { Measures } from '@/lib/osd/layout'
 import { cn, IS_MAC } from '@/lib/utils'
 
 /** HDZero spreads texts of 30 columns over 50. */
@@ -78,22 +79,14 @@ interface ScreenStageProps {
   hasCenter: boolean
   /** Names of the elements. */
   labels: Record<string, string>
-  measures: Measures
-  selection: Set<string>
-  onSelect: (selection: Set<string>) => void
-  /** Called with the distance in cells while the selected elements are dragged. */
-  onDrag: (step: [number, number]) => void
-  onDrop: () => void
-  onCancel: () => void
-  /** The content of the context menu for the selected elements. */
-  menu: ReactNode
+  elements: Elements
   children: ReactNode
 }
 
 /** Lets the elements be selected and dragged over the picture. */
 export function ScreenStage(props: ScreenStageProps) {
-  const { display, hasGrid, hasCenter, labels, measures, selection, menu, children } = props
-  const { onSelect, onDrag, onDrop, onCancel } = props
+  const { display, hasGrid, hasCenter, labels, elements, children } = props
+  const { shownMeasures: measures, selection, select } = elements
   const gesture = useRef<Gesture | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [frame, setFrame] = useState<Area | null>(null)
@@ -153,7 +146,7 @@ export function ScreenStage(props: ScreenStageProps) {
       const initial = isAdding ? selection : new Set<string>()
 
       gesture.current = { kind: 'select', start: point, end: point, initial }
-      onSelect(initial)
+      select(initial)
 
       return
     }
@@ -165,13 +158,13 @@ export function ScreenStage(props: ScreenStageProps) {
         next.add(hit)
       }
 
-      onSelect(next)
+      select(next)
 
       return
     }
 
     if (!selection.has(hit)) {
-      onSelect(new Set([hit]))
+      select(new Set([hit]))
     }
 
     gesture.current = { kind: 'move', start: point, hit, hasMoved: false }
@@ -197,7 +190,7 @@ export function ScreenStage(props: ScreenStageProps) {
       }
 
       if (current.hasMoved) {
-        onDrag([stepX, stepY])
+        elements.drag([stepX, stepY])
       }
 
       return
@@ -224,7 +217,7 @@ export function ScreenStage(props: ScreenStageProps) {
         shown.y + shown.rows > area.y,
     )
 
-    onSelect(new Set([...current.initial, ...touched.map(([id]) => id)]))
+    select(new Set([...current.initial, ...touched.map(([id]) => id)]))
   }
 
   const finish = () => {
@@ -238,16 +231,16 @@ export function ScreenStage(props: ScreenStageProps) {
     }
 
     if (current.hasMoved) {
-      onDrop()
+      elements.drop()
     } else if (selection.size > 1) {
-      onSelect(new Set([current.hit]))
+      select(new Set([current.hit]))
     }
   }
 
   const cancel = () => {
     gesture.current = null
     setFrame(null)
-    onCancel()
+    elements.cancelDrag()
   }
 
   /** A long touch or a key opens the menu for what is already selected. */
@@ -259,9 +252,9 @@ export function ScreenStage(props: ScreenStageProps) {
     const hit = elementAt(pointOf(event))
 
     if (!hit) {
-      onSelect(new Set())
+      select(new Set())
     } else if (!selection.has(hit)) {
-      onSelect(new Set([hit]))
+      select(new Set([hit]))
     }
   }
 
@@ -332,7 +325,7 @@ export function ScreenStage(props: ScreenStageProps) {
           </div>
         </div>
       </ContextMenuTrigger>
-      {menu}
+      <ElementMenu elements={elements} />
     </ContextMenu>
   )
 }

@@ -1,4 +1,4 @@
-import { FHD_TILE, GLYPHS_PER_PAGE, HD_TILE, type OsdFont, type TileSize } from './types'
+import { GLYPHS_PER_PAGE, type OsdFont, type TileSize } from './types'
 
 const HDZERO_GLYPHS = 2 * GLYPHS_PER_PAGE
 const HDZERO_TRANSPARENT = 127
@@ -100,5 +100,3 @@ export function toHdzero(font: OsdFont): OsdFont {
 
   return { format: 'hdzero', tile: font.tile, glyphs }
 }
-
-export const OUTPUT_TILES = [HD_TILE, FHD_TILE]

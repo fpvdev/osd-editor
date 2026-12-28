@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 
-import { isDialogOpen } from '@/hooks/useUndoKeys'
+import { isDialogOpen } from '@/lib/popups'
 
 /** The browser finds only the rows on the screen. The second press opens its own search. */
 export function useSearchKey(search: RefObject<HTMLInputElement | null>) {

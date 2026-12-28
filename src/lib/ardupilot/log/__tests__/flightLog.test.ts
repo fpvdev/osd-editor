@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ParamsError } from '../../file'
+import { ParamsError } from '../../../values'
 import { clockRate } from '../clock'
 import { readLog } from '../flightLog'
 

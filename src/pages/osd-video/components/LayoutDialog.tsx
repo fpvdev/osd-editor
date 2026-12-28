@@ -12,11 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ParamsError } from '@/lib/ardupilot/file'
-import { recentLayouts, type ParamFile } from '@/lib/ardupilot/recent'
-import { startHistory } from '@/lib/history'
 import { detectFirmware } from '@/lib/osd/detectFirmware'
 import { checkLayout, describeLayout } from '@/lib/osd/firmwares'
+import { openSource, recentLayouts, type ParamFile } from '@/lib/paramFiles'
+import { ParamsError, readingProblem } from '@/lib/values'
 
 import type { SavedLayout } from '../hooks/useOpenedLayout'
 
@@ -37,7 +36,18 @@ async function readFile(file: File): Promise<ParamFile> {
 
   checkLayout(source)
 
-  return { name: file.name, source, isNew: false, history: startHistory(new Map()) }
+  return openSource(file.name, source)
+}
+
+/** The list can be old, as layouts are also removed in OSD Editor and in other tabs. */
+async function loadLayout(id: string) {
+  const layout = await recentLayouts.load(id)
+
+  if (!layout) {
+    throw new ParamsError('This layout has been removed. Choose another one.')
+  }
+
+  return layout
 }
 
 interface LayoutDialogProps {
@@ -61,7 +71,7 @@ export function LayoutDialog(props: LayoutDialogProps) {
       onChoose(await read(), recentId)
       onClose()
     } catch (cause) {
-      setError(cause instanceof ParamsError ? cause.message : 'The browser could not read it.')
+      setError(readingProblem(cause))
     }
   }
 
@@ -102,7 +112,7 @@ export function LayoutDialog(props: LayoutDialogProps) {
           key={saved.id}
           list={listLayouts}
           details={describeLayout}
-          onOpen={(id) => void attempt(() => recentLayouts.load(id), id)}
+          onOpen={(id) => void attempt(() => loadLayout(id), id)}
         />
       </DialogContent>
     </Dialog>

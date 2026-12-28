@@ -154,13 +154,3 @@ export function buildPackage(
 
   return zipSync(files, { level: isCompressed ? 0 : 6 })
 }
-
-export function download(bytes: Uint8Array, fileName: string, type: string) {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }))
-  const link = document.createElement('a')
-
-  link.href = url
-  link.download = fileName
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}

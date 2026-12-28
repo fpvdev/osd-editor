@@ -4,7 +4,8 @@
  * It has settings for the heading and the center, but no way to change them, so only the defaults
  * are here: north is up and the home point is in the center.
  */
-import { clamp, roundEven, symbolText, type Part } from '../osd/firmware'
+import { clamp } from '../numbers'
+import { roundEven, symbolText, type Part } from '../osd/firmware'
 
 import type { FlightMap, MapPoint } from './readings'
 

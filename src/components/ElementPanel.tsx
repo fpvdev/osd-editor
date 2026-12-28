@@ -21,11 +21,11 @@ import { NumberField } from '@/components/NumberField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
-import type { Axis, Edge, Measure, Measures } from '@/lib/osd/layout'
+import type { Measure } from '@/lib/osd/layout'
 import type { OsdModel } from '@/lib/osd/model'
 import { cn } from '@/lib/utils'
-import type { Values } from '@/lib/values'
 
 const AXES = [
   {
@@ -94,26 +94,17 @@ function problemOf({ isCut, overlaps }: Measure, labels: Record<string, string>)
 
 interface ElementPanelProps {
   model: OsdModel
-  values: Values
   screen: number
-  measures: Measures
-  selection: Set<string>
-  onSelect: (selection: Set<string>) => void
-  onToggle: (ids: string[], isEnabled: boolean) => void
-  onNudge: (step: [number, number]) => void
-  onAlign: (axis: Axis, edge: Edge) => void
-  onPlace: (id: string, axis: Axis, value: number) => void
-  onLook: (id: string, look: number) => void
+  elements: Elements
 }
 
-export function ElementPanel(props: ElementPanelProps) {
-  const { model, values, screen, measures, selection } = props
-  const { elements, labels, elementOf, nameOf } = model
-  const { onSelect, onToggle, onNudge, onAlign, onPlace, onLook } = props
+export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
+  const { labels, elementOf, nameOf } = model
+  const { shownValues: values, shownMeasures: measures, selection } = elements
   const [query, setQuery] = useState('')
   const search = query.trim().toLowerCase()
 
-  const selected = elements.filter((id) => selection.has(id))
+  const selected = model.elements.filter((id) => selection.has(id))
   const single = selected.length === 1 ? elementOf(values, screen, selected[0]) : null
   const problem =
     single && measures.has(selected[0]) && problemOf(measures.get(selected[0])!, labels)
@@ -127,7 +118,7 @@ export function ElementPanel(props: ElementPanelProps) {
     .map(({ label, ids }) => ({
       label,
       ids: ids.filter(
-        (id) => elements.includes(id) && `${labels[id]} ${id}`.toLowerCase().includes(search),
+        (id) => model.elements.includes(id) && `${labels[id]} ${id}`.toLowerCase().includes(search),
       ),
     }))
     .filter(({ ids }) => ids.length > 0)
@@ -164,7 +155,7 @@ export function ElementPanel(props: ElementPanelProps) {
                 size="icon-sm"
                 aria-label="Hide"
                 title="Hide from the screen"
-                onClick={() => onToggle(selected, false)}
+                onClick={() => elements.toggle(selected, false)}
                 className="-mt-1 -mr-1 text-muted-foreground"
               >
                 <EyeOffIcon />
@@ -178,7 +169,7 @@ export function ElementPanel(props: ElementPanelProps) {
                       <SegmentButton
                         {...back}
                         className="w-9"
-                        onClick={() => onNudge([back.step[0], back.step[1]])}
+                        onClick={() => elements.nudge([back.step[0], back.step[1]])}
                       />
                       <label className="flex min-w-0 flex-1 items-center justify-center gap-1 text-muted-foreground focus-within:bg-muted">
                         {name}
@@ -189,14 +180,14 @@ export function ElementPanel(props: ElementPanelProps) {
                             min={0}
                             max={axis === 'x' ? model.maxColumn : model.maxRow}
                             className="h-full w-7 rounded-none border-0 bg-transparent px-0 text-center text-foreground tabular-nums focus-visible:ring-0 dark:bg-transparent"
-                            onChange={(value) => onPlace(selected[0], axis, value)}
+                            onChange={(value) => elements.place(selected[0], axis, value)}
                           />
                         )}
                       </label>
                       <SegmentButton
                         {...forward}
                         className="w-9"
-                        onClick={() => onNudge([forward.step[0], forward.step[1]])}
+                        onClick={() => elements.nudge([forward.step[0], forward.step[1]])}
                       />
                     </div>
                     <div
@@ -211,7 +202,7 @@ export function ElementPanel(props: ElementPanelProps) {
                           title={`${edgeName} ${single ? 'on the screen' : 'with each other'}`}
                           icon={icon}
                           className="flex-1"
-                          onClick={() => onAlign(axis, edge)}
+                          onClick={() => elements.align(axis, edge)}
                         />
                       ))}
                     </div>
@@ -229,7 +220,7 @@ export function ElementPanel(props: ElementPanelProps) {
                 options={looks.map((look, i) => ({ id: String(i), label: look }))}
                 value={String(single.look)}
                 className="w-full"
-                onChange={(look) => onLook(selected[0], Number(look))}
+                onChange={(look) => elements.setLook(selected[0], Number(look))}
               />
             )}
             {problem && <p className="text-xs text-pretty text-destructive">{problem}</p>}
@@ -273,14 +264,14 @@ export function ElementPanel(props: ElementPanelProps) {
                     <Checkbox
                       aria-label={`Show ${labels[id]}`}
                       checked={isEnabled}
-                      onCheckedChange={(checked) => onToggle([id], checked === true)}
+                      onCheckedChange={(checked) => elements.toggle([id], checked === true)}
                     />
                     <button
                       type="button"
                       title={nameOf(screen, id)}
                       onClick={(event) => {
                         if (!isEnabled) {
-                          return onToggle([id], true)
+                          return elements.toggle([id], true)
                         }
 
                         const isAdding = event.shiftKey || event.metaKey || event.ctrlKey
@@ -290,7 +281,7 @@ export function ElementPanel(props: ElementPanelProps) {
                           next.add(id)
                         }
 
-                        onSelect(next)
+                        elements.select(next)
                       }}
                       className={cn(
                         'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50',

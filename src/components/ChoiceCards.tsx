@@ -1,7 +1,7 @@
 import { RadioGroup } from 'radix-ui'
 
-export interface ChoiceCard {
-  id: string
+export interface ChoiceCard<T extends string = string> {
+  id: T
   label: string
   note: string
   /** Shown on the right. */
@@ -9,20 +9,22 @@ export interface ChoiceCard {
   isDisabled?: boolean
 }
 
-interface ChoiceCardsProps {
+interface ChoiceCardsProps<T extends string> {
   label: string
-  cards: ChoiceCard[]
-  selected: string
-  onSelect: (id: string) => void
+  cards: ChoiceCard<T>[]
+  selected: T
+  onSelect: (id: T) => void
 }
 
 /** Explains every choice, so they can be compared without a click. */
-export function ChoiceCards({ label, cards, selected, onSelect }: ChoiceCardsProps) {
+export function ChoiceCards<T extends string>(props: ChoiceCardsProps<T>) {
+  const { label, cards, selected, onSelect } = props
+
   return (
     <RadioGroup.Root
       aria-label={label}
       value={selected}
-      onValueChange={onSelect}
+      onValueChange={(id) => onSelect(id as T)}
       className="space-y-2"
     >
       {cards.map(({ id, label: title, note, value, isDisabled }) => (

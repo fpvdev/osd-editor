@@ -1,7 +1,7 @@
 import type { GlyphSet } from '../font/types'
 
 import type { Cell, Display } from './display'
-import { osdSize, type OsdContext } from './paint'
+import { cellSize, createStrip, type OsdContext } from './paint'
 
 /** A row of glyphs that slides behind a window and is not bound to the cells of the display. */
 export interface Ribbon {
@@ -15,21 +15,6 @@ export interface Ribbon {
   start: number
   /** Over how many cells the glyphs disappear at the left and at the right edge. */
   fades: [left: number, right: number]
-}
-
-function createStrip({ tile, glyphs }: GlyphSet, row: number[]) {
-  const strip = new OffscreenCanvas(tile.width * row.length, tile.height)
-  const context = strip.getContext('2d')!
-
-  for (const [i, glyph] of row.entries()) {
-    if (glyphs[glyph]) {
-      const pixels = new Uint8ClampedArray(glyphs[glyph])
-
-      context.putImageData(new ImageData(pixels, tile.width, tile.height), i * tile.width, 0)
-    }
-  }
-
-  return strip
 }
 
 /** Cuts out the visible part of a strip and makes its ends transparent. */
@@ -60,9 +45,7 @@ function createWindow({ tile }: GlyphSet, { columns }: Display) {
 /** Draws ribbons between the cells. They are not seen in the cells of other elements. */
 export function createRibbonPainter(font: GlyphSet, display: Display) {
   const { tile } = font
-  const { width, height } = osdSize(font, display)
-  const cellWidth = width / display.columns
-  const cellHeight = height / display.rows
+  const { cellWidth, cellHeight } = cellSize(font, display)
   const cutOut = createWindow(font, display)
   const strips = new WeakMap<number[], OffscreenCanvas>()
 

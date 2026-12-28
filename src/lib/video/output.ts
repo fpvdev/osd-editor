@@ -10,7 +10,7 @@ export interface SaveJob {
 export interface VideoFile extends Output {
   /** Ends the file. Without a place on the disk it returns the video. */
   close: () => Promise<Blob | null>
-  /** Forgets what is written. */
+  /** Deletes what is written. */
   discard: () => Promise<void>
 }
 
@@ -22,12 +22,16 @@ const TYPES = {
 export type VideoExtension = keyof typeof TYPES
 
 /** Not in the types of TypeScript yet. */
+interface DiskFile extends FileSystemFileHandle {
+  remove: () => Promise<void>
+}
+
 interface Pickers {
   showDirectoryPicker?: (options: { mode: 'readwrite' }) => Promise<FileSystemDirectoryHandle>
   showSaveFilePicker?: (options: {
     suggestedName: string
     types: { accept: Record<string, string[]> }[]
-  }) => Promise<FileSystemFileHandle>
+  }) => Promise<DiskFile>
 }
 
 const pickers = () => window as Pickers
@@ -60,10 +64,7 @@ function createMemoryFile(type: string): VideoFile {
   }
 }
 
-async function createDiskFile(
-  handle: FileSystemFileHandle,
-  remove = async () => {},
-): Promise<VideoFile> {
+async function createDiskFile(handle: DiskFile): Promise<VideoFile> {
   const stream = await handle.createWritable()
 
   return {
@@ -77,7 +78,8 @@ async function createDiskFile(
     },
     discard: async () => {
       await stream.abort()
-      await remove()
+      // The browser creates the file as soon as its place is chosen.
+      await handle.remove()
     },
   }
 }
@@ -100,9 +102,7 @@ async function createInFolder(
     fileName = `${name} (${i}).${extension}`
   }
 
-  const handle = await folder.getFileHandle(fileName, { create: true })
-
-  return createDiskFile(handle, () => folder.removeEntry(fileName))
+  return createDiskFile((await folder.getFileHandle(fileName, { create: true })) as DiskFile)
 }
 
 type CreateFile = (name: string) => Promise<VideoFile>

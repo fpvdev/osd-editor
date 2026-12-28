@@ -17,11 +17,11 @@ import {
 import type { FlightControllerState } from '@/hooks/useFlightController'
 import { compareParams } from '@/lib/ardupilot/device'
 import type { ParamDocs } from '@/lib/ardupilot/docs'
-import { ParamsError, parseParams } from '@/lib/ardupilot/file'
+import { parseParams } from '@/lib/ardupilot/file'
 import type { Params } from '@/lib/ardupilot/params'
-import { recentParams } from '@/lib/ardupilot/recent'
 import { adaptParams } from '@/lib/ardupilot/versions'
-import type { Changes } from '@/lib/values'
+import { recentParams } from '@/lib/paramFiles'
+import { readingProblem, type Changes } from '@/lib/values'
 
 import { useParamChoice } from '../hooks/useParamChoice'
 
@@ -52,7 +52,7 @@ function Sources({ device, onChoose }: SourcesProps) {
     try {
       onChoose(await read())
     } catch (cause) {
-      setError(cause instanceof ParamsError ? cause.message : 'The browser could not read it.')
+      setError(readingProblem(cause))
     }
   }
 

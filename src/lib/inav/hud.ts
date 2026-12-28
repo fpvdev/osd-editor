@@ -2,8 +2,9 @@
  * The parts of the OSD that INAV draws around other elements: the horizon, the crosshair with
  * its markers, and the maps. Ported from osd.c, osd_grid.c and osd_hud.c of INAV 9.1.
  */
+import { clamp } from '../numbers'
 import type { Grid } from '../osd/display'
-import { clamp, type Part } from '../osd/firmware'
+import { type Part } from '../osd/firmware'
 
 import { cardinal, formatNumber, symbol, toDistance, toHeadingAngle, toSignedAngle } from './format'
 import type { Readings } from './readings'

@@ -10,7 +10,7 @@ const OFF_ON = ['OFF', 'ON']
 const SIDEBAR_SCROLLS = ['NONE', 'ALTITUDE', 'SPEED', 'HOME_DISTANCE']
 
 /** Settings that have names for their values. */
-export const CHOICES = {
+const CHOICES = {
   osd_video_system: [
     ...['AUTO', 'PAL', 'NTSC', 'HDZERO', 'DJIWTF', 'AVATAR'],
     ...['BF43COMPAT', 'BFHDCOMPAT', 'DJI_NATIVE'],
@@ -105,7 +105,6 @@ const INITIAL = {
 }
 
 export type SettingName = keyof typeof INITIAL
-export type ChoiceName = keyof typeof CHOICES
 
 export const setting = (values: Values, name: SettingName) => values.get(name) ?? INITIAL[name]
 

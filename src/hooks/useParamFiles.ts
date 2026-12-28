@@ -3,25 +3,9 @@ import { flushSync } from 'react-dom'
 import { useLocation } from 'wouter'
 
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
-import { isDialogOpen } from '@/hooks/useUndoKeys'
-import { ParamsError } from '@/lib/ardupilot/file'
-import type { ParamFile, ParamRecent } from '@/lib/ardupilot/recent'
-import { startHistory } from '@/lib/history'
-import type { Values } from '@/lib/values'
-
-const UNREADABLE = 'The browser could not read it.'
-
-export const openSource = (
-  name: string,
-  source: string,
-  options: Partial<Pick<ParamFile, 'isNew' | 'isDevice' | 'defaults'>> = {},
-): ParamFile => ({
-  name,
-  source,
-  isNew: false,
-  ...options,
-  history: startHistory<Values>(new Map()),
-})
+import { openSource, type ParamFile, type ParamRecent } from '@/lib/paramFiles'
+import { isDialogOpen } from '@/lib/popups'
+import { readingProblem, UNREADABLE } from '@/lib/values'
 
 interface ParamFilesOptions {
   path: string
@@ -83,7 +67,7 @@ export function useParamFiles({ path, recent, check }: ParamFilesOptions) {
         check(source)
         show(openSource(file.name, source))
       } catch (cause) {
-        setError(cause instanceof ParamsError ? cause.message : UNREADABLE)
+        setError(readingProblem(cause))
       }
     },
     [show, check],

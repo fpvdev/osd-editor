@@ -13,7 +13,7 @@ const WEIGHTS = Array.from(
 
 const TOTAL_WEIGHT = WEIGHTS.reduce((total, weight) => total + weight, 0)
 
-const clamp = (value: number, middle: number, distance: number) =>
+const keepNear = (value: number, middle: number, distance: number) =>
   Math.min(middle + distance, Math.max(middle - distance, value))
 
 interface SteadyAngleOptions {
@@ -41,7 +41,7 @@ export function createSteadyAngle({ angleAt, start, end, slack }: SteadyAngleOpt
 
     // The angle goes on over the full turn.
     angle += change - TURN * Math.round(change / TURN)
-    shown = clamp(shown, angle, slack)
+    shown = keepNear(shown, angle, slack)
     angles[i] = angle
     followed[i] = shown
   }
@@ -52,7 +52,7 @@ export function createSteadyAngle({ angleAt, start, end, slack }: SteadyAngleOpt
       0,
     )
 
-    steady[i] = clamp(sum / TOTAL_WEIGHT, angles[i], MAX_SLACKS * slack)
+    steady[i] = keepNear(sum / TOTAL_WEIGHT, angles[i], MAX_SLACKS * slack)
   }
 
   return (time: number) => {

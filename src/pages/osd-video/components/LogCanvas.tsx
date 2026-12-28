@@ -1,11 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 
 import type { GlyphSet } from '@/lib/font/types'
+import { percentOf } from '@/lib/numbers'
 import { PICTURE } from '@/lib/osd/display'
 import { osdSize } from '@/lib/osd/paint'
 import { createLayerPainter, type OsdScreen } from '@/lib/video/layer'
-
-const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
 
 interface LogCanvasProps {
   font: GlyphSet
@@ -48,10 +47,10 @@ export function LogCanvas({ font, screen, getTime }: LogCanvasProps) {
       {...osdSize(font, display)}
       className="absolute"
       style={{
-        left: percent(display.left, PICTURE.width),
-        top: percent(display.top, PICTURE.height),
-        width: percent(display.columns * display.cellWidth, PICTURE.width),
-        height: percent(display.rows * display.cellHeight, PICTURE.height),
+        left: percentOf(display.left, PICTURE.width),
+        top: percentOf(display.top, PICTURE.height),
+        width: percentOf(display.columns * display.cellWidth, PICTURE.width),
+        height: percentOf(display.rows * display.cellHeight, PICTURE.height),
       }}
     />
   )

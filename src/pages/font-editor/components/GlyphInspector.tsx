@@ -1,8 +1,8 @@
 import { CopyIcon, DownloadIcon, EraserIcon, ImageIcon, RotateCcwIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { download } from '@/lib/download'
 import type { GlyphChanges } from '@/lib/edit/history'
-import { download } from '@/lib/export'
 import { encodeGlyph } from '@/lib/font/encode'
 import { GLYPHS_PER_PAGE, pageCount, type OsdFont } from '@/lib/font/types'
 import {

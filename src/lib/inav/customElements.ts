@@ -1,4 +1,4 @@
-import { clamp } from '../osd/firmware'
+import { clamp } from '../numbers'
 
 import { formatNumber } from './format'
 import type { Readings } from './readings'

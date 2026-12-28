@@ -2,10 +2,10 @@ import { Redirect } from 'wouter'
 
 import { ParamFileError, ParamStart } from '@/components/ParamStart'
 import { useFlightController } from '@/hooks/useFlightController'
-import { openSource, useParamFiles } from '@/hooks/useParamFiles'
-import { recentLayouts } from '@/lib/ardupilot/recent'
+import { useParamFiles } from '@/hooks/useParamFiles'
 import type { Reading } from '@/lib/device/reading'
 import { checkLayout, describeLayout, deviceProblem } from '@/lib/osd/firmwares'
+import { openSource, recentLayouts } from '@/lib/paramFiles'
 import { SECTIONS, startPath } from '@/lib/sections'
 import { FIRMWARES } from '@/lib/symbols'
 

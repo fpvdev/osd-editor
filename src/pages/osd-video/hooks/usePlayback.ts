@@ -1,12 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type SyntheticEvent } from 'react'
 
-import { useKeyDown } from '@/hooks/useKeyDown'
-import { useMouseFocus } from '@/hooks/useMouseFocus'
-import { isPopupOpen } from '@/hooks/useOutsideClick'
-import { isTyping } from '@/hooks/useUndoKeys'
 import { startOf, type Clip } from '@/lib/video/clips'
-
-const BUTTONS = 'button, a, [role="tab"], [role="combobox"], [role="checkbox"]'
 
 /** The shown time of the log changes as often as that of a video. */
 const UPDATE_MS = 250
@@ -29,28 +23,6 @@ export interface Playback {
 export const exactTime = ({ time, clipTime, now }: Playback) => time - clipTime + now()
 
 type VideoEvent = SyntheticEvent<HTMLVideoElement>
-
-const isInButton = (target: EventTarget | null) =>
-  target instanceof Element && target.closest(BUTTONS) !== null
-
-/** Space starts and stops the playback, unless a button was reached with the Tab key. */
-export function useSpaceKey(onPress: () => void) {
-  const mouseFocus = useMouseFocus()
-
-  const handleKeyDown = (event: KeyboardEvent) => {
-    const isForButton = isInButton(event.target) && !mouseFocus.isClicked()
-
-    if (event.key !== ' ' || isTyping(event.target) || isForButton || isPopupOpen()) {
-      return
-    }
-
-    event.preventDefault()
-    mouseFocus.drop()
-    onPress()
-  }
-
-  useKeyDown(handleKeyDown, { isFirst: true })
-}
 
 /** Plays one of the clips, or all of them in a row. */
 export function useVideoPlayback(clips: Clip[]) {

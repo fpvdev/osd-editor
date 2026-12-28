@@ -1,14 +1,13 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 
 import { pageCount, type GlyphSet } from '@/lib/font/types'
+import { percentOf } from '@/lib/numbers'
 import { cameraWidth, PICTURE, type CameraId, type Cell } from '@/lib/osd/display'
 import { createPainter, osdSize } from '@/lib/osd/paint'
 import { horizonBackground, type Scene } from '@/lib/osd/scene'
 
 const FRAMES_PER_SECOND = 10
 const START_TIME = 3
-
-const percent = (part: number, whole: number) => `${(part / whole) * 100}%`
 
 /** Makes the glyphs of the picture clickable. */
 export interface GlyphLinks {
@@ -124,13 +123,13 @@ export function OsdCanvas(props: OsdCanvasProps) {
       <div
         ref={cameraRef}
         className="absolute inset-y-0 left-1/2 -translate-x-1/2"
-        style={{ width: percent(width, PICTURE.width) }}
+        style={{ width: percentOf(width, PICTURE.width) }}
       >
         {picture}
       </div>
       <div
         className="absolute inset-0"
-        style={{ clipPath: `inset(0 ${percent(sideBar, PICTURE.width)})` }}
+        style={{ clipPath: `inset(0 ${percentOf(sideBar, PICTURE.width)})` }}
       >
         <canvas
           ref={canvasRef}
@@ -141,10 +140,10 @@ export function OsdCanvas(props: OsdCanvasProps) {
           onMouseMove={glyphLinks && ((event) => showLink(event, glyphLinks))}
           onClick={glyphLinks && ((event) => openLink(event, glyphLinks))}
           style={{
-            left: percent(display.left, PICTURE.width),
-            top: percent(display.top, PICTURE.height),
-            width: percent(columns * display.cellWidth, PICTURE.width),
-            height: percent(rows * display.cellHeight, PICTURE.height),
+            left: percentOf(display.left, PICTURE.width),
+            top: percentOf(display.top, PICTURE.height),
+            width: percentOf(columns * display.cellWidth, PICTURE.width),
+            height: percentOf(rows * display.cellHeight, PICTURE.height),
           }}
         />
       </div>

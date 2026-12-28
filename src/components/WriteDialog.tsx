@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/dialog'
 import { STATUS_LABELS, type FlightControllerState } from '@/hooks/useFlightController'
 import type { ParamChange, Reading } from '@/lib/device/reading'
-import { cleanName, download } from '@/lib/export'
+import { download } from '@/lib/download'
+import { cleanName } from '@/lib/export'
 import type { Firmware } from '@/lib/symbols'
 import type { Values } from '@/lib/values'
 

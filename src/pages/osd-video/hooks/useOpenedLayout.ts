@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import type { ParamFile } from '@/lib/ardupilot/recent'
-import { startHistory } from '@/lib/history'
+import { openSource, type ParamFile } from '@/lib/paramFiles'
 
 import type { OpenedLog } from './useVideoFiles'
 
@@ -16,10 +15,7 @@ export interface SavedLayout {
 
 /** The layout is in the log, but another one can be opened instead. */
 export function useOpenedLayout({ name, flight: { source } }: OpenedLog) {
-  const initial = useMemo<ParamFile>(
-    () => ({ name, source, isNew: false, history: startHistory(new Map()) }),
-    [name, source],
-  )
+  const initial = useMemo(() => openSource(name, source), [name, source])
 
   const [opened, setOpened] = useState({
     id: 0,

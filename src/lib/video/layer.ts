@@ -2,7 +2,7 @@ import { osdFrameAt, type LogScene } from '../ardupilot/log/scene'
 import type { GlyphSet } from '../font/types'
 import type { Cell, Display } from '../osd/display'
 import { createHorizonPainter } from '../osd/horizon'
-import { createPainter, osdSize, type OsdContext } from '../osd/paint'
+import { cellSize, createPainter, osdSize, type OsdContext } from '../osd/paint'
 import { createRibbonPainter } from '../osd/ribbon'
 
 import { joinRects, type Rect } from './frame'
@@ -23,8 +23,7 @@ const NO_CELLS: Cells = new Map()
 export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen) {
   const { cellsAt, horizonAt, ribbonsAt } = scene
   const { width, height } = osdSize(font, display)
-  const cellWidth = width / display.columns
-  const cellHeight = height / display.rows
+  const { cellWidth, cellHeight } = cellSize(font, display)
   const paintCells = createPainter(font, display)
   const paintHorizon = createHorizonPainter(font, display)
   const paintRibbon = createRibbonPainter(font, display)

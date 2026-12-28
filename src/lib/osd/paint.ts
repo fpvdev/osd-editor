@@ -22,11 +22,33 @@ function enlarge(pixels: Uint8ClampedArray, { width, height }: TileSize, scale: 
 
 export type OsdContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
-/** The size of a canvas with all characters of the display. */
-export function osdSize({ tile }: GlyphSet, { columns, rows, video }: Display) {
+export function cellSize({ tile }: GlyphSet, { video }: Display) {
   const scale = video ? ANALOG_SCALE : 1
 
-  return { width: columns * tile.width * scale, height: rows * tile.height * scale }
+  return { cellWidth: tile.width * scale, cellHeight: tile.height * scale }
+}
+
+/** The size of a canvas with all characters of the display. */
+export function osdSize(font: GlyphSet, display: Display) {
+  const { cellWidth, cellHeight } = cellSize(font, display)
+
+  return { width: display.columns * cellWidth, height: display.rows * cellHeight }
+}
+
+/** Puts glyphs next to each other in an image. */
+export function createStrip({ tile, glyphs }: GlyphSet, row: number[]) {
+  const strip = new OffscreenCanvas(tile.width * row.length, tile.height)
+  const context = strip.getContext('2d')!
+
+  for (const [i, glyph] of row.entries()) {
+    if (glyphs[glyph]) {
+      const pixels = new Uint8ClampedArray(glyphs[glyph])
+
+      context.putImageData(new ImageData(pixels, tile.width, tile.height), i * tile.width, 0)
+    }
+  }
+
+  return strip
 }
 
 /** Paints the characters on a canvas of the size above. */

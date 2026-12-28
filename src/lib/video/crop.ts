@@ -1,3 +1,5 @@
+import { clamp } from '../numbers'
+
 import { place, type Rect } from './frame'
 
 /** The smallest side, as a part of the video. */
@@ -11,8 +13,6 @@ export interface CropHandle {
 }
 
 export const FIRST_CROP: Rect = { left: 0.1, top: 0.1, width: 0.8, height: 0.8 }
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /** The largest crop in the middle. The ratio compares parts of the video, not pixels. */
 export const largestCrop = (ratio: number) => place(ratio, 1)

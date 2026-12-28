@@ -2,8 +2,8 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { recentLayouts } from '@/lib/ardupilot/recent'
-import { startHistory } from '@/lib/history'
+import { withoutExtension } from '@/lib/fileName'
+import { openSource, recentLayouts } from '@/lib/paramFiles'
 
 import type { SavedLayout } from '../hooks/useOpenedLayout'
 
@@ -16,18 +16,13 @@ interface SaveLayoutProps {
 
 /** Puts the changed layout into the recent list. */
 export function SaveLayout({ saved, text, onSave }: SaveLayoutProps) {
-  const [draft, setDraft] = useState(() => saved.name.replace(/\.\w+$/, ''))
+  const [draft, setDraft] = useState(() => withoutExtension(saved.name))
   const [hasFailed, setHasFailed] = useState(false)
   const name = draft.trim()
   const replaced = saved.name === name ? saved.id : null
 
   const save = async () => {
-    const id = await recentLayouts.add({
-      name,
-      source: text,
-      isNew: true,
-      history: startHistory(new Map()),
-    })
+    const id = await recentLayouts.add(openSource(name, text, { isNew: true }))
 
     setHasFailed(id === null)
 

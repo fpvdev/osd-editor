@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { useDefaultFont } from '@/hooks/useDefaultFont'
-import { useStoredText } from '@/hooks/useStoredChoice'
+import { keyFor, useStoredText } from '@/hooks/useStoredChoice'
 import type { LoadedFont } from '@/lib/font/load'
 import { addRecent, loadRecent } from '@/lib/font/recent'
 import { guessFirmware, type Firmware } from '@/lib/symbols'
@@ -11,9 +11,7 @@ import { guessFirmware, type Firmware } from '@/lib/symbols'
  * another firmware have another one.
  */
 export function useViewFont(firmware: Firmware, layoutFirmware: Firmware) {
-  const [id, setId] = useStoredText(
-    layoutFirmware === 'ardupilot' ? 'view-font' : `view-font-${layoutFirmware}`,
-  )
+  const [id, setId] = useStoredText(keyFor('view-font', layoutFirmware))
 
   const [chosen, setChosen] = useState<LoadedFont | null>(null)
   const [isLoading, setIsLoading] = useState(id !== null)

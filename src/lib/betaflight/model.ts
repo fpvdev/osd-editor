@@ -1,10 +1,7 @@
-import { isNote } from '../cli'
-import { loadAnalogFont } from '../font/analog'
-import { compareSettings } from '../osd/compareSettings'
+import { commandLineModel } from '../osd/commandLineModel'
 import type { Grid } from '../osd/display'
-import { layoutScopes } from '../osd/exportScopes'
 import { fitScreen } from '../osd/layout'
-import { NO_SETTINGS, type OsdModel } from '../osd/model'
+import type { OsdModel } from '../osd/model'
 import type { Values } from '../values'
 
 import type { ElementId } from './elements'
@@ -86,6 +83,14 @@ const INITIAL = BETAFLIGHT_FORMAT.parse('')
 const isUnused = (name: string, value: number) =>
   elementOfName(name) ? unpackPosition(value).profiles.length === 0 : value === INITIAL.get(name)
 
+const COMMAND_LINE = commandLineModel({
+  name: 'Betaflight',
+  analogFont,
+  isOsdSetting,
+  describe,
+  isUnused,
+})
+
 export function createModel(source: string): OsdModel {
   const texts = readTexts(source)
 
@@ -95,12 +100,10 @@ export function createModel(source: string): OsdModel {
   })
 
   return {
+    ...COMMAND_LINE,
     firmware: 'betaflight',
     format: BETAFLIGHT_FORMAT,
     screens: SCREENS,
-    isScreenOn: () => true,
-    turnOn: () => [],
-    prepareScreen: () => [],
     maxColumn: 63,
     maxRow: 31,
     labels: ELEMENT_LABELS,
@@ -122,39 +125,11 @@ export function createModel(source: string): OsdModel {
       createScene(toLayout(values, profile), sceneId, display, texts.readings),
     goggles: GOGGLES_OPTIONS,
     displayOf: (goggles, _, __, camera) => displayOf(goggles, camera),
-    gridOf: () => null,
     symbolSet: () => 'betaflight',
-    analogFonts: {
-      options: [{ id: 0, label: 'Betaflight default' }],
-      description:
-        'Betaflight Configurator writes the font to the OSD chip. Choose the same one here.',
-      fileHint: 'MCM that you upload with Betaflight Configurator',
-      load: () => loadAnalogFont(analogFont),
-      selected: () => 0,
-      select: () => [],
-    },
     settings: osdSettings,
-    screenSettings: () => NO_SETTINGS,
-    warnings: () => [],
     note: () =>
       'An element has the same place in all profiles. A profile only chooses which ones are on.',
     symbolsHint: 'Choose another font.',
-    isOsdSetting,
-    exportScopes: (changes) => layoutScopes(changes, isOsdSetting),
-    exportNote: () => null,
-    describe,
-    guide: {
-      extension: 'txt',
-      unit: 'setting',
-      text: 'Paste the text into the CLI tab of Betaflight Configurator. It saves and restarts at the end.',
-      isPasted: true,
-    },
-    compareDevice: (device, layout) =>
-      compareSettings(device, layout, {
-        isOsdSetting: (name) => isOsdSetting(name) && !isNote(name),
-        isUnused,
-        labelOf: (name, value) => describe(name, value).name,
-      }),
   }
 }
 

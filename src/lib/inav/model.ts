@@ -1,9 +1,7 @@
-import { loadAnalogFont } from '../font/analog'
-import { compareSettings } from '../osd/compareSettings'
+import { commandLineModel } from '../osd/commandLineModel'
 import type { Grid } from '../osd/display'
-import { layoutScopes } from '../osd/exportScopes'
 import { fitScreen } from '../osd/layout'
-import { NO_SETTINGS, type OsdModel } from '../osd/model'
+import type { OsdModel } from '../osd/model'
 import type { Values } from '../values'
 
 import { ELEMENT_IDS, type ElementId } from './elements'
@@ -79,6 +77,14 @@ const INITIAL = INAV_FORMAT.parse('')
 const isUnused = (name: string, value: number) =>
   readLayoutName(name) ? !unpackPosition(value).isEnabled : value === INITIAL.get(name)
 
+const COMMAND_LINE = commandLineModel({
+  name: 'INAV',
+  analogFont,
+  isOsdSetting,
+  describe,
+  isUnused,
+})
+
 export function createModel(source: string): OsdModel {
   const texts = readTexts(source)
 
@@ -88,12 +94,10 @@ export function createModel(source: string): OsdModel {
   })
 
   return {
+    ...COMMAND_LINE,
     firmware: 'inav',
     format: INAV_FORMAT,
     screens: SCREENS,
-    isScreenOn: () => true,
-    turnOn: () => [],
-    prepareScreen: () => [],
     maxColumn: 63,
     maxRow: 63,
     looks: {},
@@ -117,38 +121,11 @@ export function createModel(source: string): OsdModel {
       createScene(toLayout(values, layout), sceneId, display, texts.readings),
     goggles: GOGGLES_OPTIONS,
     displayOf: (goggles, _, __, camera) => displayOf(goggles, camera),
-    gridOf: () => null,
     symbolSet: (values) =>
       settingsOf(values, texts).symbols === 'betaflight' ? 'betaflight' : 'inav',
-    analogFonts: {
-      options: [{ id: 0, label: 'INAV default' }],
-      description: 'INAV Configurator writes the font to the OSD chip. Choose the same one here.',
-      fileHint: 'MCM that you upload with INAV Configurator',
-      load: () => loadAnalogFont(analogFont),
-      selected: () => 0,
-      select: () => [],
-    },
     settings: osdSettings,
-    screenSettings: () => NO_SETTINGS,
-    warnings: () => [],
     note: () => null,
     symbolsHint: 'Change the goggles or choose another font.',
-    isOsdSetting,
-    exportScopes: (changes) => layoutScopes(changes, isOsdSetting),
-    exportNote: () => null,
-    describe,
-    guide: {
-      extension: 'txt',
-      unit: 'setting',
-      text: 'Paste the text into the CLI tab of INAV Configurator. It saves and restarts at the end.',
-      isPasted: true,
-    },
-    compareDevice: (device, layout) =>
-      compareSettings(device, layout, {
-        isOsdSetting,
-        isUnused,
-        labelOf: (name, value) => describe(name, value).name,
-      }),
   }
 }
 

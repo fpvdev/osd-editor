@@ -1,4 +1,4 @@
-import type { VideoSettings } from './useVideoSettings'
+import type { VideoSettings } from '../videoSettings'
 
 export const MAX_MARGIN = 20
 

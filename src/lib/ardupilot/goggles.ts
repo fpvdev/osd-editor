@@ -1,3 +1,4 @@
+import { clamp } from '../numbers'
 import {
   createAnalogDisplay,
   createDisplay,
@@ -7,7 +8,6 @@ import {
   type Grid,
   type VideoSystem,
 } from '../osd/display'
-import { clamp } from '../osd/firmware'
 import { HD_50, HD_60, HDZERO_PLACE, SD, WTFOS_50, WTFOS_60 } from '../osd/goggles'
 import type { GogglesOptions } from '../osd/model'
 import type { Firmware } from '../symbols'

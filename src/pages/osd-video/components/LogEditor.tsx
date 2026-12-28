@@ -1,5 +1,6 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 
+import { withoutExtension } from '@/lib/fileName'
 import { createLogClips } from '@/lib/video/logClips'
 
 import { useChosenTime } from '../hooks/useChosenTime'
@@ -19,7 +20,7 @@ export function LogEditor({ log, onLeave }: LogEditorProps) {
   const { flight } = log
   const layout = useOpenedLayout(log)
   const clips = useMemo(() => createLogClips(log.name, flight), [log.name, flight])
-  const [name, setName] = useState(() => log.name.replace(/\.\w+$/, ''))
+  const [name, setName] = useState(() => withoutExtension(log.name))
   const longest = flight.flights.findIndex(({ armed }) => armed === flight.armedFrom)
   const [clip, setClip] = useState(clips.at(longest)!)
   const playback = useLogPlayback(clip.video.duration)

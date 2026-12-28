@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { ParamsError } from '@/lib/ardupilot/file'
 import { readLog, type FlightLog } from '@/lib/ardupilot/log/flightLog'
+import { ParamsError } from '@/lib/values'
 import { VideoError } from '@/lib/video/boxes'
 import { joinClips, type Clip } from '@/lib/video/clips'
 import { readVideo } from '@/lib/video/readVideo'

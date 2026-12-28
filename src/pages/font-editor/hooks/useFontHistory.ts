@@ -1,4 +1,4 @@
-import { useCallback, useReducer } from 'react'
+import { useReducer } from 'react'
 
 import { useUndoKeys } from '@/hooks/useUndoKeys'
 import { historyReducer, type History } from '@/lib/edit/history'
@@ -6,7 +6,7 @@ import { historyReducer, type History } from '@/lib/edit/history'
 export function useFontHistory(initial: History) {
   const [history, dispatch] = useReducer(historyReducer, initial)
 
-  useUndoKeys(useCallback((type) => dispatch({ type }), []))
+  useUndoKeys((type) => dispatch({ type }))
 
   return {
     history,

@@ -11,7 +11,7 @@ const toMicroseconds = (ticks: number, timescale: number) =>
   Math.round((ticks / timescale) * MICROSECONDS)
 
 /** Frames are decoded from a key frame, which can be earlier than the first one that is needed. */
-export function neededSamples({ samples, timescale }: Track, { from, to }: Range) {
+function neededSamples({ samples, timescale }: Track, { from, to }: Range) {
   const start = Math.round(from * timescale)
   const end = Math.round(to * timescale)
   const first = samples.findLastIndex(({ time, isKey }) => isKey && time <= start)
@@ -20,7 +20,7 @@ export function neededSamples({ samples, timescale }: Track, { from, to }: Range
   return samples.slice(Math.max(0, first), last + 1)
 }
 
-export const toChunk = ({ time, duration, isKey }: Sample, timescale: number, data: Uint8Array) =>
+const toChunk = ({ time, duration, isKey }: Sample, timescale: number, data: Uint8Array) =>
   new EncodedVideoChunk({
     type: isKey ? 'key' : 'delta',
     timestamp: toMicroseconds(time, timescale),
@@ -28,7 +28,7 @@ export const toChunk = ({ time, duration, isKey }: Sample, timescale: number, da
     data,
   })
 
-export async function configureDecoder(decoder: VideoDecoder, track: VideoTrack) {
+async function configureDecoder(decoder: VideoDecoder, track: VideoTrack) {
   const config = {
     codec: track.codec,
     codedWidth: track.width,
@@ -45,34 +45,13 @@ export async function configureDecoder(decoder: VideoDecoder, track: VideoTrack)
   decoder.configure(config)
 }
 
-/** Wakes up when a codec has taken a frame. */
-export function createSignal() {
-  let wake = () => {}
-
-  return {
-    wake: () => wake(),
-    wait: () => new Promise<void>((resolve) => (wake = resolve)),
-  }
-}
-
-interface DecodeOptions {
-  video: Video
-  range: Range
-  /** The time is in seconds. The frame is closed after it. */
-  onFrame: (frame: VideoFrame, time: number) => void
-  signal: AbortSignal
-}
-
-/** Goes through the frames of a part of a video. */
-export async function decodeFrames({ video, range, onFrame, signal }: DecodeOptions) {
-  const { file, video: track } = video
-  const progress = createSignal()
+/** Connects the callbacks of a codec with the loop that feeds it. */
+export function createTask(signal: AbortSignal) {
   let failure: unknown = null
+  let resume = () => {}
 
-  const fail = (cause: unknown) => {
-    failure ??= cause
-    progress.wake()
-  }
+  /** The loop looks again whether it can go on. */
+  const wake = () => resume()
 
   const check = () => {
     signal.throwIfAborted()
@@ -82,40 +61,74 @@ export async function decodeFrames({ video, range, onFrame, signal }: DecodeOpti
     }
   }
 
+  signal.addEventListener('abort', wake, { once: true })
+
+  return {
+    wake,
+    fail: (cause: unknown) => {
+      failure ??= cause
+      wake()
+    },
+    hasFailed: () => failure !== null,
+    /** Throws when the user has canceled or a callback has failed. */
+    check,
+    waitWhile: async (isBusy: () => boolean) => {
+      while (isBusy()) {
+        check()
+        await new Promise<void>((resolve) => (resume = resolve))
+      }
+    },
+  }
+}
+
+interface DecodeOptions {
+  video: Video
+  range: Range
+  /** The time is in seconds. The frame is closed after it. */
+  onFrame: (frame: VideoFrame, time: number) => void
+  /** Waits until more frames can be taken. */
+  onReady?: () => Promise<void>
+  signal: AbortSignal
+}
+
+/** Goes through the frames of a part of a video. */
+export async function decodeFrames(options: DecodeOptions) {
+  const { video, range, onFrame, onReady, signal } = options
+  const { file, video: track } = video
+  const task = createTask(signal)
+  // The times of the frames are whole microseconds.
+  const first = Math.round(range.from * MICROSECONDS)
+  const end = range.to * MICROSECONDS - 1
+
   const decoder = new VideoDecoder({
     output: (frame) => {
-      const time = frame.timestamp / MICROSECONDS
-
       try {
-        if (!failure && time >= range.from && time < range.to) {
-          onFrame(frame, time)
+        if (!task.hasFailed() && frame.timestamp >= first && frame.timestamp < end) {
+          onFrame(frame, frame.timestamp / MICROSECONDS)
         }
       } catch (cause) {
-        fail(cause)
+        task.fail(cause)
       } finally {
         frame.close()
       }
     },
-    error: fail,
+    error: task.fail,
   })
 
-  decoder.ondequeue = progress.wake
+  decoder.ondequeue = task.wake
 
   try {
     await configureDecoder(decoder, track)
 
     for await (const { sample, data } of readData(file, neededSamples(track, range))) {
-      while (decoder.decodeQueueSize > MAX_WAITING) {
-        check()
-        await progress.wait()
-      }
-
-      check()
+      await task.waitWhile(() => decoder.decodeQueueSize > MAX_WAITING)
+      await onReady?.()
+      task.check()
       decoder.decode(toChunk(sample, track.timescale, data))
     }
 
     await decoder.flush()
-    check()
+    task.check()
   } finally {
     if (decoder.state !== 'closed') {
       decoder.close()

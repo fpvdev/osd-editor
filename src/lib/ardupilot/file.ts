@@ -1,8 +1,6 @@
-import type { FileGuide, ValueFormat } from '../values'
+import { ParamsError, type FileGuide, type ValueFormat } from '../values'
 
 import { paramType, type Params } from './params'
-
-export class ParamsError extends Error {}
 
 const VALUE = String.raw`([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)`
 

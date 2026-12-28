@@ -2,7 +2,7 @@ import { CheckIcon, WandSparklesIcon } from 'lucide-react'
 
 import { NumberField } from '@/components/NumberField'
 import { Button } from '@/components/ui/button'
-import type { Flight } from '@/lib/ardupilot/log/flightLog'
+import type { Flight } from '@/lib/ardupilot/log/readers/flights'
 import type { MatchSource } from '@/lib/video/sync/matchVideo'
 
 import type { MatchState } from '../hooks/useMotionMatch'

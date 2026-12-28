@@ -62,9 +62,6 @@ export function symbolText(firmware: Firmware) {
   }
 }
 
-export const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value))
-
 export const spaces = (value: number, width: number) => String(value).padStart(width)
 export const zeros = (value: number, width: number) => String(value).padStart(width, '0')
 

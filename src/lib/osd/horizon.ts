@@ -1,7 +1,7 @@
 import type { GlyphSet } from '../font/types'
 
 import type { Cell, Display } from './display'
-import { osdSize, type OsdContext } from './paint'
+import { cellSize, createStrip, type OsdContext } from './paint'
 
 const GLYPHS = 9
 const REACH = GLYPHS / 2
@@ -24,25 +24,20 @@ export interface SmoothHorizon {
  * the cells of the crosshair and of other elements.
  */
 export function createHorizonPainter(font: GlyphSet, display: Display) {
-  const { tile, glyphs } = font
-  const { width, height } = osdSize(font, display)
-  const cellWidth = width / display.columns
-  const cellHeight = height / display.rows
-  const image = new OffscreenCanvas(tile.width, tile.height)
+  const { cellWidth, cellHeight } = cellSize(font, display)
+  let image: OffscreenCanvas | null = null
   let drawn: number | null = null
 
   /** Returns the area that the horizon stays in. */
   return (context: OsdContext, horizon: SmoothHorizon, cells: Map<number, Cell>) => {
     const { glyph, x, y, roll, offset } = horizon
 
-    if (!glyphs[glyph]) {
+    if (!font.glyphs[glyph]) {
       return null
     }
 
-    if (glyph !== drawn) {
-      const pixels = new Uint8ClampedArray(glyphs[glyph])
-
-      image.getContext('2d')!.putImageData(new ImageData(pixels, tile.width, tile.height), 0, 0)
+    if (!image || glyph !== drawn) {
+      image = createStrip(font, [glyph])
       drawn = glyph
     }
 

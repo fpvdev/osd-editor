@@ -3,9 +3,9 @@
  * Ported from osd_elements.c, osd.c and osd_warnings.c of Betaflight 2026.12
  * (https://github.com/betaflight/betaflight), licensed under GPL-3.0-or-later.
  */
+import { clamp } from '../numbers'
 import type { DrawnElement } from '../osd/display'
 import {
-  clamp,
   roundEven,
   spaces,
   symbolText,

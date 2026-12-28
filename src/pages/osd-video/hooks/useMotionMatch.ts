@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { FlightLog } from '@/lib/ardupilot/log/flightLog'
 import { VideoError } from '@/lib/video/boxes'
 import type { Clip } from '@/lib/video/clips'
+import { logRate, recordingStartOf } from '@/lib/video/recording'
 import { matchVideo, type MatchSource } from '@/lib/video/sync/matchVideo'
 
 export type MatchState =
@@ -22,19 +23,19 @@ async function matchClips(
   onProgress: (progress: number) => void,
   signal: AbortSignal,
 ) {
-  for (const [i, { video, start, rate: clipRate }] of clips.entries()) {
-    const rate = clipRate * flight.clockRate
-
+  for (const [i, clip] of clips.entries()) {
     const found = await matchVideo({
-      video,
+      video: clip.video,
       flight,
-      rate,
+      rate: logRate(clip, flight.clockRate),
       signal,
       onProgress: (progress) => onProgress((i + progress) / clips.length),
     })
 
     if (found !== null) {
-      return { recordingStart: found.start - start * rate, source: found.source }
+      const recordingStart = recordingStartOf(clip, flight.clockRate, found.start)
+
+      return { recordingStart, source: found.source }
     }
   }
 

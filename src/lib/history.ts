@@ -6,6 +6,15 @@ export interface History<T> {
 
 export const startHistory = <T>(present: T): History<T> => ({ past: [], present, future: [] })
 
+export const mapHistory = <T, U>(
+  { past, present, future }: History<T>,
+  change: (state: T) => U,
+): History<U> => ({
+  past: past.map(change),
+  present: change(present),
+  future: future.map(change),
+})
+
 export const pushState = <T>({ past, present }: History<T>, next: T): History<T> => ({
   past: [...past, present],
   present: next,

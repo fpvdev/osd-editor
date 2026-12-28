@@ -2,10 +2,10 @@ import { Redirect } from 'wouter'
 
 import { PARAM_FILES_HINT, ParamFileError, ParamStart } from '@/components/ParamStart'
 import { useFlightController } from '@/hooks/useFlightController'
-import { openSource, useParamFiles } from '@/hooks/useParamFiles'
+import { useParamFiles } from '@/hooks/useParamFiles'
 import { parseParams } from '@/lib/ardupilot/file'
-import { recentParams } from '@/lib/ardupilot/recent'
 import type { Reading } from '@/lib/device/reading'
+import { openSource, recentParams } from '@/lib/paramFiles'
 import { SECTIONS, startPath } from '@/lib/sections'
 
 import { ParamEditor } from './components/ParamEditor'

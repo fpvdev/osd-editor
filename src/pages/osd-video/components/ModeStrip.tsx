@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 
 import type { ModeSpan } from '@/lib/ardupilot/log/modes'
+import { percentOf } from '@/lib/numbers'
 import { cn } from '@/lib/utils'
 import type { Range } from '@/lib/video/pieces'
 
@@ -16,8 +17,6 @@ interface ModeStripProps {
 
 /** The colors of the flight modes, under a slider. */
 export function ModeStrip({ ref, modes, duration, played }: ModeStripProps) {
-  const percent = (seconds: number) => `${(seconds / duration) * 100}%`
-
   const spans = modes.map(({ kind, from, to }) => (
     <span
       key={from}
@@ -25,7 +24,7 @@ export function ModeStrip({ ref, modes, duration, played }: ModeStripProps) {
         'absolute inset-y-0 min-w-[3px] border-l border-background bg-current bg-clip-padding first:border-l-0',
         MODE_COLORS[kind],
       )}
-      style={{ left: percent(from), width: percent(to - from) }}
+      style={{ left: percentOf(from, duration), width: percentOf(to - from, duration) }}
     />
   ))
 
@@ -35,7 +34,9 @@ export function ModeStrip({ ref, modes, duration, played }: ModeStripProps) {
       <div className="absolute inset-0 bg-muted opacity-35">{spans}</div>
       <div
         className="absolute inset-0 bg-primary"
-        style={{ clipPath: `inset(0 ${percent(duration - played.to)} 0 ${percent(played.from)})` }}
+        style={{
+          clipPath: `inset(0 ${percentOf(duration - played.to, duration)} 0 ${percentOf(played.from, duration)})`,
+        }}
       >
         {spans}
       </div>

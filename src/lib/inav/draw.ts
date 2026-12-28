@@ -3,7 +3,8 @@
  * Ported from osd.c, osd_grid.c, osd_hud.c and osd_utils.c of INAV 9.1
  * (https://github.com/iNavFlight/inav), licensed under GPL-3.0-or-later.
  */
-import { clamp, roundEven, spaces, zeros, type Drawing, type Part } from '../osd/firmware'
+import { clamp } from '../numbers'
+import { roundEven, spaces, zeros, type Drawing, type Part } from '../osd/firmware'
 
 import { drawCustomElement } from './customElements'
 import type { ElementId } from './elements'

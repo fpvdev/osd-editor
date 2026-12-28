@@ -1,31 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { downloadBlob } from '@/lib/download'
 import { VideoError } from '@/lib/video/boxes'
-import { choosePlace, type SaveJob, type VideoExtension } from '@/lib/video/output'
+import { choosePlace, type VideoExtension } from '@/lib/video/output'
+import type { SavedFile } from '@/lib/video/savedFile'
 
 type Status = 'idle' | 'saving' | 'done'
-
-export interface SavedFile {
-  name: string
-  /** Seconds. */
-  duration: number
-  write: (job: SaveJob) => Promise<void>
-}
 
 const PROGRESS_STEP = 0.001
 const PREVIEW_MS = 500
 
 const isCanceled = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError'
-
-function saveBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-
-  link.href = url
-  link.download = fileName
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
 
 export function useSaveVideo() {
   const [status, setStatus] = useState<Status>('idle')
@@ -106,7 +91,7 @@ export function useSaveVideo() {
       const blob = await file.close()
 
       if (blob) {
-        saveBlob(blob, `${name}.${extension}`)
+        downloadBlob(blob, `${name}.${extension}`)
       }
 
       saved += duration
@@ -142,6 +127,5 @@ export function useSaveVideo() {
     preview,
     save,
     cancel: () => canceling.current?.abort(),
-    reset: () => setStatus('idle'),
   }
 }

@@ -1,42 +1,17 @@
-import {
-  configureDecoder,
-  createSignal,
-  MAX_WAITING,
-  MICROSECONDS,
-  neededSamples,
-  toChunk,
-} from './decode'
+import { createTask, decodeFrames, MAX_WAITING, MICROSECONDS } from './decode'
 import type { EncoderFormat } from './encoder'
-import { alignPiece, type Piece } from './pieces'
+import type { SaveJob } from './output'
+import { placePieces, type Piece, type PlacedPiece } from './pieces'
 import { readData } from './readVideo'
-import { VideoWriter, type Output } from './writeVideo'
+import { VideoWriter } from './writeVideo'
 
 const KEY_FRAME_SECONDS = 2
 const MAX_WRITES = 60
 
-interface ExportOptions {
+interface ExportOptions extends SaveJob {
   /** They follow each other in the saved video. */
   pieces: Piece[]
   format: EncoderFormat
-  output: Output
-  /** Gets a part from 0 to 1 and the last frame. */
-  onProgress: (part: number, frame: OffscreenCanvas) => void
-  signal: AbortSignal
-}
-
-/** A piece and the second of the saved video where it begins. */
-type PlacedPiece = Piece & { start: number }
-
-function placePieces(pieces: Piece[]) {
-  const placed: PlacedPiece[] = []
-  let start = 0
-
-  for (const piece of pieces.map(alignPiece)) {
-    placed.push({ ...piece, start })
-    start += piece.to - piece.from
-  }
-
-  return { placed, duration: start }
 }
 
 /** Copies the sound with the times of the saved video. */
@@ -64,7 +39,7 @@ export async function exportVideo({ pieces, format, output, onProgress, signal }
   const { width, height } = format.config
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d', { alpha: false })!
-  const progress = createSignal()
+  const task = createTask(signal)
 
   const writer = new VideoWriter(
     output,
@@ -80,18 +55,9 @@ export async function exportVideo({ pieces, format, output, onProgress, signal }
 
   const sounds = readSounds(placed)
   let sound: Sound | null = null
-  let current = placed[0]
-  /** Counts the frames of the current piece. */
-  let frameIndex = 0
-  let failure: unknown = null
   let writing = writer.start()
   let waitingWrites = 0
   let nextKeyFrame = 0
-
-  const fail = (cause: unknown) => {
-    failure ??= cause
-    progress.wake()
-  }
 
   /** Keeps the sound next to the frames that it belongs to. */
   const writeSoundUntil = async (time: number) => {
@@ -112,7 +78,7 @@ export async function exportVideo({ pieces, format, output, onProgress, signal }
 
     writing = writing
       .then(action)
-      .catch(fail)
+      .catch(task.fail)
       .finally(() => waitingWrites--)
   }
 
@@ -138,111 +104,78 @@ export async function exportVideo({ pieces, format, output, onProgress, signal }
         await writer.addVideo(data, time, chunk.type === 'key')
       })
     },
-    error: fail,
+    error: task.fail,
   })
 
-  const encode = (frame: VideoFrame) => {
-    const { composer, frameStep, from, to, start } = current
+  /** The encoder and the disk can be slower than the decoder. */
+  const waitForEncoder = async () => {
+    await task.waitWhile(() => encoder.encodeQueueSize > MAX_WAITING)
+
+    if (waitingWrites > MAX_WRITES) {
+      await writing
+    }
+
+    task.check()
+  }
+
+  const savePiece = ({ video, composer, frameStep, from, to, start }: PlacedPiece) => {
     const first = Math.round(from * MICROSECONDS)
+    const shift = Math.round(start * MICROSECONDS) - first
+    let frameIndex = 0
 
-    if (failure || frame.timestamp < first || frame.timestamp >= to * MICROSECONDS - 1) {
-      return
-    }
+    const encode = (frame: VideoFrame, videoTime: number) => {
+      const isSkipped = frameIndex++ % frameStep !== 0
 
-    const isSkipped = frameIndex % frameStep !== 0
-
-    frameIndex++
-
-    if (isSkipped) {
-      return
-    }
-
-    const timestamp = frame.timestamp - first + Math.round(start * MICROSECONDS)
-    const time = timestamp / MICROSECONDS
-    const isKey = time >= nextKeyFrame
-
-    composer.drawOver(context, frame, frame.timestamp / MICROSECONDS)
-
-    const drawn = new VideoFrame(canvas, { timestamp, duration: (frame.duration ?? 0) * frameStep })
-
-    if (isKey) {
-      nextKeyFrame = time + KEY_FRAME_SECONDS
-    }
-
-    encoder.encode(drawn, { keyFrame: isKey })
-    drawn.close()
-    onProgress(time / duration, canvas)
-  }
-
-  const decoder = new VideoDecoder({
-    output: (frame) => {
-      try {
-        encode(frame)
-      } catch (cause) {
-        fail(cause)
-      } finally {
-        frame.close()
-      }
-    },
-    error: fail,
-  })
-
-  const check = () => {
-    signal.throwIfAborted()
-
-    if (failure) {
-      throw failure
-    }
-  }
-
-  const decode = async (piece: PlacedPiece) => {
-    const { file, video } = piece.video
-
-    current = piece
-    frameIndex = 0
-    await configureDecoder(decoder, video)
-
-    for await (const { sample, data } of readData(file, neededSamples(video, piece))) {
-      while (decoder.decodeQueueSize > MAX_WAITING || encoder.encodeQueueSize > MAX_WAITING) {
-        check()
-        await progress.wait()
+      if (isSkipped || task.hasFailed()) {
+        return
       }
 
-      if (waitingWrites > MAX_WRITES) {
-        await writing
+      const timestamp = frame.timestamp + shift
+      const time = timestamp / MICROSECONDS
+      const isKey = time >= nextKeyFrame
+
+      composer.drawOver(context, frame, videoTime)
+
+      const drawn = new VideoFrame(canvas, {
+        timestamp,
+        duration: (frame.duration ?? 0) * frameStep,
+      })
+
+      if (isKey) {
+        nextKeyFrame = time + KEY_FRAME_SECONDS
       }
 
-      check()
-
-      decoder.decode(toChunk(sample, video.timescale, data))
+      encoder.encode(drawn, { keyFrame: isKey })
+      drawn.close()
+      onProgress(time / duration, canvas)
     }
 
-    await decoder.flush()
+    return decodeFrames({
+      video,
+      range: { from, to },
+      onFrame: encode,
+      onReady: waitForEncoder,
+      signal,
+    })
   }
 
-  encoder.ondequeue = progress.wake
-  decoder.ondequeue = progress.wake
-  signal.addEventListener('abort', progress.wake)
+  encoder.ondequeue = task.wake
 
   try {
     encoder.configure(format.config)
 
     for (const piece of placed) {
-      await decode(piece)
+      await savePiece(piece)
     }
 
     await encoder.flush()
     await writing
-    check()
+    task.check()
     await writeSoundUntil(duration)
     await writer.finish(duration)
   } finally {
-    signal.removeEventListener('abort', progress.wake)
-
-    for (const codec of [decoder, encoder]) {
-      if (codec.state !== 'closed') {
-        codec.close()
-      }
+    if (encoder.state !== 'closed') {
+      encoder.close()
     }
   }
 }

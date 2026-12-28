@@ -1,3 +1,4 @@
+import { toSource } from '../device/reading'
 import { layoutScopes } from '../osd/exportScopes'
 import { fitScreen } from '../osd/layout'
 import type { OsdModel } from '../osd/model'
@@ -168,5 +169,5 @@ export function createSource(goggles: string): string {
     initial.set(name, value)
   }
 
-  return [...initial].map(([name, value]) => `${name},${value}\n`).join('')
+  return toSource(initial)
 }

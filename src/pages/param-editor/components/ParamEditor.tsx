@@ -10,7 +10,7 @@ import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
 import { paramScopes } from '@/lib/ardupilot/exportScopes'
 import { fileGuide, PARAM_FORMAT } from '@/lib/ardupilot/file'
 import type { ParamRow } from '@/lib/ardupilot/paramRows'
-import type { ParamFile } from '@/lib/ardupilot/recent'
+import type { ParamFile } from '@/lib/paramFiles'
 import { SECTIONS } from '@/lib/sections'
 
 import { useParamDocs } from '../hooks/useParamDocs'

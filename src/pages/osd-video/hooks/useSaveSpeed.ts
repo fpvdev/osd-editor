@@ -1,8 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 
 import { measureSpeed, type Speed } from '@/lib/video/measure'
-
-import type { SavedFile } from './useSaveVideo'
+import type { SavedFile } from '@/lib/video/savedFile'
 
 /** Settings can change several times in a row. */
 const DELAY_MS = 300

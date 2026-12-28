@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 
+import { withoutExtension } from '@/lib/fileName'
 import type { Clip } from '@/lib/video/clips'
 
 import { useChosenTime } from '../hooks/useChosenTime'
@@ -25,7 +26,7 @@ interface VideoEditorProps {
 export function VideoEditor({ clips, log, onLeave }: VideoEditorProps) {
   const { flight } = log
   const layout = useOpenedLayout(log)
-  const [name, setName] = useState(() => clips[0].video.file.name.replace(/\.\w+$/, ''))
+  const [name, setName] = useState(() => withoutExtension(clips[0].video.file.name))
   const { playback, player, clip, isAll, openAll, openClip } = useVideoPlayback(clips)
   const shownClips = isAll ? clips : [clip]
   const chosenTime = useChosenTime(shownClips, playback)

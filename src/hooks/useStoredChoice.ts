@@ -1,6 +1,12 @@
 import { useState } from 'react'
 
+import type { Firmware } from '@/lib/symbols'
+
 const PREFIX = 'osd-editor:'
+
+/** ArduPilot was the first firmware here, so its choices have no name of it. */
+export const keyFor = (key: string, firmware: Firmware) =>
+  firmware === 'ardupilot' ? key : `${key}-${firmware}`
 
 export function readStored(key: string) {
   try {

@@ -1,3 +1,4 @@
+import { clamp } from '../../numbers'
 import type { Size } from '../frame'
 
 const ITERATIONS = 6
@@ -10,8 +11,6 @@ const STABILITY = 1e-3
 
 const KERNEL = [1, 4, 6, 4, 1].map((value) => value / 16)
 const REACH = 2
-
-const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
 
 /** Brightness without fine details, which would be lost between two frames. */
 function readImage(pixels: Uint8ClampedArray, { width, height }: Size) {
@@ -26,8 +25,8 @@ function readImage(pixels: Uint8ClampedArray, { width, height }: Size) {
       const y = (i - x) / width
 
       return KERNEL.reduce((sum, weight, k) => {
-        const row = clamp(y + (k - REACH) * stepY, height - 1)
-        const column = clamp(x + (k - REACH) * stepX, width - 1)
+        const row = clamp(y + (k - REACH) * stepY, 0, height - 1)
+        const column = clamp(x + (k - REACH) * stepX, 0, width - 1)
 
         return sum + weight * source[row * width + column]
       }, 0)

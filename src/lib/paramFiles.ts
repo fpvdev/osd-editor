@@ -1,10 +1,9 @@
-import { firmwareName } from '../cli'
-import { startHistory, type History } from '../history'
-import { createRecent, type RecentItem } from '../recent'
-
-import { isSameReading } from './device'
-import { parseParams } from './file'
-import type { Params } from './params'
+import { isSameReading } from './ardupilot/device'
+import { parseParams } from './ardupilot/file'
+import { firmwareName } from './cli'
+import { startHistory, type History } from './history'
+import { createRecent, type RecentItem } from './recent'
+import type { Values } from './values'
 
 /** A parameter file with the changes made here. */
 export interface ParamFile {
@@ -14,22 +13,35 @@ export interface ParamFile {
   /** Created here, so there is no file with it. */
   isNew: boolean
   /** Each state has the values that differ from the source. */
-  history: History<Params>
+  history: History<Values>
   /** Read from a flight controller, so written values are not changes anymore. */
   isDevice?: boolean
   /** Known only when a flight controller has sent them. */
-  defaults?: Params
+  defaults?: Values
 }
 
+/** Makes a document of a text without changes. */
+export const openSource = (
+  name: string,
+  source: string,
+  options: Partial<Pick<ParamFile, 'isNew' | 'isDevice' | 'defaults'>> = {},
+): ParamFile => ({
+  name,
+  source,
+  isNew: false,
+  ...options,
+  history: startHistory<Values>(new Map()),
+})
+
 interface StoredFile extends Omit<ParamFile, 'history'> {
-  history?: History<Params>
+  history?: History<Values>
   savedAt: number
 }
 
 export interface RecentFile extends RecentItem {
   source: string
   /** What was changed here. */
-  changes?: Params
+  changes?: Values
 }
 
 type PackedFile = Omit<StoredFile, 'savedAt'>
@@ -80,7 +92,7 @@ function createParamRecent(database: string, storeName: string) {
         return null
       }
 
-      const { name, source, isNew, defaults, history = startHistory<Params>(new Map()) } = stored
+      const { name, source, isNew, defaults, history = startHistory<Values>(new Map()) } = stored
       const isDevice = stored.isDevice ?? defaults !== undefined
 
       return { name, source, isNew, isDevice, history, defaults }

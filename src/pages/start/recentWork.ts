@@ -1,5 +1,5 @@
-import { recentLayouts, recentParams } from '@/lib/ardupilot/recent'
 import { listRecent, removeRecent } from '@/lib/font/recent'
+import { recentLayouts, recentParams } from '@/lib/paramFiles'
 import type { RecentItem } from '@/lib/recent'
 import { SECTIONS } from '@/lib/sections'
 

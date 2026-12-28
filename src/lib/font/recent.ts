@@ -1,5 +1,5 @@
 import { startHistory, type History } from '../edit/history'
-import { createRecent, type RecentItem, type Save } from '../recent'
+import { createRecent, type RecentItem } from '../recent'
 import { guessFirmware, type Firmware } from '../symbols'
 
 import type { LoadedFont } from './load'
@@ -19,8 +19,6 @@ interface StoredFont extends PackedHistory {
 }
 
 export interface RecentFont extends RecentItem, Pick<StoredFont, 'firmware' | 'tileWidth'> {}
-
-export type SaveFont = Save<FontDocument>
 
 const recent = createRecent<FontDocument, StoredFont, Omit<RecentFont, 'id'>>({
   database: 'osd-editor',

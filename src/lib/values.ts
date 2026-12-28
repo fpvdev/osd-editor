@@ -1,4 +1,12 @@
-import type { History } from './history'
+import { mapHistory, type History } from './history'
+
+/** A text without the settings that are needed. The message is for the user. */
+export class ParamsError extends Error {}
+
+export const UNREADABLE = 'The browser could not read it.'
+
+export const readingProblem = (cause: unknown) =>
+  cause instanceof ParamsError ? cause.message : UNREADABLE
 
 /** Settings of a flight controller by name. */
 export type Values = ReadonlyMap<string, number>
@@ -66,12 +74,5 @@ export function acceptChanges(
     return next
   }
 
-  return {
-    source: write(source, written),
-    history: {
-      past: history.past.map(rebase),
-      present: rebase(history.present),
-      future: history.future.map(rebase),
-    },
-  }
+  return { source: write(source, written), history: mapHistory(history, rebase) }
 }

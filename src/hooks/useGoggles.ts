@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { useStoredChoice } from '@/hooks/useStoredChoice'
+import { keyFor, useStoredChoice } from '@/hooks/useStoredChoice'
 import type { GogglesOptions } from '@/lib/osd/model'
 import type { Firmware } from '@/lib/symbols'
 import type { Changes, Values } from '@/lib/values'
@@ -26,7 +26,7 @@ export function useNewGoggles(firmware: Firmware, goggles: GogglesOptions, initi
   const isKept = options.some(({ id }) => id === hd)
 
   const [chosen, setChosen] = useStoredChoice(
-    firmware === 'ardupilot' ? 'new-goggles' : `new-goggles-${firmware}`,
+    keyFor('new-goggles', firmware),
     options,
     isKept ? hd : initial,
   )

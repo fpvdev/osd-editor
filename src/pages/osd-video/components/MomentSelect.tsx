@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { Flight } from '@/lib/ardupilot/log/flightLog'
+import type { Flight } from '@/lib/ardupilot/log/readers/flights'
 import { formatTime } from '@/lib/time'
 
 const LABEL = 'What happens in this frame'

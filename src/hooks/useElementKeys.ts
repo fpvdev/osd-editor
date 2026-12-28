@@ -2,7 +2,7 @@ import type { Elements } from '@/hooks/useElements'
 import { useKeyDown } from '@/hooks/useKeyDown'
 import { useMouseFocus } from '@/hooks/useMouseFocus'
 import { useOutsideClick } from '@/hooks/useOutsideClick'
-import { isDialogOpen, isTyping } from '@/hooks/useUndoKeys'
+import { isDialogOpen, isTyping } from '@/lib/popups'
 
 const NUDGES: Record<string, [columns: number, rows: number]> = {
   ArrowLeft: [-1, 0],

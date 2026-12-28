@@ -19,11 +19,11 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { useFontChoice } from '@/hooks/useFontChoice'
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
-import { isDialogOpen } from '@/hooks/useUndoKeys'
 import { startHistory } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
 import { createAutosave, loadRecent, type FontDocument } from '@/lib/font/recent'
 import { FontError } from '@/lib/font/types'
+import { isDialogOpen } from '@/lib/popups'
 import { SECTIONS, startPath } from '@/lib/sections'
 import { guessFirmware } from '@/lib/symbols'
 

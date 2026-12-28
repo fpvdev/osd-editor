@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
 
+import { percentOf } from '@/lib/numbers'
 import { formatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
@@ -50,7 +51,6 @@ export function TrimHandles({ chosenTime, time, duration, width, timeAt }: TrimH
   const { range, isChosen, drag, release } = chosenTime
   /** How far from the line the handle was taken. */
   const grabbed = useRef<number | null>(null)
-  const percent = (seconds: number) => `${(seconds / duration) * 100}%`
 
   /** There the handle stands outside of the timeline, away from the playhead. */
   const isAtEnd = (edge: Edge) => range[edge] === (edge === 'from' ? 0 : duration)
@@ -96,17 +96,17 @@ export function TrimHandles({ chosenTime, time, duration, width, timeAt }: TrimH
     <div className="pointer-events-none absolute inset-x-1.5 -inset-y-3.5">
       <span
         className="absolute inset-y-3.5 left-0 bg-background/60"
-        style={{ width: percent(range.from) }}
+        style={{ width: percentOf(range.from, duration) }}
       />
       <span
         className="absolute inset-y-3.5 right-0 bg-background/60"
-        style={{ width: percent(duration - range.to) }}
+        style={{ width: percentOf(duration - range.to, duration) }}
       />
       {HANDLES.map(({ edge, label, area, outside, bracket }) => (
         <div
           key={edge}
           className={cn('absolute inset-y-0 transition-[margin]', isAtEnd(edge) && outside)}
-          style={{ left: percent(range[edge]) }}
+          style={{ left: percentOf(range[edge], duration) }}
         >
           <span
             role="slider"

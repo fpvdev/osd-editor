@@ -58,6 +58,22 @@ export function alignPiece<T extends Piece>(piece: T): T {
   }
 }
 
+/** A piece and the second of the saved video where it begins. */
+export type PlacedPiece = Piece & { start: number }
+
+/** Puts pieces in a row, as they follow each other in the saved video. */
+export function placePieces(pieces: Piece[]) {
+  const placed: PlacedPiece[] = []
+  let duration = 0
+
+  for (const piece of pieces.map(alignPiece)) {
+    placed.push({ ...piece, start: duration })
+    duration += piece.to - piece.from
+  }
+
+  return { placed, duration }
+}
+
 /** Some of the frames can be outside of the shown time, so the length of the video does not help. */
 export function framerateOf({ video: { samples, timescale } }: Video) {
   const ticks = samples.reduce((sum, { duration }) => sum + duration, 0)

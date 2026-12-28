@@ -2,7 +2,6 @@ import { DownloadIcon, ImportIcon, Settings2Icon, TypeIcon, UsbIcon } from 'luci
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { AppHeader } from '@/components/AppHeader'
-import { ElementMenu } from '@/components/ElementMenu'
 import { ElementPanel } from '@/components/ElementPanel'
 import { HeaderButton, UndoButtons } from '@/components/HeaderButtons'
 import { OsdCanvas } from '@/components/OsdCanvas'
@@ -19,12 +18,12 @@ import { canConnect, type FlightControllerState } from '@/hooks/useFlightControl
 import { useParamChanges } from '@/hooks/useParamChanges'
 import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
 import { useViewFont } from '@/hooks/useViewFont'
-import type { ParamFile } from '@/lib/ardupilot/recent'
 import { createModel } from '@/lib/osd/firmwares'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import type { ImportedScreens } from '@/lib/osd/importScreens'
 import { gridLabel } from '@/lib/osd/model'
 import { screenWarnings } from '@/lib/osd/warnings'
+import type { ParamFile } from '@/lib/paramFiles'
 import { SECTIONS } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 
@@ -87,7 +86,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
   const display = supported ?? FALLBACK_DISPLAY
   const target = { model, values, screen, display }
   const elements = useElements(target, apply)
-  const { measures, shownValues, shownMeasures, selection } = elements
+  const { measures, shownValues } = elements
 
   const scene = useMemo(
     () => model.createScene(shownValues, screen, view.scene, display),
@@ -197,13 +196,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 hasGrid={view.hasGrid}
                 hasCenter={view.hasCenter}
                 labels={model.labels}
-                measures={shownMeasures}
-                selection={selection}
-                onSelect={elements.select}
-                onDrag={elements.drag}
-                onDrop={elements.drop}
-                onCancel={elements.cancelDrag}
-                menu={<ElementMenu elements={elements} />}
+                elements={elements}
               >
                 {font ? (
                   <OsdCanvas
@@ -235,19 +228,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
           </div>
 
           <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-8.625rem)] lg:flex-col [&>*]:lg:h-full">
-            <ElementPanel
-              model={model}
-              values={shownValues}
-              screen={screen}
-              measures={shownMeasures}
-              selection={selection}
-              onSelect={elements.select}
-              onToggle={elements.toggle}
-              onNudge={elements.nudge}
-              onAlign={elements.align}
-              onPlace={elements.place}
-              onLook={elements.setLook}
-            />
+            <ElementPanel model={model} screen={screen} elements={elements} />
           </div>
         </div>
       </main>

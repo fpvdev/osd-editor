@@ -1,7 +1,7 @@
 import { readCrop, writeCrop } from '@/lib/video/crop'
 import { framesFor, usualFrame, type FrameId, type Rect, type Size } from '@/lib/video/frame'
 
-import type { VideoSettings } from './useVideoSettings'
+import type { VideoSettings } from '../videoSettings'
 
 /** What the saved video shows of the camera image. */
 export function useFrameChoice(video: Size, { settings, change }: VideoSettings) {
@@ -19,3 +19,5 @@ export function useFrameChoice(video: Size, { settings, change }: VideoSettings)
     chooseCrop: (next: Rect) => change({ frame: 'crop', crop: writeCrop(next) }),
   }
 }
+
+export type FrameChoice = ReturnType<typeof useFrameChoice>
