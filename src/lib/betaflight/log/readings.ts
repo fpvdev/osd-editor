@@ -6,6 +6,7 @@ import { carryFlights, clockReader, sessionFinder, sumEarlier } from '../../blac
 import type { Attitude } from '../../log/attitude'
 import { follow, STEP } from '../../log/carry'
 import { seriesOf, smoothAt, valueAt } from '../../log/series'
+import type { Sticks } from '../../osd/sticks'
 import type { Readings } from '../readings'
 
 import { readAttitude } from './attitude'
@@ -54,11 +55,11 @@ function readAltitude({ main, gps, sessions }: Blackbox, findSession: (time: num
   }
 }
 
-/** Finds what the pilot did, from -1 to 1. */
+/** Finds what the pilot did. */
 function readSticks({ main, sessions }: Blackbox, findSession: (time: number) => number) {
   const commands = [0, 1, 2, 3].map((axis) => seriesOf(main, `rcCommand[${axis}]`))
 
-  return (time: number) => {
+  return (time: number): Sticks => {
     const { settings } = sessions[findSession(time)]
     const scale = settings.get('blackbox_high_resolution') === '1' ? 10 : 1
     const values = commands.map((axis, i) => valueAt(axis, time, i === 3 ? 1000 : 0) / scale)
@@ -231,6 +232,7 @@ export function readFlight(log: Blackbox) {
     power,
     gps,
     statesAt,
+    sticksAt: main.numbers['rcCommand[0]'] ? sticksAt : null,
     readingsAt,
   }
 }

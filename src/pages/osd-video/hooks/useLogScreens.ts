@@ -4,6 +4,7 @@ import type { FlightLog } from '@/lib/log/flightLog'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import type { OsdModel } from '@/lib/osd/model'
 import type { Values } from '@/lib/values'
+import { createOverlays } from '@/lib/video/customElements'
 import type { OsdScreen } from '@/lib/video/layer'
 
 import type { OsdOptions } from './useOsdOptions'
@@ -51,7 +52,7 @@ export function useLogScreens(props: LogScreensOptions) {
         altitudeLimit,
       })
 
-      return { display, scene }
+      return { display, scene, overlays: createOverlays(shown, display, flight) }
     },
     [supportedDisplay, flight, source, isSmooth, altitudeLimit],
   )

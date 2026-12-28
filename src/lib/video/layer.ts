@@ -6,10 +6,12 @@ import { cellSize, createPainter, osdSize, type OsdContext } from '../osd/paint'
 import { createRibbonPainter } from '../osd/ribbon'
 
 import { joinRects, joinTouching, type Rect } from './frame'
+import type { Overlay } from './overlay'
 
 export interface OsdScreen {
   display: Display
   scene: LogScene
+  overlays: Overlay[]
 }
 
 type Cells = Map<number, Cell>
@@ -17,7 +19,7 @@ type Cells = Map<number, Cell>
 const NO_CELLS: Cells = new Map()
 
 /** Paints a screen on a canvas of the size of the OSD. */
-export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen) {
+export function createLayerPainter(font: GlyphSet, { display, scene, overlays }: OsdScreen) {
   const { cellsAt, horizonAt, ribbonsAt } = scene
   const { width, height } = osdSize(font, display)
   const { cellWidth, cellHeight } = cellSize(font, display)
@@ -28,7 +30,8 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
   const cellsContext = canvas.getContext('2d')!
   let cells = NO_CELLS
   let cellAreas: Rect[] = []
-  let smoothAreas: Rect[] = []
+  /** The areas of what does not stay in the cells. */
+  let movingAreas: Rect[] = []
   let shownFrame: number | null = null
   let shownTime: number | null = null
 
@@ -58,7 +61,20 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
       .reduce(joinRects, null)
   }
 
-  /** Paints what does not stay in the cells and returns where it is. */
+  const paintOverlay = (context: OsdContext, { area, paint }: Overlay, time: number): Rect => {
+    const left = area.x * cellWidth
+    const top = area.y * cellHeight
+
+    context.save()
+    context.translate(left, top)
+    context.scale(cellWidth / display.cellWidth, cellHeight / display.cellHeight)
+    paint(context, time)
+    context.restore()
+
+    return { left, top, width: area.columns * cellWidth, height: area.rows * cellHeight }
+  }
+
+  /** Paints what moves smoothly under the cells and returns where it is. */
   const paintSmooth = (context: OsdContext, time: number) => {
     const areas = [
       horizonAt && paintHorizon(context, horizonAt(time), cells),
@@ -76,20 +92,26 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
     shownTime = time
 
     const changed = updateCells(time === null ? null : osdFrameAt(time))
-    const isSmooth = time !== null && Boolean(horizonAt ?? ribbonsAt)
+    const isMoving = time !== null && Boolean(horizonAt ?? ribbonsAt ?? overlays[0])
 
-    if (!changed && !isSmooth && smoothAreas.length === 0) {
+    if (!changed && !isMoving && movingAreas.length === 0) {
       return null
     }
 
     context.clearRect(0, 0, width, height)
 
-    const previousAreas = smoothAreas
+    const previousAreas = movingAreas
+    const smoothAreas = isMoving ? paintSmooth(context, time) : []
 
-    smoothAreas = isSmooth ? paintSmooth(context, time) : []
     context.drawImage(canvas, 0, 0)
 
-    return [...previousAreas, ...smoothAreas].reduce(joinRects, changed)
+    const overlayAreas = isMoving
+      ? overlays.map((overlay) => paintOverlay(context, overlay, time))
+      : []
+
+    movingAreas = [...smoothAreas, ...overlayAreas]
+
+    return [...previousAreas, ...movingAreas].reduce(joinRects, changed)
   }
 
   return {
@@ -99,6 +121,6 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
      */
     paint,
     /** The areas that are not empty. They do not touch each other. */
-    filledAreas: () => joinTouching([...cellAreas, ...smoothAreas]),
+    filledAreas: () => joinTouching([...cellAreas, ...movingAreas]),
   }
 }

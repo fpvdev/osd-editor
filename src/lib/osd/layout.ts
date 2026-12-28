@@ -248,9 +248,16 @@ export function alignElements(
 const isApart = (a: Area, b: Area) =>
   a.x + a.columns <= b.x || b.x + b.columns <= a.x || a.y + a.rows <= b.y || b.y + b.rows <= a.y
 
+/** Custom elements may cover the others, but new elements still look for a free place. */
+const withCustomInTheWay = (model: OsdModel): OsdModel => ({
+  ...model,
+  background: new Set([...model.background].filter((id) => !model.custom?.ids.has(id))),
+})
+
 /** Enables an element. It moves to the nearest free place when something is in its way. */
 export function enableElement(target: LayoutScreen, id: string): Changes {
-  const { model, values, screen, display } = target
+  const { values, screen, display } = target
+  const model = withCustomInTheWay(target.model)
   const enabled = model.changeElement(values, screen, id, { isEnabled: true })
   const isShared =
     model.hasSharedPositions &&
@@ -262,7 +269,7 @@ export function enableElement(target: LayoutScreen, id: string): Changes {
     return enabled
   }
 
-  const measures = measureScreen({ ...target, values: new Map([...values, ...enabled]) })
+  const measures = measureScreen({ ...target, model, values: new Map([...values, ...enabled]) })
   const { area, isCut, overlaps } = measures.get(id)!
 
   if (!isCut && overlaps.size === 0) {

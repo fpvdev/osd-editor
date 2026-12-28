@@ -10,6 +10,7 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   EyeOffIcon,
+  RotateCcwIcon,
   SearchIcon,
   SearchXIcon,
   TriangleAlertIcon,
@@ -18,12 +19,14 @@ import {
 import { Fragment, useState } from 'react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
+import { CustomFields } from '@/components/CustomFields'
+import { Hint, HintIcon } from '@/components/Hint'
 import { NumberField } from '@/components/NumberField'
 import { ViewToggle } from '@/components/ViewToggle'
+import { SEGMENT_BUTTON, SEGMENT_FIELD, SEGMENT_INPUT, SEGMENTS } from '@/components/segments'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
 import type { Measure } from '@/lib/osd/layout'
@@ -57,9 +60,6 @@ const AXES = [
   },
 ] as const
 
-const SEGMENTS =
-  'flex h-8 items-stretch overflow-hidden rounded-lg border dark:border-input dark:bg-input/30'
-
 interface SegmentButtonProps {
   label: string
   title?: string
@@ -70,18 +70,16 @@ interface SegmentButtonProps {
 
 function SegmentButton({ label, title, icon: Icon, className, onClick }: SegmentButtonProps) {
   return (
-    <Button
-      variant="ghost"
-      aria-label={label}
-      title={title ?? label}
-      onClick={onClick}
-      className={cn(
-        'h-full rounded-none border-0 px-0 text-muted-foreground focus-visible:ring-inset',
-        className,
-      )}
-    >
-      <Icon />
-    </Button>
+    <Hint text={title ?? label}>
+      <Button
+        variant="ghost"
+        aria-label={label}
+        onClick={onClick}
+        className={cn(SEGMENT_BUTTON, className)}
+      >
+        <Icon />
+      </Button>
+    </Hint>
   )
 }
 
@@ -96,27 +94,6 @@ function problemOf({ isCut, overlaps }: Measure, labels: Record<string, string>)
 }
 
 const NOT_IN_LOG = 'Not in the log, so it is not shown'
-
-function MissingIcon() {
-  const [isOpen, setIsOpen] = useState(false)
-
-  return (
-    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
-      <TooltipTrigger
-        aria-label={NOT_IN_LOG}
-        onClick={(event) => {
-          // Touch screens have no hover, and a click would close it.
-          event.preventDefault()
-          setIsOpen(true)
-        }}
-        className="shrink-0 cursor-default rounded-sm py-1 text-muted-foreground opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <SearchXIcon className="size-3.5" />
-      </TooltipTrigger>
-      <TooltipContent side="left">{NOT_IN_LOG}</TooltipContent>
-    </Tooltip>
-  )
-}
 
 interface ElementPanelProps {
   model: OsdModel
@@ -142,6 +119,8 @@ export function ElementPanel(props: ElementPanelProps) {
   /** The list below stays in place when an element with looks is selected. */
   const hasLooks = Object.keys(model.looks).length > 0
   const looks = single && model.looks[selected[0]]
+  const isCustom = selected.length > 0 && selected.every((id) => model.custom?.ids.has(id))
+  const custom = isCustom && model.custom?.settings(values)
   const isMovable = selected.some((id) => !model.fixed.has(id))
 
   const hasMissing = model.elements.some((id) => missing?.has(id))
@@ -160,8 +139,8 @@ export function ElementPanel(props: ElementPanelProps) {
     <div {...INSIDE} className="flex min-h-0 flex-col gap-3 text-sm">
       <div
         className={cn(
-          'flex shrink-0 flex-col gap-3 rounded-lg border p-3',
-          hasLooks ? 'min-h-48' : 'min-h-37',
+          'flex min-h-37 shrink-0 flex-col gap-3 rounded-lg border p-3',
+          hasLooks && 'min-h-48',
         )}
       >
         {selected.length === 0 ? (
@@ -177,22 +156,39 @@ export function ElementPanel(props: ElementPanelProps) {
                 </h2>
                 <p className="truncate text-xs text-muted-foreground">
                   {single ? (
-                    <span className="font-mono">{nameOf(screen, selected[0])}</span>
+                    <span className={cn(!isCustom && 'font-mono')}>
+                      {nameOf(screen, selected[0])}
+                    </span>
                   ) : (
                     'Move or align them together'
                   )}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Hide"
-                title="Hide from the screen"
-                onClick={() => elements.toggle(selected, false)}
-                className="-mt-1 -mr-1 text-muted-foreground"
-              >
-                <EyeOffIcon />
-              </Button>
+              <div className="-mt-1 -mr-1 flex shrink-0 text-muted-foreground">
+                {custom && (
+                  <Hint text="Reset to the usual look">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Reset"
+                      disabled={!custom.reset}
+                      onClick={() => custom.reset && elements.change(custom.reset)}
+                    >
+                      <RotateCcwIcon />
+                    </Button>
+                  </Hint>
+                )}
+                <Hint text="Hide from the screen">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Hide"
+                    onClick={() => elements.toggle(selected, false)}
+                  >
+                    <EyeOffIcon />
+                  </Button>
+                </Hint>
+              </div>
             </div>
             {isMovable ? (
               <div className="grid grid-cols-2 gap-2">
@@ -204,7 +200,7 @@ export function ElementPanel(props: ElementPanelProps) {
                         className="w-9"
                         onClick={() => elements.nudge([back.step[0], back.step[1]])}
                       />
-                      <label className="flex min-w-0 flex-1 items-center justify-center gap-1 text-muted-foreground focus-within:bg-muted">
+                      <label className={SEGMENT_FIELD}>
                         {name}
                         {single && (
                           <NumberField
@@ -212,7 +208,7 @@ export function ElementPanel(props: ElementPanelProps) {
                             value={single[axis]}
                             min={0}
                             max={axis === 'x' ? model.maxColumn : model.maxRow}
-                            className="h-full w-7 rounded-none border-0 bg-transparent px-0 text-center text-foreground tabular-nums focus-visible:ring-0 dark:bg-transparent"
+                            className={SEGMENT_INPUT}
                             onChange={(value) => elements.place(selected[0], axis, value)}
                           />
                         )}
@@ -241,6 +237,7 @@ export function ElementPanel(props: ElementPanelProps) {
                     </div>
                   </Fragment>
                 ))}
+                {custom && <CustomFields {...custom} onChange={elements.change} />}
               </div>
             ) : (
               <p className="text-pretty text-muted-foreground">
@@ -339,16 +336,17 @@ export function ElementPanel(props: ElementPanelProps) {
                       )}
                     >
                       <span className="truncate">{labels[id]}</span>
-                      {warning && (
-                        <span title={warning} className="ml-auto shrink-0">
-                          <TriangleAlertIcon
-                            aria-label={warning}
-                            className="size-3.5 text-destructive"
-                          />
-                        </span>
-                      )}
                     </button>
-                    {isMissing && <MissingIcon />}
+                    {warning && (
+                      <HintIcon text={warning} className="text-destructive">
+                        <TriangleAlertIcon className="size-3.5" />
+                      </HintIcon>
+                    )}
+                    {isMissing && (
+                      <HintIcon text={NOT_IN_LOG} className="text-muted-foreground opacity-50">
+                        <SearchXIcon className="size-3.5" />
+                      </HintIcon>
+                    )}
                   </li>
                 )
               })}

@@ -4,6 +4,7 @@ import { useHistory } from '@/hooks/useHistory'
 import { mapHistory } from '@/lib/history'
 import type { ParamFile } from '@/lib/paramFiles'
 import { applyChanges, type Changes, type ValueFormat, type Values } from '@/lib/values'
+import { isCustomSetting, readCustom, writeCustom } from '@/lib/video/customElements'
 import type { Timing } from '@/lib/video/recording'
 
 import {
@@ -34,14 +35,29 @@ export function useVideoEdits(layout: ParamFile, format: ValueFormat) {
 
   const { changes, timing, settings } = history.present
   const base = useMemo(() => format.parse(source), [format, source])
-  const params: Values = useMemo(() => new Map([...base, ...changes]), [base, changes])
+  const custom = useMemo(() => readCustom(settings.custom), [settings.custom])
+
+  const params: Values = useMemo(
+    () => new Map([...base, ...changes, ...custom]),
+    [base, changes, custom],
+  )
 
   useEffect(() => writeSettings(settings), [settings])
 
   const apply = (added: Changes, mergeKey?: string) => {
     if (added.some(([name, value]) => params.get(name) !== value)) {
+      const ofFirmware = added.filter(([name]) => !isCustomSetting(name))
+      const ofVideo = added.filter(([name]) => isCustomSetting(name))
+
       change(
-        (present) => ({ ...present, changes: applyChanges(base, present.changes, added) }),
+        (present) => ({
+          ...present,
+          changes: applyChanges(base, present.changes, ofFirmware),
+          settings: {
+            ...present.settings,
+            custom: writeCustom(new Map([...readCustom(present.settings.custom), ...ofVideo])),
+          },
+        }),
         mergeKey,
       )
     }

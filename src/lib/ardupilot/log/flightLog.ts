@@ -14,6 +14,7 @@ import { readAttitude, readPosition, readVelocity } from './readers/motion'
 import { readNavigation } from './readers/navigation'
 import { readBatteries, readFlap, readMotors } from './readers/power'
 import { readChannels, readMessages, readRadio } from './readers/radio'
+import { readSticks } from './readers/sticks'
 import { readSurroundings } from './readers/surroundings'
 import { createLogScene } from './scene'
 import { followScreens } from './screens'
@@ -27,7 +28,15 @@ const ALTITUDE_SLACK = 0.1
 /** What the OSD of ArduPilot needs from a log. */
 export interface ArdupilotLog extends Pick<
   FlightLog,
-  'start' | 'end' | 'clockRate' | 'flights' | 'modes' | 'waypoints' | 'armedFrom' | 'rollAt'
+  | 'start'
+  | 'end'
+  | 'clockRate'
+  | 'flights'
+  | 'modes'
+  | 'waypoints'
+  | 'armedFrom'
+  | 'rollAt'
+  | 'sticksAt'
 > {
   params: Params
   isArmedAt: (time: number) => boolean
@@ -115,6 +124,7 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
     isArmedAt,
     highestVoltage,
     channelAt: readChannels(log),
+    sticksAt: readSticks(log),
     sensorsAt,
     rollAt,
     steadyAttitude: steadyAttitude({ rollAt, pitchAt, yawAt }, start, end),

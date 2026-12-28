@@ -5,10 +5,14 @@ import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
 import { PICTURE, type Area, type Display } from '@/lib/osd/display'
+import type { Measure } from '@/lib/osd/layout'
 import { cn, IS_MAC } from '@/lib/utils'
 
 /** HDZero spreads texts of 30 columns over 50. */
 const STRETCH = 50 / 30
+
+/** How far from the corner of an element it can be resized, in pixels of the page. */
+const HANDLE_REACH = { mouse: 10, touch: 22 }
 
 interface Point {
   x: number
@@ -17,6 +21,7 @@ interface Point {
 
 type Gesture =
   | { kind: 'move'; start: Point; hit: string; hasMoved: boolean }
+  | { kind: 'resize'; from: Area }
   | { kind: 'select'; start: Point; end: Point; initial: Set<string> }
 
 const boxStyle = ({ left, top, cellWidth, cellHeight }: Display, area: Area) => ({
@@ -89,6 +94,7 @@ export function ScreenStage(props: ScreenStageProps) {
   const { shownMeasures: measures, selection, select } = elements
   const gesture = useRef<Gesture | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
+  const [isOverHandle, setIsOverHandle] = useState(false)
   const [frame, setFrame] = useState<Area | null>(null)
 
   /** In cells of the display, with fractions. */
@@ -125,6 +131,24 @@ export function ScreenStage(props: ScreenStageProps) {
     return found?.id ?? null
   }
 
+  /** Finds the selected element whose lower right corner is there. */
+  const resizedAt = (event: PointerEvent<HTMLElement>) => {
+    const { x, y } = pointOf(event)
+    const pixel = PICTURE.width / event.currentTarget.clientWidth
+    const reach = HANDLE_REACH[event.pointerType === 'mouse' ? 'mouse' : 'touch'] * pixel
+
+    const isNear = ({ shown }: Measure) =>
+      shown !== null &&
+      Math.abs(x - shown.x - shown.columns) * display.cellWidth < reach &&
+      Math.abs(y - shown.y - shown.rows) * display.cellHeight < reach
+
+    const found = [...measures].find(
+      ([id, measure]) => selection.has(id) && elements.canResize(id) && isNear(measure),
+    )
+
+    return found?.[1].shown ?? null
+  }
+
   const start = (event: PointerEvent<HTMLElement>) => {
     const isMenuClick = IS_MAC && event.ctrlKey
 
@@ -138,6 +162,14 @@ export function ScreenStage(props: ScreenStageProps) {
     }
 
     event.currentTarget.setPointerCapture(event.pointerId)
+    const resized = resizedAt(event)
+
+    if (resized) {
+      gesture.current = { kind: 'resize', from: resized }
+
+      return
+    }
+
     const point = pointOf(event)
     const hit = elementAt(point)
     const isAdding = event.shiftKey || event.metaKey || event.ctrlKey
@@ -176,6 +208,16 @@ export function ScreenStage(props: ScreenStageProps) {
 
     if (!current) {
       setHovered(event.pointerType === 'mouse' ? elementAt(point) : null)
+      setIsOverHandle(resizedAt(event) !== null)
+
+      return
+    }
+
+    if (current.kind === 'resize') {
+      const width = (point.x - current.from.x) * display.cellWidth
+      const height = (point.y - current.from.y) * display.cellHeight
+
+      elements.resize(Math.round(Math.max(width, height) / display.cellHeight))
 
       return
     }
@@ -225,6 +267,10 @@ export function ScreenStage(props: ScreenStageProps) {
 
     gesture.current = null
     setFrame(null)
+
+    if (current?.kind === 'resize') {
+      elements.drop()
+    }
 
     if (current?.kind !== 'move') {
       return
@@ -277,6 +323,7 @@ export function ScreenStage(props: ScreenStageProps) {
           className={cn(
             'relative aspect-video w-full touch-none rounded-lg outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50',
             isOverElement && 'cursor-move',
+            isOverHandle && 'cursor-nwse-resize',
           )}
         >
           {children}
@@ -302,6 +349,9 @@ export function ScreenStage(props: ScreenStageProps) {
                   )}
                   style={boxStyle(display, shown)}
                 >
+                  {isSelected && elements.canResize(id) && (
+                    <span className="absolute -right-1 -bottom-1 size-2 rounded-[2px] border border-primary bg-white" />
+                  )}
                   {isNamed && (
                     <span
                       className={cn(

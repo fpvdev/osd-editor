@@ -1,3 +1,4 @@
+import type { Sticks } from '../osd/sticks'
 import type { Firmware } from '../symbols'
 import type { Values } from '../values'
 
@@ -29,6 +30,8 @@ export interface FlightLog {
   rollAt: (time: number) => number
   /** How fast the aircraft turns to the right, in radians per second. Null when it is not known. */
   gyro: { rollAt: (time: number) => number; yawAt: (time: number) => number } | null
+  /** What the pilot did with the radio. Null when it is not known. */
+  sticksAt: ((time: number) => Sticks) | null
   /** Elements that are not shown, because the log does not have their values. */
   missing: ReadonlySet<string>
   createScene: (options: SceneOptions) => LogScene

@@ -6,6 +6,7 @@ const STORED_AS = {
   margin: 'video-margin',
   smooth: 'video-smooth-horizon',
   maxAltitude: 'video-max-altitude',
+  custom: 'video-custom-elements',
 }
 
 type SettingName = keyof typeof STORED_AS

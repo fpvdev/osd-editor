@@ -15,6 +15,7 @@ import {
   type Layout,
   type Part,
 } from '../osd/firmware'
+import { RADIO_MODES, type Sticks } from '../osd/sticks'
 
 import { DRAWING_ORDER, type ElementId } from './elements'
 import { drawNavMap } from './navMap'
@@ -372,18 +373,11 @@ const STICK_ROWS = 5
 const SPRITE_STEPS = 3
 const STICK_STEPS = STICK_ROWS * SPRITE_STEPS
 
-const CHANNELS = {
-  1: { left: ['pitch', 'yaw'], right: ['throttle', 'roll'] },
-  2: { left: ['throttle', 'yaw'], right: ['pitch', 'roll'] },
-  3: { left: ['pitch', 'roll'], right: ['throttle', 'yaw'] },
-  4: { left: ['throttle', 'roll'], right: ['pitch', 'yaw'] },
-} as const
-
 function sticks(side: 'left' | 'right'): Draw {
   return (readings, { radioMode }) => {
-    const [vertical, horizontal] = CHANNELS[radioMode][side]
+    const [vertical, horizontal] = RADIO_MODES[radioMode][side]
 
-    const position = (channel: keyof Readings['sticks'], steps: number) =>
+    const position = (channel: keyof Sticks, steps: number) =>
       Math.min(steps - 1, trunc(((clamp(readings.sticks[channel], -1, 1) + 1) / 2) * steps))
 
     const line = symbol('STICK_OVERLAY_HORIZONTAL').repeat(3)

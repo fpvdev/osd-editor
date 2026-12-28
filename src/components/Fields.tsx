@@ -14,12 +14,20 @@ interface SliderFieldProps {
   max: number
   step: number
   format?: (value: number) => string
+  className?: string
   onChange: (value: number) => void
 }
 
-export function SliderField({ label, value, format, onChange, ...range }: SliderFieldProps) {
+export function SliderField(props: SliderFieldProps) {
+  const { label, value, format, className, onChange, ...range } = props
+
   return (
-    <div className="grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm">
+    <div
+      className={cn(
+        'grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm',
+        className,
+      )}
+    >
       <span>{label}</span>
       <Slider
         aria-label={label}

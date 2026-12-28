@@ -41,6 +41,7 @@ export function openLog(log: Blackbox): FlightLog {
     armedFrom,
     rollAt: flight.attitude.rollAt,
     gyro: readGyro(log),
+    sticksAt: flight.sticksAt,
     missing,
     createScene: (options) =>
       createLogScene({ ...options, readingsAt: flight.readingsAt, missing, start, attitude }),

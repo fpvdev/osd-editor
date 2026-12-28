@@ -11,11 +11,12 @@ import { isInMission } from './navigation'
 import { readFlight } from './readings'
 import { createLogScene } from './scene'
 import { MODE_KINDS, modeName } from './states'
+import { readSticks } from './sticks'
 import { findMissing } from './unknown'
 
 /** The columns that the OSD needs. The others would take much memory. */
 export const NEEDED =
-  /^(GPS_|nav(State|Pos|Vel|TgtPos)|acc|gyroADC|attitude|vbat|amperage|rssi|AirSpeed|surfaceRaw|rc(Data|Command)\[3|active|flightMode|state|failsafe|rxSignal|hwHealth|power|sag|wind|IMU|baroT|sens|esc)/
+  /^(GPS_|nav(State|Pos|Vel|TgtPos)|acc|gyroADC|attitude|vbat|amperage|rssi|AirSpeed|surfaceRaw|rcData|rcCommand\[3|active|flightMode|state|failsafe|rxSignal|hwHealth|power|sag|wind|IMU|baroT|sens|esc)/
 
 const LAYOUT_SWITCHES = [
   { bit: BOX2.layout3, layout: 3 },
@@ -60,6 +61,7 @@ export function openLog(log: Blackbox): FlightLog {
     armedFrom,
     rollAt: flight.attitude.rollAt,
     gyro: readGyro(log),
+    sticksAt: readSticks(log),
     missing,
     createScene: (options) =>
       createLogScene({ ...options, readingsAt: flight.readingsAt, missing, start, attitude }),

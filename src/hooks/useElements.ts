@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 
+import { clamp } from '@/lib/numbers'
 import {
   alignElements,
   enableElement,
@@ -68,6 +69,15 @@ export function useElements(
     setSelected(new Set(copied.map(({ id }) => id)))
   }
 
+  /** Shows the size of the custom elements, which is in rows, until they are dropped. */
+  const resize = (rows: number) => {
+    const size = model.custom?.settings(values).size
+
+    if (size) {
+      setDragged(size.change(clamp(rows, size.min, size.max)))
+    }
+  }
+
   const drop = () => {
     if (dragged) {
       apply(dragged)
@@ -88,6 +98,8 @@ export function useElements(
     selectNone: () => setSelected(NO_SELECTION),
     drag: (distance: Distance) => setDragged(moveBy(distance)),
     cancelDrag: () => setDragged(null),
+    canResize: (id: string) => model.custom?.ids.has(id) ?? false,
+    resize,
     drop,
     nudge: (distance: Distance) =>
       apply(moveBy(distance), `nudge ${screen} ${[...selection].join()}`),
@@ -98,6 +110,7 @@ export function useElements(
         model.changeElement(values, screen, id, { [axis]: value }),
         `place ${screen} ${id} ${axis}`,
       ),
+    change: apply,
     setLook: (id: string, look: number) => apply(model.changeElement(values, screen, id, { look })),
     toggle,
     hide: () => toggle([...selection], false),

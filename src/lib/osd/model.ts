@@ -45,10 +45,33 @@ export interface NumberSetting extends Setting<number> {
 
 export type CheckSetting = Setting<boolean>
 
+/** The color is written as #rrggbb. */
+export interface ColorSetting extends Setting<string> {
+  /** What of the element has the color. */
+  part: 'stick' | 'lines' | 'background'
+  /** Percent. */
+  opacity?: NumberSetting
+}
+
 export interface OsdSettings {
   choices: ChoiceSetting[]
   numbers: NumberSetting[]
   checks: CheckSetting[]
+}
+
+/** Elements that no firmware has. They share their settings. */
+export interface CustomElements {
+  ids: ReadonlySet<string>
+  settings: (values: Values) => {
+    /** Null when nothing is changed. */
+    reset: Changes | null
+    choices: ChoiceSetting[]
+    checks: CheckSetting[]
+    size: NumberSetting
+    colors: ColorSetting[]
+    /** Shown as icons. */
+    toggles: CheckSetting[]
+  }
 }
 
 /** One of the screens, layouts or profiles that the pilot switches between. */
@@ -110,7 +133,7 @@ export interface OsdModel {
   maxRow: number
   labels: Record<string, string>
   groups: { label: string; ids: string[] }[]
-  /** Elements that are meant to be behind the others. */
+  /** Elements that are meant to be behind or over the others. */
   background: ReadonlySet<string>
   /** Elements that the firmware always draws at the same place. */
   fixed: ReadonlySet<string>
@@ -120,6 +143,7 @@ export interface OsdModel {
   hasSharedPositions: boolean
   /** The elements that the firmware of the file has. */
   elements: string[]
+  custom?: CustomElements
   nameOf: (screen: number, id: string) => string
   elementOf: (values: Values, screen: number, id: string) => ElementState
   changeElement: (

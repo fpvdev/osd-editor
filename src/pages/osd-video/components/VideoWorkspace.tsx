@@ -19,6 +19,7 @@ import { SECTIONS } from '@/lib/sections'
 import type { Values } from '@/lib/values'
 import { modesInClips } from '@/lib/video/clipModes'
 import { startOf, type Clip } from '@/lib/video/clips'
+import { missingElements, withCustomElements } from '@/lib/video/customElements'
 import { layoutFrame } from '@/lib/video/frame'
 import { placeRecording } from '@/lib/video/recording'
 
@@ -131,7 +132,9 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   const screen = screenAt(logTime)
   const supported = useMemo(() => supportedDisplay(screen), [supportedDisplay, screen])
   const display = supported ?? FALLBACK_DISPLAY
-  const elements = useElements({ model, values, screen, display, missing: flight.missing }, apply)
+  const videoModel = useMemo(() => withCustomElements(model, display), [model, display])
+  const missing = useMemo(() => missingElements(flight), [flight])
+  const elements = useElements({ model: videoModel, values, screen, display, missing }, apply)
   const { measures, shownValues, selection } = elements
 
   const shownScreen = useMemo(
@@ -222,7 +225,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
                 display={display}
                 hasGrid={hasGrid}
                 hasCenter={false}
-                labels={model.labels}
+                labels={videoModel.labels}
                 elements={elements}
               >
                 {font && (
@@ -273,10 +276,10 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
 
           <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-5.5rem-1px)] lg:flex-col [&>*]:lg:h-full">
             <ElementPanel
-              model={model}
+              model={videoModel}
               screen={screen}
               elements={elements}
-              missing={flight.missing}
+              missing={missing}
             />
           </div>
         </div>

@@ -1,0 +1,173 @@
+import { clamp } from '../numbers'
+import type { OsdContext } from '../osd/paint'
+
+export const STICK_STYLES = [
+  { id: 'square', label: 'Square' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'cross', label: 'Cross' },
+] as const
+
+type StickStyle = (typeof STICK_STYLES)[number]['id']
+
+export interface StickLook {
+  style: StickStyle
+  /** Shows where the stick has just been. */
+  hasTrail: boolean
+  /** Only a cross can be without it. */
+  hasShadow: boolean
+  /** Of the stick and its trail. */
+  color: string
+  /** Of the frame and the lines inside of it. */
+  lines: string
+  background: string
+  /** Of the background, in percent. A cross has no background. */
+  opacity: number
+}
+
+/** From -1 to 1, up and to the right is 1. */
+export interface StickPosition {
+  x: number
+  y: number
+}
+
+/** The sizes below are for a stick of this size. */
+const SIZE = 216
+const EDGE = 5
+const CORNER = 20
+const DOT = 13
+/** Keeps the dot inside of the frame. */
+const REACH = SIZE / 2 - EDGE - DOT - 6
+
+const SHADOW = 'rgb(0 0 0 / 60%)'
+
+/** Seconds. */
+const TRAIL = 1.5
+const TRAIL_STEPS = 60
+
+const translucent = (color: string, percent: number) =>
+  `color-mix(in srgb, ${color} ${percent}%, transparent)`
+
+function paintFrame(context: OsdContext, { style, lines, background, opacity }: StickLook) {
+  const side = SIZE - 2 * EDGE
+
+  context.beginPath()
+
+  if (style === 'circle') {
+    context.arc(0, 0, side / 2, 0, 2 * Math.PI)
+  } else {
+    context.roundRect(-side / 2, -side / 2, side, side, CORNER)
+  }
+
+  context.fillStyle = translucent(background, opacity)
+  context.fill()
+
+  context.strokeStyle = translucent(lines, 85)
+  context.lineWidth = 3
+  context.stroke()
+}
+
+/** Without a frame the lines have to be seen on any background. */
+function paintLines(context: OsdContext, { style, lines, hasShadow }: StickLook) {
+  const isAlone = style === 'cross'
+  const reach = isAlone ? SIZE / 2 - EDGE : SIZE / 2 - EDGE - 14
+
+  context.beginPath()
+  context.moveTo(-reach, 0)
+  context.lineTo(reach, 0)
+  context.moveTo(0, -reach)
+  context.lineTo(0, reach)
+
+  if (isAlone && hasShadow) {
+    context.strokeStyle = SHADOW
+    context.lineWidth = 7
+    context.stroke()
+  }
+
+  context.strokeStyle = translucent(lines, isAlone ? 100 : 30)
+  context.lineWidth = isAlone ? 3 : 2
+  context.stroke()
+}
+
+/** Sticks move in a square, and in a round frame its corners come to the edge. */
+function placeDot({ x, y }: StickPosition, style: StickStyle) {
+  const right = clamp(x, -1, 1)
+  const up = clamp(y, -1, 1)
+  const isRound = style === 'circle'
+
+  return {
+    left: right * (isRound ? Math.sqrt(1 - up ** 2 / 2) : 1) * REACH,
+    top: -up * (isRound ? Math.sqrt(1 - right ** 2 / 2) : 1) * REACH,
+  }
+}
+
+type Place = ReturnType<typeof placeDot>
+
+/** The older parts are thinner and darker. Without transparency no seams are seen between them. */
+function paintTrail(context: OsdContext, places: Place[], color: string) {
+  const middles = places.slice(1).map(({ left, top }, i) => ({
+    left: (left + places[i].left) / 2,
+    top: (top + places[i].top) / 2,
+  }))
+
+  context.lineCap = 'round'
+
+  for (const [i, { left, top }] of middles.slice(1).entries()) {
+    const part = (i + 1) / middles.length
+    const corner = places[i + 1]
+
+    context.beginPath()
+    context.moveTo(middles[i].left, middles[i].top)
+    context.quadraticCurveTo(corner.left, corner.top, left, top)
+    context.strokeStyle = `color-mix(in srgb, ${color} ${30 + 60 * part}%, black)`
+    context.lineWidth = 2 + part * DOT
+    context.stroke()
+  }
+}
+
+function paintDot(context: OsdContext, { left, top }: Place, color: string, hasEdge: boolean) {
+  context.beginPath()
+  context.arc(left, top, DOT, 0, 2 * Math.PI)
+  context.fillStyle = color
+  context.fill()
+
+  if (hasEdge) {
+    context.strokeStyle = SHADOW
+    context.lineWidth = 3
+    context.stroke()
+  }
+}
+
+/** Draws a stick with its center at the origin. */
+export function paintStick(
+  context: OsdContext,
+  look: StickLook,
+  size: number,
+  positionAt: (time: number) => StickPosition,
+  time: number,
+) {
+  const { style, hasTrail, hasShadow, color } = look
+  const isCross = style === 'cross'
+  const placeAt = (moment: number) => placeDot(positionAt(moment), style)
+
+  context.save()
+  context.scale(size / SIZE, size / SIZE)
+
+  if (!isCross) {
+    paintFrame(context, look)
+  }
+
+  paintLines(context, look)
+
+  if (hasTrail) {
+    paintTrail(
+      context,
+      Array.from({ length: TRAIL_STEPS + 1 }, (_, i) =>
+        placeAt(time - TRAIL * (1 - i / TRAIL_STEPS)),
+      ),
+      color,
+    )
+  }
+
+  paintDot(context, placeAt(time), color, hasShadow || !isCross)
+  context.restore()
+}
