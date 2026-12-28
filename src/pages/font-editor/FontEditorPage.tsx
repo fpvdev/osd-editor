@@ -19,24 +19,26 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { useDroppedFiles } from '@/hooks/useDroppedFiles'
 import { useFontChoice } from '@/hooks/useFontChoice'
+import { readPath } from '@/hooks/usePageRoute'
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
 import { startHistory } from '@/lib/edit/history'
 import { loadFiles, loadUrl, type LoadedFont } from '@/lib/font/load'
 import { createAutosave, loadRecent, type FontDocument } from '@/lib/font/recent'
 import { FontError } from '@/lib/font/types'
 import { isDialogOpen } from '@/lib/popups'
-import { SECTIONS, startPath } from '@/lib/sections'
+import { SECTIONS } from '@/lib/sections'
 import { guessFirmware } from '@/lib/symbols'
 
 import { FontEditor, type SaveState } from './components/FontEditor'
 import { OpenFont } from './components/OpenFont'
 
-const START_PATH = startPath(SECTIONS.font)
+const START_PATH = SECTIONS.font.path
 const EDITOR_PATH = `${SECTIONS.font.path}/edit`
 const URL_PARAM = 'url'
 
-const editorAddress = (url: string | null) =>
-  `${EDITOR_PATH}?${new URLSearchParams(url ? { [URL_PARAM]: url } : {})}`
+/** Keeps the link to a shared font. */
+const withUrl = (path: string, url: string | null) =>
+  url ? `${path}?${new URLSearchParams({ [URL_PARAM]: url })}` : path
 
 interface OpenedFont extends FontDocument {
   id: number
@@ -102,7 +104,7 @@ export function FontEditorPage() {
         setOpened({ id, url, ...document })
       })
 
-      navigate(editorAddress(url), { replace })
+      navigate(withUrl(EDITOR_PATH, url), { replace })
     },
     [navigate],
   )
@@ -151,7 +153,7 @@ export function FontEditorPage() {
           return setLoading(false)
         }
 
-        const isEditorOpen = window.location.hash === `#${EDITOR_PATH}`
+        const isEditorOpen = readPath() === EDITOR_PATH
 
         show(font, url, { replace: isReplacing || isEditorOpen })
       } catch (cause) {
@@ -208,7 +210,7 @@ export function FontEditorPage() {
       return
     }
 
-    navigate(editorAddress(opened.url))
+    navigate(withUrl(EDITOR_PATH, opened.url))
     setLeave({ proceed: () => leaveTo(START_PATH) })
   }, [opened, isAtRisk, isEditorAddress, navigate, leaveTo])
 
@@ -247,7 +249,9 @@ export function FontEditorPage() {
         </FontEditor>
       ) : (
         <>
-          {isEditorAddress && <Redirect to={loading ? SECTIONS.font.path : START_PATH} replace />}
+          {isEditorAddress && (
+            <Redirect to={withUrl(START_PATH, loading ? sharedUrl : null)} replace />
+          )}
           <StartHeader section={SECTIONS.font}>
             {loading && <Spinner aria-label="Loading font" />}
           </StartHeader>

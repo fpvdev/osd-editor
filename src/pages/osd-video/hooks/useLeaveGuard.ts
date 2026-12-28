@@ -2,7 +2,7 @@ import { useEffect, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation } from 'wouter'
 
-import { guardRoute } from '@/hooks/useHashRoute'
+import { guardRoute } from '@/hooks/usePageRoute'
 import { useCloseWarning } from '@/hooks/useUnsavedWarning'
 
 /** Asks before the opened files are lost with the page. */

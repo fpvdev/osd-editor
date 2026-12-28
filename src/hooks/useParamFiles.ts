@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useLocation } from 'wouter'
 
 import { useDroppedFiles } from '@/hooks/useDroppedFiles'
+import { readPath } from '@/hooks/usePageRoute'
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
 import { openSource, type ParamFile, type ParamRecent } from '@/lib/paramFiles'
 import { isDialogOpen } from '@/lib/popups'
@@ -42,7 +43,7 @@ export function useParamFiles({ path, recent, check }: ParamFilesOptions) {
       const id = nextId.current++
 
       autosave.current = recent.createAutosave(recentId ? { ...file, id: recentId } : undefined)
-      const isReplaced = isRequested || window.location.hash === `#${editorPath}`
+      const isReplaced = isRequested || readPath() === editorPath
 
       // The editor address redirects to the start page while there is no file.
       flushSync(() => {

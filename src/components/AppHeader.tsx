@@ -3,7 +3,7 @@ import { Link } from 'wouter'
 
 import { EditableTitle } from '@/components/EditableTitle'
 import { Badge } from '@/components/ui/badge'
-import { HOME_PATH, startPath, type Section } from '@/lib/sections'
+import { HOME, type Section } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 
 const LINK_CLASS = 'rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -26,7 +26,7 @@ export function AppHeader(props: AppHeaderProps) {
   const { section, title, badge, onRename, onLeave, isWide, children } = props
 
   useEffect(() => {
-    document.title = `${section?.label ?? 'OSD Editor'} - FPVdev`
+    document.title = (section ?? HOME).title
   }, [section])
 
   return (
@@ -35,23 +35,29 @@ export function AppHeader(props: AppHeaderProps) {
         className={cn('mx-auto flex h-14 items-center gap-3 px-4 sm:px-6', !isWide && 'max-w-7xl')}
       >
         <Link
-          href={HOME_PATH}
+          href={HOME.path}
           aria-label="FPVdev, all tools"
           title="All tools"
-          onClick={(event) => onLeave?.(event, HOME_PATH)}
+          onClick={(event) => onLeave?.(event, HOME.path)}
           className={cn('shrink-0', LINK_CLASS)}
         >
-          {title && <img src="./favicon.svg" alt="" className="size-6 sm:hidden" />}
+          {title && (
+            <img
+              src={`${import.meta.env.BASE_URL}favicon.svg`}
+              alt=""
+              className="size-6 sm:hidden"
+            />
+          )}
           <img
-            src="./logo.svg"
+            src={`${import.meta.env.BASE_URL}logo.svg`}
             alt=""
             className={cn('h-[26px] w-[130px]', title && 'max-sm:hidden')}
           />
         </Link>
         {section && (
           <Link
-            href={startPath(section)}
-            onClick={(event) => onLeave?.(event, startPath(section))}
+            href={section.path}
+            onClick={(event) => onLeave?.(event, section.path)}
             className={cn(
               'shrink-0 text-sm text-muted-foreground transition-colors hover:text-foreground',
               title ? 'hidden xl:inline' : 'max-sm:hidden',

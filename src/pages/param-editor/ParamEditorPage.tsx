@@ -6,7 +6,7 @@ import { useParamFiles } from '@/hooks/useParamFiles'
 import { parseParams } from '@/lib/ardupilot/file'
 import type { Reading } from '@/lib/device/reading'
 import { openSource, recentParams } from '@/lib/paramFiles'
-import { SECTIONS, startPath } from '@/lib/sections'
+import { SECTIONS } from '@/lib/sections'
 
 import { ParamEditor } from './components/ParamEditor'
 
@@ -38,7 +38,7 @@ export function ParamEditorPage() {
 
   return (
     <div className="min-h-svh">
-      {isEditorAddress && <Redirect to={startPath(SECTION)} replace />}
+      {isEditorAddress && <Redirect to={SECTION.path} replace />}
       <ParamStart
         section={SECTION}
         title="Edit ArduPilot parameters"

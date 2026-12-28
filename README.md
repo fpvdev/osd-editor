@@ -6,20 +6,20 @@ Free browser tools for FPV OSD with Betaflight, INAV and ArduPilot. Your files s
 
 ## Tools
 
-### OSD Font Editor
+### [OSD Font Editor](https://fpvdev.github.io/osd-editor/font/)
 
 - Edit fonts for Walksnail Avatar, HDZero, wtfos and HaloOS, or create one from scratch
 - Change the typeface, icon style, crosshair and logo, or replace any icon with your own
 - Preview the font on real OSD screens
 - Export it, or write it to the SD card or over USB
 
-### OSD Editor
+### [OSD Editor](https://fpvdev.github.io/osd-editor/osd/)
 
 - Arrange the OSD for HD goggles and analog video, drawn as the firmware draws it
 - Convert layouts between ArduPilot, INAV and Betaflight
 - Read and write the flight controller over USB, or use a parameter file or a CLI dump
 
-### OSD Video
+### [OSD Overlay](https://fpvdev.github.io/osd-editor/overlay/)
 
 - Put the OSD from an ArduPilot `.bin` log, or a blackbox log of INAV or Betaflight, over the clean video of the air unit
 - Match the log with the video automatically by the turns of the aircraft
@@ -27,7 +27,7 @@ Free browser tools for FPV OSD with Betaflight, INAV and ArduPilot. Your files s
 - Save an MP4, or only the OSD with a transparent background for a video editor
 - Open only the log to save its OSD without a video
 
-### ArduPilot Parameter Editor
+### [ArduPilot Parameter Editor](https://fpvdev.github.io/osd-editor/params/)
 
 - Search and edit parameters with their descriptions, ranges and units
 - Compare with another file or a flight controller, and write only what you select

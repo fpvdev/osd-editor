@@ -6,7 +6,7 @@ import { useParamFiles } from '@/hooks/useParamFiles'
 import type { Reading } from '@/lib/device/reading'
 import { checkLayout, describeLayout, deviceProblem } from '@/lib/osd/firmwares'
 import { openSource, recentLayouts } from '@/lib/paramFiles'
-import { SECTIONS, startPath } from '@/lib/sections'
+import { SECTIONS } from '@/lib/sections'
 import { FIRMWARES } from '@/lib/symbols'
 
 import { ConvertLayout } from './components/ConvertLayout'
@@ -50,7 +50,7 @@ export function OsdEditorPage() {
 
   return (
     <div className="min-h-svh">
-      {isEditorAddress && <Redirect to={startPath(SECTION)} replace />}
+      {isEditorAddress && <Redirect to={SECTION.path} replace />}
       <ParamStart
         section={SECTION}
         title="Arrange your OSD"
