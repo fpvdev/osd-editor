@@ -27,7 +27,7 @@ export function LogCanvas({ font, screen, getTime }: LogCanvasProps) {
     }
 
     const { width, height } = context.canvas
-    const paint = createLayerPainter(font, screen)
+    const { paint } = createLayerPainter(font, screen)
 
     context.clearRect(0, 0, width, height)
 

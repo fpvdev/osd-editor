@@ -2,7 +2,7 @@ import type { GlyphSet } from '../font/types'
 import { PICTURE } from '../osd/display'
 import { osdSize } from '../osd/paint'
 
-import { scaleRect, type Rect, type Size, type VideoFrameLayout } from './frame'
+import { growRect, scaleRect, type Rect, type Size, type VideoFrameLayout } from './frame'
 import { createLayerPainter, type OsdScreen } from './layer'
 
 export interface OsdSource {
@@ -25,9 +25,14 @@ function createLayer(font: GlyphSet, screen: OsdScreen) {
   const { width, height } = osdSize(font, screen.display)
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')!
-  const paint = createLayerPainter(font, screen)
+  const { paint, filledAreas } = createLayerPainter(font, screen)
 
-  return { canvas, display: screen.display, update: (time: number) => paint(context, time) }
+  return {
+    canvas,
+    display: screen.display,
+    update: (time: number) => paint(context, time),
+    filledAreas,
+  }
 }
 
 type Layer = ReturnType<typeof createLayer>
@@ -68,29 +73,43 @@ export function createComposer({ osd, layout, size }: ComposerOptions) {
     height: display.rows * display.cellHeight * scale,
   })
 
-  /** Finds the pixels that an area of the layer goes to. */
-  const placeArea = (layer: Layer, area: Rect): Rect => {
+  /** Where an area of the layer goes to, also between the pixels. */
+  const toFrame = (layer: Layer, area: Rect): Rect => {
     const place = placeOf(layer)
     const scaleX = place.width / layer.canvas.width
     const scaleY = place.height / layer.canvas.height
-    const left = Math.max(0, Math.floor(place.left + area.left * scaleX) - BLUR)
-    const top = Math.max(0, Math.floor(place.top + area.top * scaleY) - BLUR)
-    const right = Math.ceil(place.left + (area.left + area.width) * scaleX) + BLUR
-    const bottom = Math.ceil(place.top + (area.top + area.height) * scaleY) + BLUR
 
     return {
-      left,
-      top,
-      width: Math.min(size.width, right) - left,
-      height: Math.min(size.height, bottom) - top,
+      left: place.left + area.left * scaleX,
+      top: place.top + area.top * scaleY,
+      width: area.width * scaleX,
+      height: area.height * scaleY,
     }
   }
 
-  const drawLayer = (context: OffscreenCanvasRenderingContext2D, layer: Layer) => {
-    const { left, top, width, height } = placeOf(layer)
+  /** Finds the pixels that change with an area of the layer. */
+  const placeArea = (layer: Layer, area: Rect) => growRect(toFrame(layer, area), BLUR, size)
 
+  /** Good smoothing takes long, so the empty places are left out. */
+  const drawLayer = (context: OffscreenCanvasRenderingContext2D, layer: Layer) => {
     context.imageSmoothingQuality = 'high'
-    context.drawImage(layer.canvas, left, top, width, height)
+
+    for (const area of layer.filledAreas()) {
+      const from = growRect(area, BLUR, layer.canvas)
+      const to = toFrame(layer, from)
+
+      context.drawImage(
+        layer.canvas,
+        from.left,
+        from.top,
+        from.width,
+        from.height,
+        to.left,
+        to.top,
+        to.width,
+        to.height,
+      )
+    }
   }
 
   return {

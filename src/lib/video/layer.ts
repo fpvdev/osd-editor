@@ -5,7 +5,7 @@ import { createHorizonPainter } from '../osd/horizon'
 import { cellSize, createPainter, osdSize, type OsdContext } from '../osd/paint'
 import { createRibbonPainter } from '../osd/ribbon'
 
-import { joinRects, type Rect } from './frame'
+import { joinRects, joinTouching, type Rect } from './frame'
 
 export interface OsdScreen {
   display: Display
@@ -16,10 +16,7 @@ type Cells = Map<number, Cell>
 
 const NO_CELLS: Cells = new Map()
 
-/**
- * Paints a screen at a time of the log on a canvas of the size of the OSD, or clears it without a
- * time. Returns the area that has changed, as the OSD changes less often than the video.
- */
+/** Paints a screen on a canvas of the size of the OSD. */
 export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen) {
   const { cellsAt, horizonAt, ribbonsAt } = scene
   const { width, height } = osdSize(font, display)
@@ -30,7 +27,8 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
   const canvas = new OffscreenCanvas(width, height)
   const cellsContext = canvas.getContext('2d')!
   let cells = NO_CELLS
-  let smoothArea: Rect | null = null
+  let cellAreas: Rect[] = []
+  let smoothAreas: Rect[] = []
   let shownFrame: number | null = null
   let shownTime: number | null = null
 
@@ -51,6 +49,7 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
 
     cells = frame === null ? NO_CELLS : cellsAt(frame)
     shownFrame = frame
+    cellAreas = joinTouching([...cells.keys()].map(areaOf))
     paintCells(cellsContext, cells)
 
     return [...new Set([...previous.keys(), ...cells.keys()])]
@@ -66,37 +65,40 @@ export function createLayerPainter(font: GlyphSet, { display, scene }: OsdScreen
       ...(ribbonsAt?.(time) ?? []).map((ribbon) => paintRibbon(context, ribbon, cells)),
     ]
 
-    return areas.filter((area) => area !== null).reduce<Rect | null>(joinRects, null)
+    return areas.filter((area) => area !== null)
   }
 
-  return (context: OsdContext, time: number | null): Rect | null => {
+  const paint = (context: OsdContext, time: number | null): Rect | null => {
     if (time === shownTime) {
       return null
     }
 
     shownTime = time
 
-    let changed = updateCells(time === null ? null : osdFrameAt(time))
+    const changed = updateCells(time === null ? null : osdFrameAt(time))
     const isSmooth = time !== null && Boolean(horizonAt ?? ribbonsAt)
 
-    if (!changed && !isSmooth && !smoothArea) {
+    if (!changed && !isSmooth && smoothAreas.length === 0) {
       return null
     }
 
     context.clearRect(0, 0, width, height)
 
-    if (smoothArea) {
-      changed = joinRects(changed, smoothArea)
-    }
+    const previousAreas = smoothAreas
 
-    smoothArea = isSmooth ? paintSmooth(context, time) : null
-
-    if (smoothArea) {
-      changed = joinRects(changed, smoothArea)
-    }
-
+    smoothAreas = isSmooth ? paintSmooth(context, time) : []
     context.drawImage(canvas, 0, 0)
 
-    return changed
+    return [...previousAreas, ...smoothAreas].reduce(joinRects, changed)
+  }
+
+  return {
+    /**
+     * Shows a time of the log, or nothing without it. Returns the area that has changed, as the OSD
+     * changes less often than the video.
+     */
+    paint,
+    /** The areas that are not empty. They do not touch each other. */
+    filledAreas: () => joinTouching([...cellAreas, ...smoothAreas]),
   }
 }

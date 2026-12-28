@@ -72,6 +72,42 @@ export function joinRects(a: Rect | null, b: Rect): Rect {
   }
 }
 
+/** Adds an edge of whole pixels around a rectangle, but not outside of the picture. */
+export function growRect(rect: Rect, edge: number, picture: Size): Rect {
+  const left = Math.max(0, Math.floor(rect.left) - edge)
+  const top = Math.max(0, Math.floor(rect.top) - edge)
+  const right = Math.min(picture.width, Math.ceil(rect.left + rect.width) + edge)
+  const bottom = Math.min(picture.height, Math.ceil(rect.top + rect.height) + edge)
+
+  return { left, top, width: right - left, height: bottom - top }
+}
+
+const isTouching = (a: Rect, b: Rect) =>
+  a.left <= b.left + b.width &&
+  b.left <= a.left + a.width &&
+  a.top <= b.top + b.height &&
+  b.top <= a.top + a.height
+
+/** Joins the rectangles that touch, until all of them stand apart. */
+export function joinTouching(rects: Rect[]) {
+  const apart: Rect[] = []
+
+  for (const rect of rects) {
+    let joined = rect
+    let i = apart.findIndex((other) => isTouching(joined, other))
+
+    while (i !== -1) {
+      joined = joinRects(joined, apart[i])
+      apart.splice(i, 1)
+      i = apart.findIndex((other) => isTouching(joined, other))
+    }
+
+    apart.push(joined)
+  }
+
+  return apart
+}
+
 /** Moves the edges of a rectangle to its middle by a part of its size. */
 const inset = ({ left, top, width, height }: Rect, part: number): Rect => ({
   left: left + width * part,
