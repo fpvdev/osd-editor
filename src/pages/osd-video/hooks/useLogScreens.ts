@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import type { FlightLog } from '@/lib/log/flightLog'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
@@ -19,19 +19,23 @@ interface LogScreensOptions {
   values: Values
   goggles: string
   options: OsdOptions
+  /** Null for the same screens as in the flight. */
+  screen: string | null
+  onChoose: (screen: string | null) => void
 }
 
 /** Which screen of the OSD is shown, and how it is drawn from the log. */
 export function useLogScreens(props: LogScreensOptions) {
-  const { flight, model, source, values, goggles, options } = props
+  const { flight, model, source, values, goggles, options, screen: picked, onChoose } = props
   const { isSmooth, altitudeLimit } = options
-  const [chosen, setChosen] = useState(AS_IN_FLIGHT)
-  const isFollowing = chosen === AS_IN_FLIGHT
+  const enabled = model.screens.filter(({ id }) => model.isScreenOn(values, id))
+  // Another layout can have no such screen.
+  const chosen = enabled.find(({ id }) => String(id) === picked)?.id
   const screenInFlight = useMemo(() => flight.followScreens(values), [flight, values])
 
   const screenAt = useCallback(
-    (time: number) => (isFollowing ? screenInFlight(time) : Number(chosen)),
-    [isFollowing, screenInFlight, chosen],
+    (time: number) => chosen ?? screenInFlight(time),
+    [screenInFlight, chosen],
   )
 
   /** Null when the goggles do not support the grid of the screen. */
@@ -57,16 +61,14 @@ export function useLogScreens(props: LogScreensOptions) {
     [supportedDisplay, flight, source, isSmooth, altitudeLimit],
   )
 
-  const enabled = model.screens.filter(({ id }) => model.isScreenOn(values, id))
-
   return {
     choices: [
       { id: AS_IN_FLIGHT, label: 'Screens as in flight' },
       ...enabled.map(({ id, label }) => ({ id: String(id), label })),
     ],
     hasSeveral: enabled.length > 1,
-    chosen,
-    choose: setChosen,
+    chosen: chosen === undefined ? AS_IN_FLIGHT : String(chosen),
+    choose: (id: string) => onChoose(id === AS_IN_FLIGHT ? null : id),
     screenAt,
     supportedDisplay,
     createScreen,

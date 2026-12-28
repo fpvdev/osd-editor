@@ -14,7 +14,6 @@ import {
   SearchIcon,
   SearchXIcon,
   TriangleAlertIcon,
-  type LucideIcon,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
@@ -22,8 +21,9 @@ import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { CustomFields } from '@/components/CustomFields'
 import { Hint, HintIcon } from '@/components/Hint'
 import { NumberField } from '@/components/NumberField'
+import { SegmentButton } from '@/components/SegmentButton'
 import { ViewToggle } from '@/components/ViewToggle'
-import { SEGMENT_BUTTON, SEGMENT_FIELD, SEGMENT_INPUT, SEGMENTS } from '@/components/segments'
+import { SEGMENT_FIELD, SEGMENT_INPUT, SEGMENTS } from '@/components/segments'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -59,29 +59,6 @@ const AXES = [
     ],
   },
 ] as const
-
-interface SegmentButtonProps {
-  label: string
-  title?: string
-  icon: LucideIcon
-  className?: string
-  onClick: () => void
-}
-
-function SegmentButton({ label, title, icon: Icon, className, onClick }: SegmentButtonProps) {
-  return (
-    <Hint text={title ?? label}>
-      <Button
-        variant="ghost"
-        aria-label={label}
-        onClick={onClick}
-        className={cn(SEGMENT_BUTTON, className)}
-      >
-        <Icon />
-      </Button>
-    </Hint>
-  )
-}
 
 function problemOf({ isCut, overlaps }: Measure, labels: Record<string, string>) {
   const problems = [

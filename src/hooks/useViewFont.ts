@@ -1,56 +1,61 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useDefaultFont } from '@/hooks/useDefaultFont'
-import { keyFor, useStoredText } from '@/hooks/useStoredChoice'
+import { keyFor, readStored, writeStored } from '@/hooks/useStoredChoice'
 import type { LoadedFont } from '@/lib/font/load'
 import { addRecent, loadRecent } from '@/lib/font/recent'
 import { guessFirmware, type Firmware } from '@/lib/symbols'
 
-/**
- * The font that shows the screens. It is one of the recent fonts or the default one, and layouts of
- * another firmware have another one.
- */
-export function useViewFont(firmware: Firmware, layoutFirmware: Firmware) {
-  const [id, setId] = useStoredText(keyFor('view-font', layoutFirmware))
+/** Null is the default font. Until a font is chosen here, it is undefined. */
+export type ChosenFont = LoadedFont | null | undefined
 
-  const [chosen, setChosen] = useState<LoadedFont | null>(null)
-  const [isLoading, setIsLoading] = useState(id !== null)
+/**
+ * The font that shows the screens. Without a chosen one it is the font from the last time, and
+ * layouts of another firmware have another one.
+ */
+export function useViewFont(firmware: Firmware, layoutFirmware: Firmware, chosen: ChosenFont) {
+  const key = keyFor('view-font', layoutFirmware)
+  const [lastId] = useState(() => readStored(key))
+  /** Undefined while it is loading. */
+  const [last, setLast] = useState<ChosenFont>(lastId === null ? null : undefined)
+  /** A file gets its place in the recent list after it is shown. */
+  const [added, setAdded] = useState<{ font: LoadedFont; id: string | null } | null>(null)
+  const newest = useRef(chosen)
   const initial = useDefaultFont(firmware)
+  const shown = chosen === undefined ? last : chosen
 
   useEffect(() => {
-    if (id === null || !isLoading) {
+    if (lastId !== null) {
+      void loadRecent(lastId)
+        .catch(() => null)
+        .then(setLast)
+    }
+  }, [lastId])
+
+  useEffect(() => {
+    newest.current = chosen
+
+    if (!chosen) {
+      writeStored(key, chosen === undefined ? lastId : null)
+
       return
     }
 
-    let isCurrent = true
-
-    loadRecent(id)
-      .catch(() => null)
-      .then((font) => {
-        if (!isCurrent) {
-          return
-        }
-
-        setChosen(font)
-        setIsLoading(false)
-      })
-
-    return () => {
-      isCurrent = false
-    }
-  }, [id, isLoading])
-
-  const choose = async (font: LoadedFont | null) => {
-    setChosen(font)
-    setIsLoading(false)
-    setId(font && (await addRecent(font)))
-  }
+    void addRecent(chosen).then((id) => {
+      // Another font can be chosen while this one is being stored.
+      if (newest.current === chosen) {
+        writeStored(key, id)
+        setAdded({ font: chosen, id })
+      }
+    })
+  }, [key, lastId, chosen])
 
   return {
-    font: chosen?.font ?? (isLoading ? null : initial),
-    name: chosen?.name ?? null,
-    /** The symbols of the chosen font. */
-    firmware: chosen && (chosen.firmware ?? guessFirmware(chosen.name, chosen.font)),
-    choose,
+    font: shown?.font ?? (shown === undefined ? null : initial),
+    name: shown?.name ?? null,
+    /** Its place in the recent list. */
+    recentId: added && added.font === shown ? added.id : (shown?.recent?.id ?? null),
+    /** The symbols of the font, unless it is the default one. */
+    firmware: shown ? (shown.firmware ?? guessFirmware(shown.name, shown.font)) : null,
   }
 }

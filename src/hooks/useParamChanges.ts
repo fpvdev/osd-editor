@@ -13,10 +13,15 @@ import {
 /** The parameters of a file and what is changed in them. */
 export function useParamChanges(file: ParamFile, format: ValueFormat) {
   const [source, setSource] = useState(file.source)
-  const { history, change, replace, step, canUndo, canRedo } = useHistory(file.history)
+  const { history, stepped, change, replace, step, canUndo, canRedo } = useHistory(file.history)
   const base = useMemo(() => format.parse(source), [format, source])
   const changes = history.present
   const params: Values = useMemo(() => new Map([...base, ...changes]), [base, changes])
+
+  const steppedFrom: Values | null = useMemo(
+    () => stepped && new Map([...base, ...stepped.from]),
+    [base, stepped],
+  )
 
   const apply = (added: Changes, mergeKey?: string) => {
     if (added.some(([name, value]) => params.get(name) !== value)) {
@@ -45,6 +50,8 @@ export function useParamChanges(file: ParamFile, format: ValueFormat) {
     params,
     changes,
     history,
+    /** The parameters before the last undo or redo. */
+    steppedFrom,
     apply,
     revert,
     accept,

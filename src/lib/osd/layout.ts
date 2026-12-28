@@ -254,6 +254,29 @@ const withCustomInTheWay = (model: OsdModel): OsdModel => ({
   background: new Set([...model.background].filter((id) => !model.custom?.ids.has(id))),
 })
 
+/** The shown elements of the screen that were hidden, in another place or with another look. */
+export function changedElements({ model, values, screen }: LayoutScreen, before: Values) {
+  const { custom } = model
+  const isRestyled = custom?.isRestyled(before, values)
+
+  const isChanged = (id: string) => {
+    const from = model.elementOf(before, screen, id)
+    const to = model.elementOf(values, screen, id)
+
+    return (
+      !from.isEnabled ||
+      from.x !== to.x ||
+      from.y !== to.y ||
+      from.look !== to.look ||
+      (isRestyled && custom?.ids.has(id))
+    )
+  }
+
+  return model.elements.filter(
+    (id) => model.elementOf(values, screen, id).isEnabled && isChanged(id),
+  )
+}
+
 /** Enables an element. It moves to the nearest free place when something is in its way. */
 export function enableElement(target: LayoutScreen, id: string): Changes {
   const { values, screen, display } = target

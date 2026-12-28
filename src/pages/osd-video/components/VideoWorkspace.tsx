@@ -10,31 +10,31 @@ import { ViewFontDialog } from '@/components/ViewFontDialog'
 import { useElementKeys } from '@/hooks/useElementKeys'
 import { useElements } from '@/hooks/useElements'
 import { useLayoutGoggles } from '@/hooks/useGoggles'
-import type { FlightLog } from '@/lib/log/flightLog'
-import { createModel } from '@/lib/osd/firmwares'
+import { createModel, OSD_FIRMWARES } from '@/lib/osd/firmwares'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import { gridLabel } from '@/lib/osd/model'
 import { screenWarnings } from '@/lib/osd/warnings'
 import { SECTIONS } from '@/lib/sections'
-import type { Values } from '@/lib/values'
 import { modesInClips } from '@/lib/video/clipModes'
 import { startOf, type Clip } from '@/lib/video/clips'
 import { missingElements, withCustomElements } from '@/lib/video/customElements'
 import { layoutFrame } from '@/lib/video/frame'
-import { placeRecording } from '@/lib/video/recording'
+import { placeRecording, type Timing } from '@/lib/video/recording'
 
 import { useChosenPlayback } from '../hooks/useChosenPlayback'
-import type { ChosenTime } from '../hooks/useChosenTime'
+import { useChosenTime } from '../hooks/useChosenTime'
+import { useFirstLayout } from '../hooks/useFirstLayout'
 import { useFlightFont } from '../hooks/useFlightFont'
 import { useFrameChoice } from '../hooks/useFrameChoice'
 import { useLogScreens } from '../hooks/useLogScreens'
 import type { MatchState, MotionMatch } from '../hooks/useMotionMatch'
-import type { OpenedLayout, SavedLayout } from '../hooks/useOpenedLayout'
+import { unsavedNote, useOpenedLayout } from '../hooks/useOpenedLayout'
 import { useOsdOptions } from '../hooks/useOsdOptions'
 import type { Playback, VideoPlayer } from '../hooks/usePlayback'
 import { useSeekKeys } from '../hooks/useSeekKeys'
 import { useSpaceKey } from '../hooks/useSpaceKey'
 import { useVideoEdits } from '../hooks/useVideoEdits'
+import type { OpenedLog } from '../hooks/useVideoFiles'
 
 import { CropDialog } from './CropDialog'
 import { LayoutDialog } from './LayoutDialog'
@@ -69,49 +69,41 @@ interface VideoWorkspaceProps {
   /** Chooses the shown clips. */
   parts: PartChoice | null
   playback: Playback
-  chosenTime: ChosenTime
   /** Without it only the OSD is shown. */
   video: { player: VideoPlayer; match: MotionMatch } | null
-  flight: FlightLog
+  log: OpenedLog
   /** The time of the log when the first clip is expected to begin. */
   expectedStart: number
-  layout: OpenedLayout
-  logName: string
+  /** It was found by the video, and is used until another one is chosen. */
+  matchedTiming: Timing
   onRename: (name: string) => void
   onLeave: (event: MouseEvent, path: string) => void
 }
 
 /** Shows the OSD of the log and changes its elements. */
 export function VideoWorkspace(props: VideoWorkspaceProps) {
-  const { name, clips, clip, shownClips, parts, chosenTime, video } = props
-  const { flight, expectedStart, logName, onRename, onLeave } = props
-  const { layout, recentId, isFromLog, open: openLayout } = props.layout
+  const { name, clips, clip, shownClips, parts, video } = props
+  const { log, expectedStart, matchedTiming, onRename, onLeave } = props
+  const { flight } = log
+  const firstLayout = useFirstLayout(log)
+  const edits = useVideoEdits(firstLayout, OSD_FIRMWARES[flight.firmware].format)
+  const { layout, params, videoSettings, apply, setTiming, step, canUndo, canRedo } = edits
+  const chosenTime = useChosenTime(shownClips, props.playback, edits)
   const playback = useChosenPlayback(props.playback, chosenTime)
   const model = useMemo(() => createModel(layout.source), [layout.source])
-  const edits = useVideoEdits(layout, model.format)
-  const { params, changes, videoSettings, apply, setTiming, step, canUndo, canRedo } = edits
-  const timing = edits.timing ?? props.layout.timing
+  const openedLayout = useOpenedLayout(firstLayout, model, edits)
+  const timing = edits.timing ?? matchedTiming
   const { shift, drift } = timing
 
-  const layoutText = (values: Values) =>
-    model.format.write(layout.source, values, model.isOsdSetting)
-
-  const [saved, setSaved] = useState<SavedLayout>(() => ({
-    id: recentId,
-    name: layout.name,
-    text: recentId || isFromLog ? layoutText(layout.history.present) : null,
-  }))
-
-  const [dialog, setDialog] = useState<OpenDialog | null>(
-    flight.layout === null && props.layout.isInitial ? 'layout' : null,
-  )
-  const [hasGrid, setHasGrid] = useState(false)
+  const [dialog, setDialog] = useState<OpenDialog | null>(flight.layout === null ? 'layout' : null)
+  const [hasGrid, showGrid] = useState(false)
+  const [hasCenter, showCenter] = useState(false)
   const size = clip.video.video
   const options = useOsdOptions(model.isInFeet(params), videoSettings)
   const frameChoice = useFrameChoice(size, videoSettings)
   const [goggles] = useLayoutGoggles(model.goggles, params, apply)
   const isAnalog = model.goggles.isAnalog(goggles)
-  const { font, viewFont, values } = useFlightFont(model, params, isAnalog)
+  const { font, viewFont, values, choose: chooseFont } = useFlightFont(model, edits, isAnalog)
 
   const recordingStart = expectedStart - shift
   const recording = placeRecording(recordingStart, flight.clockRate * (1 + drift))
@@ -127,6 +119,8 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
     values,
     goggles,
     options,
+    screen: edits.screen,
+    onChoose: edits.chooseScreen,
   })
   const { screenAt, supportedDisplay, createScreen } = screens
   const screen = screenAt(logTime)
@@ -134,7 +128,11 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   const display = supported ?? FALLBACK_DISPLAY
   const videoModel = useMemo(() => withCustomElements(model, display), [model, display])
   const missing = useMemo(() => missingElements(flight), [flight])
-  const elements = useElements({ model: videoModel, values, screen, display, missing }, apply)
+  const elements = useElements(
+    { model: videoModel, values, screen, display, missing },
+    apply,
+    edits.steppedFrom,
+  )
   const { measures, shownValues, selection } = elements
 
   const shownScreen = useMemo(
@@ -199,6 +197,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
         <HeaderButton
           label="Layout"
           icon={<LayoutDashboardIcon />}
+          note={unsavedNote(openedLayout.saved, openedLayout.content)}
           onClick={() => openDialog('layout')}
         />
         <HeaderButton
@@ -224,7 +223,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
               <ScreenStage
                 display={display}
                 hasGrid={hasGrid}
-                hasCenter={false}
+                hasCenter={hasCenter}
                 labels={videoModel.labels}
                 elements={elements}
               >
@@ -248,11 +247,10 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
               frame={video && frameChoice}
               options={options}
               screens={screens}
-              hasGrid={hasGrid}
+              guides={{ hasGrid, hasCenter, showGrid, showCenter }}
               chosenTime={chosenTime}
               duration={duration}
               isInLog={logTimeIn(clip, playback.clipTime) !== null}
-              onGridChange={setHasGrid}
               onCrop={() => openDialog('crop')}
             />
             {video && (
@@ -286,16 +284,19 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
       </main>
 
       {dialog === 'font' && (
-        <ViewFontDialog current={viewFont.name} onChoose={viewFont.choose} onClose={closeDialog} />
+        <ViewFontDialog current={viewFont.name} onChoose={chooseFont} onClose={closeDialog} />
       )}
       {dialog === 'layout' && (
         <LayoutDialog
           flight={flight}
-          logName={logName}
-          text={layoutText(changes)}
-          saved={saved}
-          onSave={setSaved}
-          onChoose={(next, id) => openLayout(next, id, timing)}
+          logName={log.name}
+          content={openedLayout.content}
+          saved={openedLayout.saved}
+          onSave={openedLayout.save}
+          onChoose={(next, id) => {
+            elements.selectNone()
+            openedLayout.open(next, id)
+          }}
           onClose={closeDialog}
         />
       )}

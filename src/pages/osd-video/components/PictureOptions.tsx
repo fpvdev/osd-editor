@@ -1,8 +1,8 @@
-import { CropIcon, Grid3x3Icon } from 'lucide-react'
+import { CropIcon } from 'lucide-react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
+import { GuideToggles, type Guides } from '@/components/GuideToggles'
 import { Hint } from '@/components/Hint'
-import { ViewToggle } from '@/components/ViewToggle'
 import { Button } from '@/components/ui/button'
 
 import type { ChosenTime } from '../hooks/useChosenTime'
@@ -27,19 +27,17 @@ interface PictureOptionsProps {
   frame: FrameChoice | null
   options: Options
   screens: LogScreens
-  hasGrid: boolean
+  guides: Guides
   chosenTime: ChosenTime
   duration: number
   /** The log has the shown moment. */
   isInLog: boolean
-  onGridChange: (hasGrid: boolean) => void
   onCrop: () => void
 }
 
 /** The row under the player. */
 export function PictureOptions(props: PictureOptionsProps) {
-  const { parts, frame, options, screens, hasGrid, chosenTime, duration, isInLog } = props
-  const { onGridChange, onCrop } = props
+  const { parts, frame, options, screens, guides, chosenTime, duration, isInLog, onCrop } = props
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -68,9 +66,7 @@ export function PictureOptions(props: PictureOptionsProps) {
           onChange={screens.choose}
         />
       )}
-      <ViewToggle label="Grid" isOn={hasGrid} onChange={onGridChange}>
-        <Grid3x3Icon />
-      </ViewToggle>
+      <GuideToggles guides={guides} />
       {chosenTime.isChosen && <ChosenTimeFields chosenTime={chosenTime} duration={duration} />}
       {!isInLog && (
         <span className="ml-auto text-sm text-amber-400">The log has nothing for this moment</span>

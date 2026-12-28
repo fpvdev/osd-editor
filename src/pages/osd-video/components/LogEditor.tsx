@@ -2,9 +2,8 @@ import { useMemo, useState, type MouseEvent } from 'react'
 
 import { withoutExtension } from '@/lib/fileName'
 import { createLogClips } from '@/lib/video/logClips'
+import { NO_SHIFT } from '@/lib/video/recording'
 
-import { useChosenTime } from '../hooks/useChosenTime'
-import { useOpenedLayout } from '../hooks/useOpenedLayout'
 import { useLogPlayback } from '../hooks/usePlayback'
 import type { OpenedLog } from '../hooks/useVideoFiles'
 
@@ -18,13 +17,11 @@ interface LogEditorProps {
 /** Shows the OSD of a log without a video. */
 export function LogEditor({ log, onLeave }: LogEditorProps) {
   const { flight } = log
-  const layout = useOpenedLayout(log)
   const clips = useMemo(() => createLogClips(log.name, flight), [log.name, flight])
   const [name, setName] = useState(() => withoutExtension(log.name))
   const longest = flight.flights.findIndex(({ armed }) => armed === flight.armedFrom)
   const [clip, setClip] = useState(clips.at(longest)!)
   const playback = useLogPlayback(clip.video.duration)
-  const chosenTime = useChosenTime([clip], playback)
 
   const parts = {
     label: 'Part of the log',
@@ -38,19 +35,16 @@ export function LogEditor({ log, onLeave }: LogEditorProps) {
 
   return (
     <VideoWorkspace
-      key={layout.id}
       name={name}
       clips={[clip]}
       clip={clip}
       shownClips={[clip]}
       parts={parts}
       playback={playback}
-      chosenTime={chosenTime}
       video={null}
-      flight={flight}
+      log={log}
       expectedStart={flight.start}
-      layout={layout}
-      logName={log.name}
+      matchedTiming={NO_SHIFT}
       onRename={setName}
       onLeave={onLeave}
     />

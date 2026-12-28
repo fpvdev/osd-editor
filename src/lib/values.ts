@@ -12,6 +12,9 @@ export const readingProblem = (cause: unknown) =>
 export type Values = ReadonlyMap<string, number>
 export type Changes = [name: string, value: number][]
 
+export const isSameValues = (a: Values, b: Values) =>
+  a.size === b.size && [...a].every(([name, value]) => b.get(name) === value)
+
 /** How the settings are written to a file. */
 export interface ValueFormat {
   parse: (source: string) => Values

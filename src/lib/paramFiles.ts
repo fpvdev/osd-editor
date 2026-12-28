@@ -18,13 +18,15 @@ export interface ParamFile {
   isDevice?: boolean
   /** Known only when a flight controller has sent them. */
   defaults?: Values
+  /** The elements of a layout that only a video can show. */
+  custom?: Values
 }
 
 /** Makes a document of a text without changes. */
 export const openSource = (
   name: string,
   source: string,
-  options: Partial<Pick<ParamFile, 'isNew' | 'isDevice' | 'defaults'>> = {},
+  options: Partial<Pick<ParamFile, 'isNew' | 'isDevice' | 'defaults' | 'custom'>> = {},
 ): ParamFile => ({
   name,
   source,
@@ -62,15 +64,17 @@ function createParamRecent(database: string, storeName: string) {
   const recent = createRecent<ParamFile, StoredFile, Omit<RecentFile, 'id'>>({
     database,
     storeName,
-    pack: async ({ name, source, isNew, isDevice, history, defaults }) => ({
+    pack: async ({ name, source, isNew, isDevice, history, defaults, custom }) => ({
       name,
       source,
       isNew,
       ...(isDevice && { isDevice }),
       ...(defaults && { defaults }),
+      ...(custom?.size && { custom }),
       ...(history.past.length + history.future.length > 0 && { history }),
     }),
-    content: ({ source }) => new TextEncoder().encode(source).buffer,
+    content: ({ source, custom }) =>
+      new TextEncoder().encode(custom ? source + JSON.stringify([...custom]) : source).buffer,
     isEdited: ({ history }) => history !== undefined,
     toItem: ({ name, source, savedAt, isNew, history }) => ({
       name,
@@ -92,10 +96,11 @@ function createParamRecent(database: string, storeName: string) {
         return null
       }
 
-      const { name, source, isNew, defaults, history = startHistory<Values>(new Map()) } = stored
+      const { name, source, isNew, defaults, custom } = stored
+      const { history = startHistory<Values>(new Map()) } = stored
       const isDevice = stored.isDevice ?? defaults !== undefined
 
-      return { name, source, isNew, isDevice, history, defaults }
+      return { name, source, isNew, isDevice, history, defaults, custom }
     },
   }
 }

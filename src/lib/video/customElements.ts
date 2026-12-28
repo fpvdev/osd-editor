@@ -9,7 +9,7 @@ import type { Changes, Values } from '../values'
 import type { Overlay } from './overlay'
 import { paintStick, STICK_STYLES } from './paintStick'
 
-/** Marks what no firmware knows, so it does not get into a layout. */
+/** Marks what no firmware knows, so it is kept next to the text of a layout. */
 const PREFIX = 'CUSTOM_'
 
 const STICKS = { left: 'CUSTOM_STICK_LEFT', right: 'CUSTOM_STICK_RIGHT' } as const
@@ -40,6 +40,8 @@ const USUAL_LOOK = {
   [OPACITY]: 35,
 }
 
+const SHARED = [SIZE, MODE, ...Object.keys(USUAL_LOOK)]
+
 type Side = keyof typeof STICKS
 
 const SIDES = Object.keys(STICKS) as Side[]
@@ -51,7 +53,7 @@ const USUAL_MODE = 2
 /** Rows. */
 const MIN_SIZE = 2
 
-export const isCustomSetting = (name: string) => name.startsWith(PREFIX)
+const isCustomSetting = (name: string) => name.startsWith(PREFIX)
 
 const sideOf = (id: string) => SIDES.find((side) => STICKS[side] === id)
 
@@ -210,6 +212,7 @@ export function withCustomElements(model: OsdModel, display: Display): OsdModel 
     },
     custom: {
       ids: IDS,
+      isRestyled: (before, values) => SHARED.some((name) => before.get(name) !== values.get(name)),
       settings: (values) => {
         const { rows, mode, opacity, ...look } = readLook(values, display)
         const isCross = look.style === 'cross'
@@ -338,20 +341,12 @@ export function createOverlays(
   })
 }
 
-/** Reads what is kept in the browser. */
-export function readCustom(text: string | null): Values {
-  try {
-    const entries = Object.entries(JSON.parse(text ?? '{}') as object)
+/** The settings of the shown custom elements. When all are hidden, there is nothing to save. */
+export function customSettings(values: Values): Values {
+  const hasShown = SIDES.some((side) => values.get(`${STICKS[side]}_ON`) === 1)
 
-    return new Map(
-      entries.filter(
-        ([name, value]) => isCustomSetting(name) && Number.isInteger(value) && value >= 0,
-      ),
-    )
-  } catch {
-    return new Map()
-  }
+  return new Map(hasShown ? [...values].filter(([name]) => isCustomSetting(name)) : [])
 }
 
-export const writeCustom = (values: Values) =>
-  values.size > 0 ? JSON.stringify(Object.fromEntries(values)) : null
+export const withoutCustom = (values: Values): Values =>
+  new Map([...values].filter(([name]) => !isCustomSetting(name)))

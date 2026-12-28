@@ -62,6 +62,8 @@ export interface OsdSettings {
 /** Elements that no firmware has. They share their settings. */
 export interface CustomElements {
   ids: ReadonlySet<string>
+  /** Tells whether the shared settings are different. */
+  isRestyled: (before: Values, values: Values) => boolean
   settings: (values: Values) => {
     /** Null when nothing is changed. */
     reset: Changes | null

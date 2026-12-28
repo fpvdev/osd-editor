@@ -5,24 +5,26 @@ import { Input } from '@/components/ui/input'
 import { withoutExtension } from '@/lib/fileName'
 import { openSource, recentLayouts } from '@/lib/paramFiles'
 
-import type { SavedLayout } from '../hooks/useOpenedLayout'
+import type { LayoutContent, SavedLayout } from '../hooks/useOpenedLayout'
 
 interface SaveLayoutProps {
   /** The layout that was opened or saved last. */
   saved: SavedLayout
-  text: string
-  onSave: (saved: SavedLayout) => void
+  content: LayoutContent
+  onSave: (saved: SavedLayout, replacedId: string | null) => void
 }
 
 /** Puts the changed layout into the recent list. */
-export function SaveLayout({ saved, text, onSave }: SaveLayoutProps) {
-  const [draft, setDraft] = useState(() => withoutExtension(saved.name))
+export function SaveLayout({ saved, content, onSave }: SaveLayoutProps) {
+  const [draft, setDraft] = useState(saved.id ? saved.name : withoutExtension(saved.name))
   const [hasFailed, setHasFailed] = useState(false)
   const name = draft.trim()
   const replaced = saved.name === name ? saved.id : null
 
   const save = async () => {
-    const id = await recentLayouts.add(openSource(name, text, { isNew: true }))
+    const id = await recentLayouts.add(
+      openSource(name, content.source, { isNew: true, custom: content.custom }),
+    )
 
     setHasFailed(id === null)
 
@@ -34,7 +36,7 @@ export function SaveLayout({ saved, text, onSave }: SaveLayoutProps) {
       await recentLayouts.remove(replaced)
     }
 
-    onSave({ id, name, text })
+    onSave({ id, name, content }, replaced)
   }
 
   return (
@@ -54,14 +56,16 @@ export function SaveLayout({ saved, text, onSave }: SaveLayoutProps) {
           onChange={(event) => setDraft(event.target.value)}
         />
         <Button type="submit" disabled={name === ''}>
-          {replaced ? 'Replace' : 'Save'}
+          {replaced ? 'Update' : 'Save'}
         </Button>
       </div>
       {hasFailed ? (
         <p className="text-xs text-destructive">The browser could not save it.</p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          It will be in the recent list here and in OSD Editor.
+          {replaced
+            ? 'Change the name to keep the old layout too.'
+            : 'It will be in the recent list here and in OSD Editor.'}
         </p>
       )}
     </form>

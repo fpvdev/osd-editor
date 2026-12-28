@@ -133,7 +133,7 @@ export function useVideoPlayback(clips: Clip[]) {
       /** It is loaded in advance, so that there is no pause before it. */
       next,
       events: {
-        // The video is opened again when another layout is chosen.
+        // The next file can still be loading when it is its turn.
         onLoadedMetadata: () => resume(),
         onTimeUpdate: ({ currentTarget: { seeking, currentTime } }: VideoEvent) =>
           setPosition((shown) =>

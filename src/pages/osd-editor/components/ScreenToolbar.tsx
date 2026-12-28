@@ -1,15 +1,13 @@
-import { Grid3x3Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { GuideToggles } from '@/components/GuideToggles'
 import { PlayButton } from '@/components/PlayButton'
-import { ViewToggle } from '@/components/ViewToggle'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Option, ScreenInfo } from '@/lib/osd/model'
 import { SCENES, type SceneId } from '@/lib/osd/scenes'
 
 import type { ScreenView } from '../hooks/useScreenView'
 
-import { CenterLinesIcon } from './CenterLinesIcon'
 import { ViewOptions } from './ViewOptions'
 
 interface ScreenToolbarProps {
@@ -58,12 +56,7 @@ export function ScreenToolbar(props: ScreenToolbarProps) {
             </TabsList>
           </Tabs>
           <PlayButton isPlaying={view.isPlaying} onToggle={view.togglePlaying} />
-          <ViewToggle label="Grid" isOn={view.hasGrid} onChange={view.showGrid}>
-            <Grid3x3Icon />
-          </ViewToggle>
-          <ViewToggle label="Center lines" isOn={view.hasCenter} onChange={view.showCenter}>
-            <CenterLinesIcon />
-          </ViewToggle>
+          <GuideToggles guides={view} />
         </div>
         <ViewOptions
           options={goggles}

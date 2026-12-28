@@ -1,7 +1,10 @@
+import { MinusIcon, PlusIcon } from 'lucide-react'
+
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { ColorSelect } from '@/components/ColorSelect'
 import { Hint } from '@/components/Hint'
 import { NumberField } from '@/components/NumberField'
+import { SegmentButton } from '@/components/SegmentButton'
 import { SEGMENT_BUTTON, SEGMENT_FIELD, SEGMENT_INPUT, SEGMENTS } from '@/components/segments'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -26,6 +29,7 @@ interface CustomFieldsProps extends CustomSettings {
 /** The settings that all custom elements share, for a grid of two columns. */
 export function CustomFields(props: CustomFieldsProps) {
   const { choices, checks, size, colors, toggles, onChange } = props
+  const resize = (next: number) => onChange(size.change(next), size.label)
 
   return (
     <>
@@ -40,6 +44,13 @@ export function CustomFields(props: CustomFieldsProps) {
         />
       ))}
       <div className={SEGMENTS}>
+        <SegmentButton
+          label="Smaller"
+          icon={MinusIcon}
+          className="w-9"
+          disabled={size.value <= size.min}
+          onClick={() => resize(size.value - 1)}
+        />
         <label className={SEGMENT_FIELD}>
           {size.label}
           <NumberField
@@ -48,13 +59,25 @@ export function CustomFields(props: CustomFieldsProps) {
             min={size.min}
             max={size.max}
             className={cn(SEGMENT_INPUT, 'w-5')}
-            onChange={(next) => onChange(size.change(next), size.label)}
+            onChange={resize}
           />
         </label>
+        <SegmentButton
+          label="Larger"
+          icon={PlusIcon}
+          className="w-9"
+          disabled={size.value >= size.max}
+          onClick={() => resize(size.value + 1)}
+        />
+      </div>
+      <div className={cn(SEGMENTS, '@container')}>
         {checks.map(({ name, label, value, change }) => (
           <label
             key={name}
-            className={cn(SEGMENT_FIELD, 'cursor-pointer gap-2 border-l dark:border-input')}
+            className={cn(
+              SEGMENT_FIELD,
+              'min-w-fit flex-3 cursor-pointer gap-1.5 border-r px-1.5 @min-[10rem]:gap-3 dark:border-input',
+            )}
           >
             {label}
             <Checkbox
@@ -63,8 +86,6 @@ export function CustomFields(props: CustomFieldsProps) {
             />
           </label>
         ))}
-      </div>
-      <div className={SEGMENTS}>
         {colors.map((setting) => (
           <ColorSelect key={setting.name} setting={setting} onApply={onChange} />
         ))}

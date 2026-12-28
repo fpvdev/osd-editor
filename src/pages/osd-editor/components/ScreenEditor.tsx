@@ -17,7 +17,7 @@ import { useElements } from '@/hooks/useElements'
 import { canConnect, type FlightControllerState } from '@/hooks/useFlightController'
 import { useParamChanges } from '@/hooks/useParamChanges'
 import { useUnsavedWarning } from '@/hooks/useUnsavedWarning'
-import { useViewFont } from '@/hooks/useViewFont'
+import { useViewFont, type ChosenFont } from '@/hooks/useViewFont'
 import { createModel } from '@/lib/osd/firmwares'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import type { ImportedScreens } from '@/lib/osd/importScreens'
@@ -58,7 +58,7 @@ interface ScreenEditorProps {
 
 export function ScreenEditor(props: ScreenEditorProps) {
   const { layout, device, isSaveFailed, children, onChange, onRename, onLeave } = props
-  const { name, source, isNew, isDevice } = layout
+  const { name, source, isNew, isDevice, custom } = layout
   const model = useMemo(() => createModel(source), [source])
   const edited = useParamChanges(layout, model.format)
   const { base, params: values, changes, history, apply, step, canUndo, canRedo } = edited
@@ -73,7 +73,8 @@ export function ScreenEditor(props: ScreenEditorProps) {
   })
 
   const view = useScreenView(model.goggles, values, apply)
-  const viewFont = useViewFont(model.symbolSet(values), model.firmware)
+  const [chosenFont, setChosenFont] = useState<ChosenFont>()
+  const viewFont = useViewFont(model.symbolSet(values), model.firmware, chosenFont)
   const selectedFont = model.analogFonts.selected(values)
   const analogFont = useAnalogFont(selectedFont, model.analogFonts.load, model.firmware)
   const font = view.isAnalog ? analogFont.font : viewFont.font
@@ -85,7 +86,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
 
   const display = supported ?? FALLBACK_DISPLAY
   const target = { model, values, screen, display }
-  const elements = useElements(target, apply)
+  const elements = useElements(target, apply, edited.steppedFrom)
   const { measures, shownValues } = elements
 
   const scene = useMemo(
@@ -96,8 +97,8 @@ export function ScreenEditor(props: ScreenEditorProps) {
   useElementKeys(elements)
 
   useEffect(
-    () => onChange({ name, source, isNew, isDevice, history }),
-    [name, source, isNew, isDevice, history, onChange],
+    () => onChange({ name, source, isNew, isDevice, custom, history }),
+    [name, source, isNew, isDevice, custom, history, onChange],
   )
 
   const screenState = {
@@ -243,7 +244,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
         />
       )}
       {dialog === 'font' && !view.isAnalog && (
-        <ViewFontDialog current={viewFont.name} onChoose={viewFont.choose} onClose={closeDialog} />
+        <ViewFontDialog current={viewFont.name} onChoose={setChosenFont} onClose={closeDialog} />
       )}
       {dialog === 'settings' && (
         <OsdSettingsDialog

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { clamp } from '@/lib/numbers'
 import {
   alignElements,
+  changedElements,
   enableElement,
   measureScreen,
   moveElements,
@@ -10,7 +11,7 @@ import {
   type Edge,
   type LayoutScreen,
 } from '@/lib/osd/layout'
-import type { Changes } from '@/lib/values'
+import type { Changes, Values } from '@/lib/values'
 
 type Distance = [columns: number, rows: number]
 
@@ -20,15 +21,26 @@ const NO_SELECTION = new Set<string>()
 export function useElements(
   { model, values, screen, display, missing }: LayoutScreen,
   apply: (changes: Changes, mergeKey?: string) => void,
+  /** The values before the last undo or redo, which selects what it has changed. */
+  steppedFrom: Values | null,
 ) {
   const [selected, setSelected] = useState(NO_SELECTION)
   const [copied, setCopied] = useState<{ id: string; x: number; y: number }[]>([])
   const [dragged, setDragged] = useState<Changes | null>(null)
+  const [handledStep, setHandledStep] = useState(steppedFrom)
 
   const target = useMemo(
     () => ({ model, values, screen, display, missing }),
     [model, values, screen, display, missing],
   )
+
+  if (steppedFrom !== handledStep) {
+    setHandledStep(steppedFrom)
+
+    if (steppedFrom) {
+      setSelected(new Set(changedElements(target, steppedFrom)))
+    }
+  }
 
   const measures = useMemo(() => measureScreen(target), [target])
 

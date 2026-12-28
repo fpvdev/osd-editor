@@ -1,10 +1,12 @@
 import { useEffect, useMemo } from 'react'
 
 import { useHistory } from '@/hooks/useHistory'
-import { mapHistory } from '@/lib/history'
+import type { ChosenFont } from '@/hooks/useViewFont'
+import type { LoadedFont } from '@/lib/font/load'
+import { startHistory } from '@/lib/history'
 import type { ParamFile } from '@/lib/paramFiles'
 import { applyChanges, type Changes, type ValueFormat, type Values } from '@/lib/values'
-import { isCustomSetting, readCustom, writeCustom } from '@/lib/video/customElements'
+import type { Range } from '@/lib/video/pieces'
 import type { Timing } from '@/lib/video/recording'
 
 import {
@@ -15,57 +17,88 @@ import {
   type VideoSettings,
 } from '../videoSettings'
 
+interface ChosenRange {
+  /** The clips that were shown. */
+  clips: string
+  range: Range
+}
+
 interface VideoState {
-  /** What is changed in the layout. */
+  layout: ParamFile
+  /** What is changed in the layout, together with its custom elements. */
   changes: Values
   /** Null until it is chosen. */
   timing: Timing | null
+  /** Null for all of the time. */
+  chosenTime: ChosenRange | null
+  font: ChosenFont
+  /** Null for the same screens as in the flight. */
+  screen: string | null
   settings: Settings
 }
 
-/** The layout, the time shift and the settings of the video have one history. */
-export function useVideoEdits(layout: ParamFile, format: ValueFormat) {
-  const { source } = layout
+/** What an opened layout begins with. */
+export const layoutChanges = ({ custom, history }: ParamFile): Values =>
+  new Map([...(custom ?? []), ...history.present])
 
-  const { history, change, step, canUndo, canRedo } = useHistory<VideoState>(() => {
-    const settings = readSettings()
-
-    return mapHistory(layout.history, (changes) => ({ changes, timing: null, settings }))
-  })
-
-  const { changes, timing, settings } = history.present
-  const base = useMemo(() => format.parse(source), [format, source])
-  const custom = useMemo(() => readCustom(settings.custom), [settings.custom])
-
-  const params: Values = useMemo(
-    () => new Map([...base, ...changes, ...custom]),
-    [base, changes, custom],
+/** All that changes the saved video has one history. */
+export function useVideoEdits(first: ParamFile, format: ValueFormat) {
+  const { history, stepped, change, step, canUndo, canRedo } = useHistory<VideoState>(() =>
+    startHistory({
+      layout: first,
+      changes: layoutChanges(first),
+      timing: null,
+      chosenTime: null,
+      font: undefined,
+      screen: null,
+      settings: readSettings(),
+    }),
   )
+
+  const { layout, changes, timing, chosenTime, font, screen, settings } = history.present
+  const base = useMemo(() => format.parse(layout.source), [format, layout.source])
+
+  const params: Values = useMemo(() => new Map([...base, ...changes]), [base, changes])
+
+  /** Another layout has other elements, and not the same ones that were changed. */
+  const steppedFrom: Values | null = useMemo(() => {
+    if (!stepped) {
+      return null
+    }
+
+    return stepped.from.layout === layout ? new Map([...base, ...stepped.from.changes]) : params
+  }, [stepped, layout, base, params])
 
   useEffect(() => writeSettings(settings), [settings])
 
+  const update = (added: Partial<VideoState>, mergeKey?: string) =>
+    change((present) => ({ ...present, ...added }), mergeKey)
+
   const apply = (added: Changes, mergeKey?: string) => {
     if (added.some(([name, value]) => params.get(name) !== value)) {
-      const ofFirmware = added.filter(([name]) => !isCustomSetting(name))
-      const ofVideo = added.filter(([name]) => isCustomSetting(name))
-
       change(
-        (present) => ({
-          ...present,
-          changes: applyChanges(base, present.changes, ofFirmware),
-          settings: {
-            ...present.settings,
-            custom: writeCustom(new Map([...readCustom(present.settings.custom), ...ofVideo])),
-          },
-        }),
+        (present) => ({ ...present, changes: applyChanges(base, present.changes, added) }),
         mergeKey,
       )
     }
   }
 
+  const openLayout = (next: ParamFile) => update({ layout: next, changes: layoutChanges(next) })
+
   const setTiming = (next: Timing, mergeKey?: string) => {
     if (next.shift !== timing?.shift || next.drift !== timing.drift) {
-      change((present) => ({ ...present, timing: next }), mergeKey)
+      update({ timing: next }, mergeKey)
+    }
+  }
+
+  const chooseTime = (next: ChosenRange | null, mergeKey?: string) => {
+    const isSame =
+      next?.clips === chosenTime?.clips &&
+      next?.range.from === chosenTime?.range.from &&
+      next?.range.to === chosenTime?.range.to
+
+    if (!isSame) {
+      update({ chosenTime: next }, mergeKey)
     }
   }
 
@@ -80,5 +113,27 @@ export function useVideoEdits(layout: ParamFile, format: ValueFormat) {
 
   const videoSettings: VideoSettings = { settings, change: changeSettings }
 
-  return { params, changes, timing, videoSettings, apply, setTiming, step, canUndo, canRedo }
+  return {
+    layout,
+    changes,
+    params,
+    /** The parameters before the last undo or redo. */
+    steppedFrom,
+    timing,
+    chosenTime,
+    font,
+    screen,
+    videoSettings,
+    apply,
+    openLayout,
+    setTiming,
+    chooseTime,
+    chooseFont: (next: LoadedFont | null) => update({ font: next }),
+    chooseScreen: (next: string | null) => update({ screen: next }),
+    step,
+    canUndo,
+    canRedo,
+  }
 }
+
+export type VideoEdits = ReturnType<typeof useVideoEdits>
