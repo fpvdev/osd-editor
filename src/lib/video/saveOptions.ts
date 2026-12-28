@@ -29,7 +29,7 @@ export const megabits = (bitrate: number) => `${Math.round(bitrate / 1e6)} Mbps`
 export const megabytes = (bytes: number) =>
   bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.ceil(bytes / 1e6)} MB`
 
-const describeSize = ({ width, height }: Size) => `${width} × ${height}`
+export const describeSize = ({ width, height }: Size) => `${width} × ${height}`
 
 /** The height of a picture by its shorter side. */
 const heightOf = (side: number, aspect: number) => side / Math.min(1, aspect)

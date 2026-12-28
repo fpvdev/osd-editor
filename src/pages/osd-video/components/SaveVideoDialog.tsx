@@ -84,6 +84,8 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
     return describeFile(name, chosenClips, { from, to: Math.min(range.to, from + SAMPLE_LENGTH) })
   }
 
+  const note = hasVideo ? `Original: ${choices.original}` : OSD_NOTE
+
   const settings = [
     ...[choices.content, size.width, size.height, framerate],
     ...[chosenClips.length, isSeparate, range.from, range.to],
@@ -120,9 +122,9 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
         className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg"
       >
         <DialogHeader>
-          <DialogTitle>{hasVideo ? 'Save the video' : 'Save the OSD'}</DialogTitle>
+          <DialogTitle>{isVideo ? 'Save the video' : 'Save the OSD'}</DialogTitle>
           <DialogDescription className={isDone ? 'sr-only' : undefined}>
-            {hasVideo ? `Original: ${choices.original}` : OSD_NOTE}
+            {isSaving ? choices.saved : note}
           </DialogDescription>
         </DialogHeader>
 

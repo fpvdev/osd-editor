@@ -8,6 +8,7 @@ import { canJoin, framerateOf, type Range } from '@/lib/video/pieces'
 import {
   bitrateForFrames,
   describeFramerate,
+  describeSize,
   megabits,
   megabytes,
   osdFrameRates,
@@ -105,7 +106,8 @@ export function useSaveChoices(props: SaveChoicesOptions) {
     return { id: label, label: isDisabled ? `${label}, not for this size` : label, isDisabled }
   })
 
-  const picture = `${track.width} × ${track.height}, ${describeFramerate(originalFramerate)}`
+  const picture = `${describeSize(track)}, ${describeFramerate(originalFramerate)}`
+  const savedPicture = `${describeSize(size)}, ${describeFramerate(framerate)}`
 
   return {
     content,
@@ -117,6 +119,9 @@ export function useSaveChoices(props: SaveChoicesOptions) {
     original: isVideo
       ? `${originalCodec}, ${picture}, ${megabits(originalBitrate)}, ${megabytes(fileSize)}`
       : picture,
+    saved: isVideo
+      ? `${format?.label}, ${savedPicture}, ${megabits(bitrate)}`
+      : `ProRes 4444, ${savedPicture}`,
     chosenClips,
     isSeparate: filesId === 'separate',
     range: isTrimmed ? chosenRange : { from: 0, to: duration },
