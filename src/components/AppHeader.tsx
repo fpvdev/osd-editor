@@ -54,7 +54,7 @@ export function AppHeader(props: AppHeaderProps) {
             onClick={(event) => onLeave?.(event, startPath(section))}
             className={cn(
               'shrink-0 text-sm text-muted-foreground transition-colors hover:text-foreground',
-              title ? 'hidden xl:inline' : 'max-[359px]:hidden',
+              title ? 'hidden xl:inline' : 'max-sm:hidden',
               LINK_CLASS,
             )}
           >

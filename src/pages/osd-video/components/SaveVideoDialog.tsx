@@ -1,5 +1,6 @@
 import { DownloadIcon } from 'lucide-react'
 
+import { DonateNote } from '@/components/DonateNote'
 import { StatusIcon } from '@/components/StatusIcon'
 import { Button } from '@/components/ui/button'
 import {
@@ -132,6 +133,7 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
             <p className="max-w-full truncate text-muted-foreground">
               {isSeparate ? `${clips.length} files` : `${name}_osd.${extension}`}
             </p>
+            <DonateNote className="mt-4" />
           </div>
         )}
         {isSaving && (

@@ -1,3 +1,4 @@
+import { DonateNote } from '@/components/DonateNote'
 import { AlertDialogCancel } from '@/components/ui/alert-dialog'
 
 import { ExportAlert } from './ExportAlert'
@@ -40,6 +41,7 @@ export function ResultAlert({ result: { title, details }, onClose }: ResultAlert
           <li key={step}>{step}</li>
         ))}
       </ol>
+      <DonateNote className="mt-4" />
     </ExportAlert>
   )
 }

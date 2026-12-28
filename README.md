@@ -56,6 +56,10 @@ The `npm run update-*` commands rebuild icons, symbol codes and firmware data. T
 
 Issues and pull requests are welcome. If a file does not open, please attach it.
 
+## Donate
+
+All the tools are free. If they help you, you can [donate on Ko-fi](https://ko-fi.com/sorokin0andrey).
+
 ## Acknowledgements
 
 - OSD code of [ArduPilot](https://github.com/ArduPilot/ardupilot), [Betaflight](https://github.com/betaflight/betaflight) and [INAV](https://github.com/iNavFlight/inav) (GPL-3.0)

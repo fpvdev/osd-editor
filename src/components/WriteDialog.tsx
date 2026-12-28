@@ -1,6 +1,7 @@
 import { UsbIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
+import { DonateNote } from '@/components/DonateNote'
 import { CheckField } from '@/components/Fields'
 import { ProgressLine } from '@/components/ProgressLine'
 import { StatusIcon } from '@/components/StatusIcon'
@@ -74,6 +75,7 @@ function WriteResult(props: WriteResultProps) {
           <StatusIcon status="done" />
           <p className="text-base font-medium">{written > 0 ? writtenText : 'Up to date'}</p>
           <p className="text-muted-foreground">{needsRestart ? RESTART_TEXT : doneText}</p>
+          {written > 0 && <DonateNote className="mt-4" />}
         </div>
       ) : (
         <>
