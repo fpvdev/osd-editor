@@ -2,6 +2,7 @@ import { ImportIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { fitScreen, guessGrid, type LayoutScreen, type Measures } from '@/lib/osd/layout'
@@ -40,16 +41,13 @@ export function ScreenOptions(props: ScreenOptionsProps) {
 
   return (
     <Popover onOpenChange={() => setFrom(null)}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Screen options"
-          title={`Options of ${current.label.toLowerCase()}`}
-        >
-          <SlidersHorizontalIcon />
-        </Button>
-      </PopoverTrigger>
+      <Hint text={`Options of ${current.label.toLowerCase()}`}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="icon" aria-label="Screen options">
+            <SlidersHorizontalIcon />
+          </Button>
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] gap-5 p-4">
         {checks.map((setting) => (
           <CheckSettingField key={setting.name} setting={setting} onApply={onApply} />

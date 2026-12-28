@@ -1,6 +1,7 @@
 import { XIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import type { RecentItem } from '@/lib/recent'
 import { cn } from '@/lib/utils'
@@ -75,16 +76,17 @@ export function RecentList<Item extends RecentItem>(props: RecentListProps<Item>
               </span>
             </Button>
             {remove && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove ${item.name} from recent`}
-                title="Remove from recent"
-                className="absolute inset-y-0 right-1.5 my-auto text-muted-foreground"
-                onClick={() => forget(item.id)}
-              >
-                <XIcon />
-              </Button>
+              <Hint text="Remove from recent">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove ${item.name} from recent`}
+                  className="absolute inset-y-0 right-1.5 my-auto text-muted-foreground"
+                  onClick={() => forget(item.id)}
+                >
+                  <XIcon />
+                </Button>
+              </Hint>
             )}
           </li>
         ))}

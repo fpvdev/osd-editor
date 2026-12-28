@@ -1,6 +1,7 @@
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { formatValue, isOutOfRange, meaningOf, type ParamRow } from '@/lib/ardupilot/paramRows'
 import { cn } from '@/lib/utils'
@@ -112,10 +113,14 @@ export function ParamList(props: ParamListProps) {
                 >
                   <span className="truncate">{name}</span>
                   {isOutOfRange(doc, value) && (
-                    <TriangleAlertIcon
-                      aria-label="Outside of the usual range"
-                      className="size-3.5 shrink-0 text-amber-400"
-                    />
+                    <Hint text="Outside of the usual range">
+                      <span className="shrink-0">
+                        <TriangleAlertIcon
+                          aria-label="Outside of the usual range"
+                          className="size-3.5 text-amber-400"
+                        />
+                      </span>
+                    </Hint>
                   )}
                 </span>
                 <span className="max-w-full truncate text-xs text-muted-foreground">
@@ -155,15 +160,16 @@ export function ParamList(props: ParamListProps) {
                   </span>
                 )}
                 {isChanged && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Revert ${name}`}
-                    title="Revert"
-                    onClick={() => onRevert(name)}
-                  >
-                    <RotateCcwIcon />
-                  </Button>
+                  <Hint text="Revert">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Revert ${name}`}
+                      onClick={() => onRevert(name)}
+                    >
+                      <RotateCcwIcon />
+                    </Button>
+                  </Hint>
                 )}
               </div>
               <span

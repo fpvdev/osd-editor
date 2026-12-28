@@ -1,6 +1,7 @@
 import { CropIcon, Grid3x3Icon } from 'lucide-react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
+import { Hint } from '@/components/Hint'
 import { ViewToggle } from '@/components/ViewToggle'
 import { Button } from '@/components/ui/button'
 
@@ -52,15 +53,11 @@ export function PictureOptions(props: PictureOptionsProps) {
         />
       )}
       {frame?.id === 'crop' && (
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Change the crop"
-          title="Change the crop"
-          onClick={onCrop}
-        >
-          <CropIcon />
-        </Button>
+        <Hint text="Change the crop">
+          <Button variant="outline" size="icon" aria-label="Change the crop" onClick={onCrop}>
+            <CropIcon />
+          </Button>
+        </Hint>
       )}
       <OsdOptions options={options} />
       {screens.hasSeveral && (

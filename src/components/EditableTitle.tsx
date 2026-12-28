@@ -1,6 +1,7 @@
 import { PencilIcon } from 'lucide-react'
 import { useState } from 'react'
 
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -57,16 +58,17 @@ export function EditableTitle({ title, onRename }: EditableTitleProps) {
       <h1 className="truncate text-sm font-medium" title={title}>
         {title}
       </h1>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Rename"
-        title="Rename"
-        className="text-muted-foreground"
-        onClick={() => setDraft(title)}
-      >
-        <PencilIcon className="size-3.5" />
-      </Button>
+      <Hint text="Rename">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Rename"
+          className="text-muted-foreground"
+          onClick={() => setDraft(title)}
+        >
+          <PencilIcon className="size-3.5" />
+        </Button>
+      </Hint>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { XIcon } from 'lucide-react'
 
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 
 import { MIN_LENGTH, type ChosenTime } from '../hooks/useChosenTime'
@@ -35,15 +36,11 @@ export function ChosenTimeFields({ chosenTime, duration }: ChosenTimeFieldsProps
         className="w-20 text-center text-foreground"
         onChange={(time) => move('to', time)}
       />
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Save the whole time"
-        title="Save the whole time"
-        onClick={reset}
-      >
-        <XIcon />
-      </Button>
+      <Hint text="Save the whole time">
+        <Button variant="ghost" size="icon-sm" aria-label="Save the whole time" onClick={reset}>
+          <XIcon />
+        </Button>
+      </Hint>
     </div>
   )
 }

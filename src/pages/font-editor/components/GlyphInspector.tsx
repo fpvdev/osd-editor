@@ -1,5 +1,6 @@
 import { CopyIcon, DownloadIcon, EraserIcon, ImageIcon, RotateCcwIcon } from 'lucide-react'
 
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { download } from '@/lib/download'
 import type { GlyphChanges } from '@/lib/edit/history'
@@ -95,19 +96,19 @@ export function GlyphInspector(props: GlyphInspectorProps) {
         </dl>
         <div className="flex flex-wrap gap-1.5 pt-1 md:max-w-44 md:flex-col md:items-stretch">
           {actions.map(({ label, icon, disabled, onClick }) => (
-            <Button
-              key={label}
-              variant="outline"
-              size={isCompact ? 'icon-sm' : 'sm'}
-              aria-label={label}
-              title={label}
-              disabled={disabled}
-              onClick={onClick}
-              className="md:justify-start"
-            >
-              {icon}
-              {!isCompact && label}
-            </Button>
+            <Hint key={label} text={label} className={cn(!isCompact && 'hidden')}>
+              <Button
+                variant="outline"
+                size={isCompact ? 'icon-sm' : 'sm'}
+                aria-label={label}
+                disabled={disabled}
+                onClick={onClick}
+                className="md:justify-start"
+              >
+                {icon}
+                {!isCompact && label}
+              </Button>
+            </Hint>
           ))}
         </div>
       </div>

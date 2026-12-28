@@ -2,6 +2,7 @@ import { ImageIcon, XIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { ColorField } from '@/components/Fields'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import type { Logo } from '@/lib/edit/logo'
@@ -91,15 +92,16 @@ export function LogoField({ value, color, onEdit, onChange, onColorChange }: Log
       ) : (
         <div className={cn(FIELD_HEIGHT, 'flex items-center rounded-lg border px-2.5')}>
           <span className="min-w-0 flex-1 truncate text-sm">{value.name}</span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Remove the image"
-            title="Remove the image"
-            onClick={() => change('')}
-          >
-            <XIcon />
-          </Button>
+          <Hint text="Remove the image">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Remove the image"
+              onClick={() => change('')}
+            >
+              <XIcon />
+            </Button>
+          </Hint>
         </div>
       )}
       {error && <p className="mt-1.5 text-sm text-destructive">{error}</p>}

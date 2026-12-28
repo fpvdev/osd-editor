@@ -1,6 +1,7 @@
 import { Redo2Icon, Undo2Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 
 interface HeaderButtonProps {
@@ -15,17 +16,18 @@ export function HeaderButton(props: HeaderButtonProps) {
   const { label, icon, variant = 'outline', className, onClick } = props
 
   return (
-    <Button
-      variant={variant}
-      size="sm"
-      aria-label={label}
-      title={label}
-      className={className}
-      onClick={onClick}
-    >
-      {icon}
-      <span className="hidden lg:inline">{label}</span>
-    </Button>
+    <Hint text={label} className="lg:hidden">
+      <Button
+        variant={variant}
+        size="sm"
+        aria-label={label}
+        className={className}
+        onClick={onClick}
+      >
+        {icon}
+        <span className="hidden lg:inline">{label}</span>
+      </Button>
+    </Hint>
   )
 }
 
@@ -38,26 +40,28 @@ interface UndoButtonsProps {
 export function UndoButtons({ canUndo, canRedo, onStep }: UndoButtonsProps) {
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Undo"
-        title="Undo"
-        disabled={!canUndo}
-        onClick={() => onStep('undo')}
-      >
-        <Undo2Icon />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Redo"
-        title="Redo"
-        disabled={!canRedo}
-        onClick={() => onStep('redo')}
-      >
-        <Redo2Icon />
-      </Button>
+      <Hint text="Undo">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Undo"
+          disabled={!canUndo}
+          onClick={() => onStep('undo')}
+        >
+          <Undo2Icon />
+        </Button>
+      </Hint>
+      <Hint text="Redo">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Redo"
+          disabled={!canRedo}
+          onClick={() => onStep('redo')}
+        >
+          <Redo2Icon />
+        </Button>
+      </Hint>
     </>
   )
 }

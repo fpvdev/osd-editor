@@ -1,5 +1,6 @@
 import { SearchIcon } from 'lucide-react'
 
+import { Hint } from '@/components/Hint'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -66,9 +67,11 @@ export function GlyphToolbar({ table, firmware, pages }: GlyphToolbarProps) {
         onValueChange={(value) => value && table.setBackdrop(value)}
       >
         {BACKDROPS.map(({ className, label }) => (
-          <ToggleGroupItem key={className} value={className} aria-label={label} title={label}>
-            <span className={cn(className, 'size-4 rounded-sm')} />
-          </ToggleGroupItem>
+          <Hint key={className} text={label}>
+            <ToggleGroupItem value={className} aria-label={label} className="aria-checked:bg-muted">
+              <span className={cn(className, 'size-4 rounded-sm')} />
+            </ToggleGroupItem>
+          </Hint>
         ))}
       </ToggleGroup>
     </>
