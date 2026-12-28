@@ -1,6 +1,6 @@
 import type { Ref } from 'react'
 
-import type { ModeSpan } from '@/lib/ardupilot/log/modes'
+import type { ModeSpan } from '@/lib/log/modes'
 import { percentOf } from '@/lib/numbers'
 import { cn } from '@/lib/utils'
 import type { Range } from '@/lib/video/pieces'

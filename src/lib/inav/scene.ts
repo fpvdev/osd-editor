@@ -13,11 +13,15 @@ import type { Settings } from './settings'
 
 const BLINK_PERIOD = 1
 const ANALOG_BLINK_PERIODS = { pal: 0.32, ntsc: 0.27 }
-const HORIZON_ROWS = 4.5
+/** The horizon is so far from the crosshair at the largest pitch. */
+export const HORIZON_ROWS = 4.5
+
+export const blinkPeriodOf = ({ video }: Display) =>
+  video ? ANALOG_BLINK_PERIODS[video] : BLINK_PERIOD
 
 type DrawArguments = Parameters<typeof drawOsd> extends [unknown, ...infer Rest] ? Rest : never
 
-const drawTranslated = (layout: Layout<ElementId, Settings>, ...rest: DrawArguments) =>
+export const drawTranslated = (layout: Layout<ElementId, Settings>, ...rest: DrawArguments) =>
   translateSymbols(drawOsd(layout, ...rest), layout.settings)
 
 /** Everything that the elements can show, with the largest values that a flight can have. */
@@ -54,7 +58,7 @@ export function createScene(
 
   return {
     display,
-    blinkPeriod: display.video ? ANALOG_BLINK_PERIODS[display.video] : BLINK_PERIOD,
+    blinkPeriod: blinkPeriodOf(display),
     start: () => {
       const memory = createMemory()
 

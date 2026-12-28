@@ -59,7 +59,7 @@ export function StartPage() {
           </ToolCard>
           <ToolCard
             tool="video"
-            description="Put the OSD over the clean video of your air unit from an ArduPilot log."
+            description="Put the OSD from your flight log over the clean video of your air unit."
           >
             <VideoPicture font={font} />
           </ToolCard>

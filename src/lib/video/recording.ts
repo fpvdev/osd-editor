@@ -1,5 +1,15 @@
 import type { Clip } from './clips'
 
+/** How the log is put to the video. */
+export interface Timing {
+  /** By how many seconds the OSD is later than expected. */
+  shift: number
+  /** By which part the clock of the log is faster than expected. */
+  drift: number
+}
+
+export const NO_SHIFT: Timing = { shift: 0, drift: 0 }
+
 /** Seconds of the log in one of a clip. */
 export const logRate = ({ rate }: Clip, clockRate: number) => rate * clockRate
 

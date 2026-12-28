@@ -17,7 +17,7 @@ const NO_SELECTION = new Set<string>()
 
 /** Selects, moves and copies the elements of one OSD screen. */
 export function useElements(
-  { model, values, screen, display }: LayoutScreen,
+  { model, values, screen, display, missing }: LayoutScreen,
   apply: (changes: Changes, mergeKey?: string) => void,
 ) {
   const [selected, setSelected] = useState(NO_SELECTION)
@@ -25,8 +25,8 @@ export function useElements(
   const [dragged, setDragged] = useState<Changes | null>(null)
 
   const target = useMemo(
-    () => ({ model, values, screen, display }),
-    [model, values, screen, display],
+    () => ({ model, values, screen, display, missing }),
+    [model, values, screen, display, missing],
   )
 
   const measures = useMemo(() => measureScreen(target), [target])

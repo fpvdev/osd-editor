@@ -1,0 +1,76 @@
+import type { Blackbox } from '../../blackbox/blackbox'
+import { readGyro } from '../../blackbox/readers/gyro'
+import { endOf, readFlights, startOf } from '../../blackbox/sessions'
+import { steadyAttitude } from '../../log/attitude'
+import type { FlightLog } from '../../log/flightLog'
+import { modeSpans } from '../../log/modes'
+import { seriesOf, valueAt } from '../../log/series'
+
+import { BOX2, hasBit } from './flags'
+import { isInMission } from './navigation'
+import { readFlight } from './readings'
+import { createLogScene } from './scene'
+import { MODE_KINDS, modeName } from './states'
+import { findMissing } from './unknown'
+
+/** The columns that the OSD needs. The others would take much memory. */
+export const NEEDED =
+  /^(GPS_|nav(State|Pos|Vel|TgtPos)|acc|gyroADC|attitude|vbat|amperage|rssi|AirSpeed|surfaceRaw|rc(Data|Command)\[3|active|flightMode|state|failsafe|rxSignal|hwHealth|power|sag|wind|IMU|baroT|sens|esc)/
+
+const LAYOUT_SWITCHES = [
+  { bit: BOX2.layout3, layout: 3 },
+  { bit: BOX2.layout2, layout: 2 },
+  { bit: BOX2.layout1, layout: 1 },
+]
+
+/** Opens a blackbox log of INAV. */
+export function openLog(log: Blackbox): FlightLog {
+  const flight = readFlight(log)
+  const start = startOf(log)
+  const end = endOf(log)
+  const { flights, armedFrom } = readFlights(log)
+  const missing = findMissing(log, flight)
+  const attitude = steadyAttitude(flight.attitude, start, end)
+  const boxes = seriesOf(log.slow, 'flightModeFlags2')
+
+  // The modes are in the slow records, and the states of the navigation that they need are not.
+  const moments = [...log.slow.times, ...changesOf(seriesOf(log.main, 'navState'))].toSorted(
+    (a, b) => a - b,
+  )
+
+  const waypoints = moments
+    .map((time) => ({ time, states: flight.statesAt(time) }))
+    .map(({ time, states }) => ({
+      time,
+      number: isInMission(states.navigation) ? states.waypoint : 0,
+    }))
+    .filter(({ number }, i, all) => number > 0 && number !== all[i - 1]?.number)
+
+  const changes = moments.map((time) => ({ time, name: modeName(flight.statesAt(time)).trim() }))
+
+  return {
+    firmware: 'inav',
+    layout: null,
+    start,
+    end,
+    clockRate: 1,
+    flights,
+    modes: modeSpans(changes, MODE_KINDS, start, end),
+    waypoints,
+    armedFrom,
+    rollAt: flight.attitude.rollAt,
+    gyro: readGyro(log),
+    missing,
+    createScene: (options) =>
+      createLogScene({ ...options, readingsAt: flight.readingsAt, missing, start, attitude }),
+    followScreens: () => (time) => {
+      const flags = valueAt(boxes, time, 0)
+
+      return LAYOUT_SWITCHES.find(({ bit }) => hasBit(flags, bit))?.layout ?? 0
+    },
+  }
+}
+
+/** The times when a value changes. */
+const changesOf = ({ times, values }: ReturnType<typeof seriesOf>) =>
+  times.filter((_, i) => values[i] !== values[i - 1])

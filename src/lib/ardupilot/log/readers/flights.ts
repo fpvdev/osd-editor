@@ -1,16 +1,9 @@
+import { findFlights } from '../../../log/flights'
+import { joinSeries, seriesOf, type Series } from '../../../log/series'
 import type { LogSource } from '../logSource'
 import { stateOf, switchSeries } from '../messages'
-import { indexAt, joinSeries, seriesOf, valueAt, type Series } from '../series'
 
 const EVENT = { armed: 10, disarmed: 11, landed: 18, notLanded: 28 }
-
-/** Moments that can be recognized in a video. */
-export interface Flight {
-  armed: number
-  takeoff: number | null
-  /** The end of the log when the motors did not stop before it. */
-  disarmed: number
-}
 
 /** Several records tell about arming, and each of them can be missing. */
 function armedSeries({ table }: LogSource): Series {
@@ -75,35 +68,12 @@ function secondsInAir({ times, values }: Series, time: number) {
   return total + (takeoff === null ? 0 : Math.floor(time - takeoff))
 }
 
-/** The moments when a switch is turned. */
-const turns = ({ times, values }: Series, state: number) =>
-  times.filter((_, i) => values[i] === state && (values[i - 1] ?? 0) !== state)
-
-function findFlights(armed: Series, flying: Series, end: number): Flight[] {
-  const stops = turns(armed, 0)
-  const takeoffs = turns(flying, 1)
-
-  return turns(armed, 1).map((start) => {
-    const disarmed = stops.find((stop) => stop > start) ?? end
-    const takeoff = takeoffs.find((time) => time >= start && time < disarmed) ?? null
-
-    return { armed: start, takeoff, disarmed }
-  })
-}
-
-const lengthOf = ({ armed, disarmed }: Flight) => disarmed - armed
-
 /** When the aircraft was armed and in the air. */
 export function readFlights(log: LogSource) {
-  const armed = armedSeries(log)
   const flying = flyingSeries(log)
-  const flights = findFlights(armed, flying, log.end)
-  const [longest] = flights.toSorted((a, b) => lengthOf(b) - lengthOf(a))
 
   return {
-    flights,
-    armedFrom: longest?.armed ?? log.start,
-    isArmedAt: (time: number) => indexAt(armed.times, time) >= 0 && valueAt(armed, time, 0) > 0,
+    ...findFlights(armedSeries(log), flying, log.start, log.end),
     flightTimeAt: (time: number) => secondsInAir(flying, time),
   }
 }

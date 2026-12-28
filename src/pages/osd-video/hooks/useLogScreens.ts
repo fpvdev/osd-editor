@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import type { FlightLog } from '@/lib/ardupilot/log/flightLog'
-import { createLogScene } from '@/lib/ardupilot/log/scene'
-import { followScreens } from '@/lib/ardupilot/log/screens'
+import type { FlightLog } from '@/lib/log/flightLog'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import type { OsdModel } from '@/lib/osd/model'
 import type { Values } from '@/lib/values'
@@ -15,6 +13,8 @@ const AS_IN_FLIGHT = 'flight'
 interface LogScreensOptions {
   flight: FlightLog
   model: OsdModel
+  /** The text of the opened layout. */
+  source: string
   values: Values
   goggles: string
   options: OsdOptions
@@ -22,11 +22,11 @@ interface LogScreensOptions {
 
 /** Which screen of the OSD is shown, and how it is drawn from the log. */
 export function useLogScreens(props: LogScreensOptions) {
-  const { flight, model, values, goggles, options } = props
+  const { flight, model, source, values, goggles, options } = props
   const { isSmooth, altitudeLimit } = options
   const [chosen, setChosen] = useState(AS_IN_FLIGHT)
   const isFollowing = chosen === AS_IN_FLIGHT
-  const screenInFlight = useMemo(() => followScreens(flight, values), [flight, values])
+  const screenInFlight = useMemo(() => flight.followScreens(values), [flight, values])
 
   const screenAt = useCallback(
     (time: number) => (isFollowing ? screenInFlight(time) : Number(chosen)),
@@ -40,11 +40,11 @@ export function useLogScreens(props: LogScreensOptions) {
   )
 
   const createScreen = useCallback(
-    (screen: number, params: Values): OsdScreen => {
+    (screen: number, shown: Values): OsdScreen => {
       const display = supportedDisplay(screen) ?? FALLBACK_DISPLAY
-      const scene = createLogScene({
-        log: flight,
-        params,
+      const scene = flight.createScene({
+        source,
+        values: shown,
         screen,
         display,
         isSmooth,
@@ -53,7 +53,7 @@ export function useLogScreens(props: LogScreensOptions) {
 
       return { display, scene }
     },
-    [supportedDisplay, flight, isSmooth, altitudeLimit],
+    [supportedDisplay, flight, source, isSmooth, altitudeLimit],
   )
 
   const enabled = model.screens.filter(({ id }) => model.isScreenOn(values, id))

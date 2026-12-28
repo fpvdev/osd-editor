@@ -1,4 +1,4 @@
-import type { ModeSpan } from '../ardupilot/log/modes'
+import type { ModeSpan } from '../log/modes'
 
 import { startOf, type Clip } from './clips'
 

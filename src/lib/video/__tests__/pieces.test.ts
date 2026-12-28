@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Clip } from '../clips'
-import { alignPiece, cutClips, framesIn, type Piece } from '../pieces'
+import { alignPiece, cutClips, framesIn, momentsOf, placePieces, type Piece } from '../pieces'
 import type { Video } from '../readVideo'
 
 const FRAME = 1001
@@ -53,5 +53,20 @@ describe('alignPiece', () => {
     const { from, to } = alignPiece({ video, frameStep: 2, from: 0, to: 1 } as Piece)
 
     expect(framesIn(video.video, { from, to })).toHaveLength(10)
+  })
+})
+
+describe('momentsOf', () => {
+  it('goes on evenly where two files meet', () => {
+    const video = createVideo(100)
+    const piece = { video, frameStep: 1, from: 0.5, to: video.duration } as Piece
+    const { placed, duration } = placePieces([piece, piece])
+
+    const written = placed.flatMap((item) =>
+      momentsOf(item, 60).map((time) => item.start + time - item.from),
+    )
+
+    expect(written).toHaveLength(Math.ceil(duration * 60))
+    written.forEach((time, i) => expect(time).toBeCloseTo(i / 60))
   })
 })

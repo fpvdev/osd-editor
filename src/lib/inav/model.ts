@@ -15,8 +15,9 @@ import {
   unpackPosition,
   valueText,
 } from './file'
-import { readTexts, settingsOf } from './fileSettings'
+import { readTexts, settingsOf, type FileTexts } from './fileSettings'
 import analogFont from './fonts/default.bin?url'
+import { isMetric } from './format'
 import { displayOf, GOGGLES_OPTIONS } from './goggles'
 import { ELEMENT_GROUPS, ELEMENT_LABELS } from './labels'
 import { osdSettings } from './osdSettings'
@@ -85,13 +86,15 @@ const COMMAND_LINE = commandLineModel({
   isUnused,
 })
 
+/** What a layout of the source has on, with the settings of the OSD. */
+export const layoutReader = (texts: FileTexts) => (values: Values, layout: number) => ({
+  elements: layoutOf(values, layout),
+  settings: settingsOf(values, texts),
+})
+
 export function createModel(source: string): OsdModel {
   const texts = readTexts(source)
-
-  const toLayout = (values: Values, layout: number) => ({
-    elements: layoutOf(values, layout),
-    settings: settingsOf(values, texts),
-  })
+  const toLayout = layoutReader(texts)
 
   return {
     ...COMMAND_LINE,
@@ -121,6 +124,7 @@ export function createModel(source: string): OsdModel {
       createScene(toLayout(values, layout), sceneId, display, texts.readings),
     goggles: GOGGLES_OPTIONS,
     displayOf: (goggles, _, __, camera) => displayOf(goggles, camera),
+    isInFeet: (values) => !isMetric(settingsOf(values, texts).units),
     symbolSet: (values) =>
       settingsOf(values, texts).symbols === 'betaflight' ? 'betaflight' : 'inav',
     settings: osdSettings,

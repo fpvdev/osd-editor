@@ -1,5 +1,6 @@
+import { seriesOf, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
-import { instanceOf, seriesOf, valueAt } from '../series'
+import { instanceOf } from '../tables'
 
 const PERCENT_UNKNOWN = 255
 const FLAP_FUNCTIONS = [2, 3]

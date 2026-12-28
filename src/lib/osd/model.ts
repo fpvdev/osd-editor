@@ -139,6 +139,8 @@ export interface OsdModel {
   gridOf: (values: Values, screen: number) => Grid | null
   /** The firmware whose font the goggles need. */
   symbolSet: (values: Values) => Firmware
+  /** Whether the altitude is in feet and not in meters. */
+  isInFeet: (values: Values) => boolean
   analogFonts: AnalogFonts
   settings: (values: Values, isAnalog: boolean) => OsdSettings
   screenSettings: (values: Values, screen: number, isAnalog: boolean) => OsdSettings

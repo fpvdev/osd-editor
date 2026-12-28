@@ -1,6 +1,7 @@
+import { modeSpans } from '../../../log/modes'
+import { filterTable, seriesOf, smoothAt, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
-import { MANUAL, modeName, modeSpans } from '../modes'
-import { filterTable, seriesOf, smoothAt, valueAt } from '../series'
+import { MANUAL, MODE_KINDS, modeName } from '../modes'
 
 const LAST_NAVIGATION_COMMAND = 95
 /** 32000 centidegrees do not fit into the logged number and become negative. */
@@ -39,5 +40,14 @@ export function readNavigation({ table, vehicle, isPlane, start, end }: LogSourc
     }
   }
 
-  return { navigationAt, modes: modeSpans(vehicle, mode, start, end) }
+  const changes = mode.times.map((changed, i) => ({
+    name: modeName(vehicle, mode.values[i]).trim(),
+    time: changed,
+  }))
+
+  return {
+    navigationAt,
+    modes: modeSpans(changes, MODE_KINDS, start, end),
+    waypoints: waypoint.times.map((time, i) => ({ number: waypoint.values[i], time })),
+  }
 }

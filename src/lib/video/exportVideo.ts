@@ -2,7 +2,7 @@ import { createTask, decodeFrames, MAX_WAITING, MICROSECONDS } from './decode'
 import type { EncoderFormat } from './encoder'
 import type { SaveJob } from './output'
 import { placePieces, type Piece, type PlacedPiece } from './pieces'
-import { readData } from './readVideo'
+import { readData, type SoundSample } from './readVideo'
 import { VideoWriter } from './writeVideo'
 
 const KEY_FRAME_SECONDS = 2
@@ -14,6 +14,32 @@ interface ExportOptions extends SaveJob {
   format: EncoderFormat
 }
 
+/** Leaves what is between two ticks. Only a block of uncompressed sound can be divided. */
+function cutSound(sample: SoundSample, from: number, to: number): SoundSample[] {
+  const { offset, size, time, count } = sample
+
+  if (count === 1) {
+    return time >= from && time < to ? [sample] : []
+  }
+
+  const first = Math.max(0, Math.ceil(from - time))
+  const kept = Math.min(count, Math.ceil(to - time)) - first
+  const step = size / count
+
+  return kept > 0
+    ? [
+        {
+          ...sample,
+          offset: offset + first * step,
+          size: kept * step,
+          time: time + first,
+          duration: kept,
+          count: kept,
+        },
+      ]
+    : []
+}
+
 /** Copies the sound with the times of the saved video. */
 async function* readSounds(pieces: PlacedPiece[]) {
   for (const { video, from, to, start } of pieces) {
@@ -22,16 +48,15 @@ async function* readSounds(pieces: PlacedPiece[]) {
     }
 
     const { samples, timescale } = video.audio
-
-    const needed = samples.filter(({ time }) => time >= from * timescale && time < to * timescale)
+    const needed = samples.flatMap((sample) => cutSound(sample, from * timescale, to * timescale))
 
     for await (const { sample, data } of readData(video.file, needed, 0)) {
-      yield { data, time: sample.time / timescale - from + start }
+      yield { data, time: sample.time / timescale - from + start, count: sample.count }
     }
   }
 }
 
-type Sound = { data: Uint8Array; time: number }
+type Sound = { data: Uint8Array; time: number; count: number }
 
 export async function exportVideo({ pieces, format, output, onProgress, signal }: ExportOptions) {
   const { placed, duration } = placePieces(pieces)
@@ -68,7 +93,7 @@ export async function exportVideo({ pieces, format, output, onProgress, signal }
         return
       }
 
-      await writer.addAudio(sound.data, sound.time)
+      await writer.addAudio(sound.data, sound.time, sound.count)
       sound = null
     }
   }

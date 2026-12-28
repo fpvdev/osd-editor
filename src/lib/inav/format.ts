@@ -68,7 +68,7 @@ const FEET_PER_MILE = 5280
 const FEET_PER_NAUTICAL_MILE = 6076
 const METERS_PER_KILOMETER = 1000
 
-const isMetric = (units: Units) => units === 'metric' || units === 'metric-mph'
+export const isMetric = (units: Units) => units === 'metric' || units === 'metric-mph'
 
 export const toFeet = (value: number) => trunc(fround(value / fround(0.3048)))
 

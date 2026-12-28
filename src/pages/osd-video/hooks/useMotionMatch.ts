@@ -1,19 +1,26 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
-import type { FlightLog } from '@/lib/ardupilot/log/flightLog'
+import type { FlightLog } from '@/lib/log/flightLog'
 import { VideoError } from '@/lib/video/boxes'
 import type { Clip } from '@/lib/video/clips'
 import { logRate, recordingStartOf } from '@/lib/video/recording'
 import { matchVideo, type MatchSource } from '@/lib/video/sync/matchVideo'
 
+interface FoundRecording {
+  /** The time of the log when the first clip begins. */
+  recordingStart: number
+  /** By which part the clock of the log is faster than expected. */
+  drift: number
+  source: MatchSource
+}
+
 export type MatchState =
   | { status: 'idle' }
-  | { status: 'found'; recordingStart: number; source: MatchSource }
+  | ({ status: 'found' } & FoundRecording)
   | { status: 'comparing'; progress: number }
   | { status: 'failed'; reason: string }
 
-/** Gets the time of the log when the first clip begins. */
-type OnFound = (recordingStart: number) => void
+type OnFound = (found: FoundRecording) => void
 
 const NOT_FOUND = 'No clear match. It needs a clean video with turns.'
 
@@ -33,9 +40,10 @@ async function matchClips(
     })
 
     if (found !== null) {
-      const recordingStart = recordingStartOf(clip, flight.clockRate, found.start)
+      const { start, drift, source } = found
+      const clockRate = flight.clockRate * (1 + drift)
 
-      return { recordingStart, source: found.source }
+      return { recordingStart: recordingStartOf(clip, clockRate, start), drift, source }
     }
   }
 
@@ -74,7 +82,7 @@ export function useMotionMatch(clips: Clip[], flight: FlightLog, onFirstFound: O
         show({ status: 'failed', reason: NOT_FOUND })
       } else {
         show({ status: 'found', ...match })
-        onFound(match.recordingStart)
+        onFound(match)
       }
     } catch (cause) {
       const reason =

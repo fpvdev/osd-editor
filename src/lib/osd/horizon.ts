@@ -3,8 +3,8 @@ import type { GlyphSet } from '../font/types'
 import type { Cell, Display } from './display'
 import { cellSize, createStrip, type OsdContext } from './paint'
 
-const GLYPHS = 9
-const REACH = GLYPHS / 2
+/** Rows above and below the crosshair. */
+const REACH = 4.5
 
 /** A horizon that is not bound to the cells of the display. */
 export interface SmoothHorizon {
@@ -13,6 +13,8 @@ export interface SmoothHorizon {
   /** The cell of the crosshair. */
   x: number
   y: number
+  /** How many cells it is wide. */
+  width: number
   /** Radians. */
   roll: number
   /** How many rows the horizon is above the crosshair in level flight. */
@@ -30,7 +32,7 @@ export function createHorizonPainter(font: GlyphSet, display: Display) {
 
   /** Returns the area that the horizon stays in. */
   return (context: OsdContext, horizon: SmoothHorizon, cells: Map<number, Cell>) => {
-    const { glyph, x, y, roll, offset } = horizon
+    const { glyph, x, y, width, roll, offset } = horizon
 
     if (!font.glyphs[glyph]) {
       return null
@@ -45,10 +47,10 @@ export function createHorizonPainter(font: GlyphSet, display: Display) {
     const centerY = (y + 0.5) * cellHeight
 
     const area = {
-      left: centerX - REACH * cellWidth,
+      left: centerX - (width / 2) * cellWidth,
       top: centerY - REACH * cellHeight,
-      width: GLYPHS * cellWidth,
-      height: GLYPHS * cellHeight,
+      width: width * cellWidth,
+      height: 2 * REACH * cellHeight,
     }
 
     const isCovered = (along: number) => {
@@ -71,8 +73,8 @@ export function createHorizonPainter(font: GlyphSet, display: Display) {
     context.rotate(-roll)
     context.translate(0, -offset * cellHeight)
 
-    for (let i = 0; i < GLYPHS; i++) {
-      const left = (i - REACH) * cellWidth
+    for (let i = 0; i < width; i++) {
+      const left = (i - width / 2) * cellWidth
 
       if (!isCovered(left + cellWidth / 2)) {
         context.drawImage(image, left, -cellHeight / 2, cellWidth, cellHeight)

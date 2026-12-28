@@ -1,7 +1,7 @@
+import { valueAt, type Series } from '../../log/series'
 import { param, SCREENS, type Params } from '../params'
 
-import type { FlightLog } from './flightLog'
-import { valueAt, type Series } from './series'
+import type { ArdupilotLog } from './flightLog'
 
 const STEP = 0.1
 const TOGGLE_CHANGE = 200
@@ -10,7 +10,7 @@ const DEFAULT_TRIM = 1500
 const METHOD = { range: 1, auto: 2 }
 
 /** Finds which screen the pilot saw, as update_current_screen() of AP_OSD.cpp chooses it. */
-export function followScreens(log: FlightLog, params: Params) {
+export function followScreens(log: ArdupilotLog, params: Params) {
   const enabled = SCREENS.filter((id) => param(params, `OSD${id}_ENABLE`) !== 0)
   const channel = param(params, 'OSD_CHAN')
   const method = param(params, 'OSD_SW_METHOD')

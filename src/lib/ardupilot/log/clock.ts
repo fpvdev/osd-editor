@@ -1,6 +1,5 @@
+import type { LogTable } from '../../log/series'
 import { GPS_STATUS } from '../sensors'
-
-import type { LogTable } from './dataflash'
 
 export const WEEK = 7 * 24 * 3600
 /** Seconds. The time of the GPS comes with a delay that is too uneven for less. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { letters } from '../boxes'
 import { joinClips } from '../clips'
 import { readData, readVideo, type Video } from '../readVideo'
 import { VideoWriter } from '../writeVideo'
@@ -59,6 +60,32 @@ describe('VideoWriter', () => {
     expect(frames.map(([first]) => first)).toEqual([0, 1, 2, 3])
     expect(duration).toBeCloseTo(4 / RATE)
     expect(audio).toBeNull()
+  })
+
+  it('keeps uncompressed sound in blocks', async () => {
+    const { output, file } = createFile()
+    // A box with nothing but its name, as the sound is copied without a look at it.
+    const description = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 8, ...letters('sowt')])
+
+    const writer = new VideoWriter(
+      output,
+      { width: 1920, height: 1080, timescale: 1000, sample: 'avc1', settings: 'avcC' },
+      { timescale: 100, description },
+    )
+
+    await writer.start()
+    writer.setVideoSettings(AVC_SETTINGS)
+    await writer.addVideo(new Uint8Array([1]), 0, true)
+    await writer.addAudio(new Uint8Array(12), 0, 3)
+    await writer.addAudio(new Uint8Array(8), 0.03, 2)
+    await writer.finish(0.05)
+
+    const { audio } = await readVideo(file())
+
+    expect(audio?.samples).toMatchObject([
+      { size: 12, time: 0, count: 3 },
+      { size: 8, time: 3, count: 2 },
+    ])
   })
 })
 

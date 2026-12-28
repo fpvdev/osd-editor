@@ -1,0 +1,37 @@
+import type { Firmware } from '../symbols'
+import type { Values } from '../values'
+
+import type { Flight } from './flights'
+import type { ModeSpan } from './modes'
+import type { LogScene, SceneOptions } from './scene'
+
+/** When the aircraft began to fly to a waypoint. */
+export interface WaypointStart {
+  number: number
+  time: number
+}
+
+/** A log of any firmware. The times are in seconds since the flight controller started. */
+export interface FlightLog {
+  firmware: Firmware
+  /** The layout of the OSD, as a file would have it. Null when the log does not have it. */
+  layout: string | null
+  start: number
+  end: number
+  /** How many seconds of the log are in a real one. */
+  clockRate: number
+  flights: Flight[]
+  modes: ModeSpan[]
+  waypoints: WaypointStart[]
+  /** When the longest time with the motors armed began. Cameras start to record then. */
+  armedFrom: number
+  /** Radians. */
+  rollAt: (time: number) => number
+  /** How fast the aircraft turns to the right, in radians per second. Null when it is not known. */
+  gyro: { rollAt: (time: number) => number; yawAt: (time: number) => number } | null
+  /** Elements that are not shown, because the log does not have their values. */
+  missing: ReadonlySet<string>
+  createScene: (options: SceneOptions) => LogScene
+  /** Finds which screen the pilot saw at a time. */
+  followScreens: (values: Values) => (time: number) => number
+}

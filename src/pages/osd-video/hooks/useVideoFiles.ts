@@ -1,20 +1,21 @@
 import { useState } from 'react'
 
-import { readLog, type FlightLog } from '@/lib/ardupilot/log/flightLog'
+import type { FlightLog } from '@/lib/log/flightLog'
+import { readLog } from '@/lib/log/readLog'
 import { ParamsError } from '@/lib/values'
 import { VideoError } from '@/lib/video/boxes'
 import { joinClips, type Clip } from '@/lib/video/clips'
 import { readVideo } from '@/lib/video/readVideo'
 
 export const VIDEO_FILES = '.mp4,.mov,.m4v'
-export const LOG_FILES = '.bin'
+export const LOG_FILES = '.bin,.bbl,.bfl,.txt,.log'
 
 export interface OpenedLog {
   name: string
   flight: FlightLog
 }
 
-const isLog = ({ name }: File) => /\.(bin|log)$/i.test(name)
+const isLog = ({ name }: File) => /\.(bin|bbl|bfl|txt|log)$/i.test(name)
 
 function describe(cause: unknown) {
   return cause instanceof VideoError || cause instanceof ParamsError

@@ -1,4 +1,4 @@
-/** Distances and bearings as Location.cpp of ArduPilot counts them. */
+/** Distances and bearings as Location.cpp of ArduPilot counts them. INAV and Betaflight differ little. */
 
 const METERS_PER_UNIT = 0.011131884502145034
 const RADIANS_PER_UNIT = Math.PI / 180 / 1e7

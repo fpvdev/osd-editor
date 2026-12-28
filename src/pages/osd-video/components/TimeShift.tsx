@@ -2,12 +2,11 @@ import { CheckIcon, WandSparklesIcon } from 'lucide-react'
 
 import { NumberField } from '@/components/NumberField'
 import { Button } from '@/components/ui/button'
-import type { Flight } from '@/lib/ardupilot/log/readers/flights'
 import type { MatchSource } from '@/lib/video/sync/matchVideo'
 
 import type { MatchState } from '../hooks/useMotionMatch'
 
-import { MomentSelect } from './MomentSelect'
+import { MomentSelect, type FlightMoments } from './MomentSelect'
 
 const EARLIER = [-1, -0.1]
 const LATER = [0.1, 1]
@@ -23,6 +22,8 @@ const formatShift = (shift: number) => {
   return Number(text) > 0 ? `+${text}` : text.replace(/^-(0\.0)$/, '$1')
 }
 
+const formatDrift = (drift: number) => `${Math.abs(drift * 100).toFixed(2)}%`
+
 function MatchStatus({ state }: { state: MatchState }) {
   if (state.status === 'comparing') {
     return `Comparing the turns in the video and in the log, ${Math.round(state.progress * 100)}%`
@@ -33,6 +34,7 @@ function MatchStatus({ state }: { state: MatchState }) {
       <span className="flex items-center gap-1.5 text-primary">
         <CheckIcon className="size-4 shrink-0" />
         {MATCHED[state.source]}
+        {state.drift !== 0 && `, clock drift of ${formatDrift(state.drift)} corrected`}
       </span>
     )
   }
@@ -45,7 +47,7 @@ function MatchStatus({ state }: { state: MatchState }) {
 }
 
 interface TimeShiftProps {
-  flights: Flight[]
+  log: FlightMoments
   /** By how many seconds the OSD is later than expected. */
   shift: number
   maxShift: number
@@ -59,7 +61,7 @@ interface TimeShiftProps {
 
 /** Matches the log with the video. */
 export function TimeShift(props: TimeShiftProps) {
-  const { flights, shift, maxShift, state } = props
+  const { log, shift, maxShift, state } = props
   const { onMatch, onCancel, onShift, onMoment } = props
   const isComparing = state.status === 'comparing'
 
@@ -108,13 +110,13 @@ export function TimeShift(props: TimeShiftProps) {
             max={maxShift}
             isInteger={false}
             format={formatShift}
-            className="h-7 w-16 text-center tabular-nums"
+            className="h-7 w-20 text-center tabular-nums"
             onChange={onShift}
           />
           {LATER.map(renderStep)}
           <span className="ml-1 text-muted-foreground">later</span>
         </div>
-        <MomentSelect flights={flights} onChoose={onMoment} />
+        <MomentSelect log={log} onChoose={onMoment} />
       </div>
     </section>
   )

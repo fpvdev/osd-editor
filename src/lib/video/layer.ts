@@ -1,5 +1,5 @@
-import { osdFrameAt, type LogScene } from '../ardupilot/log/scene'
 import type { GlyphSet } from '../font/types'
+import { osdFrameAt, type LogScene } from '../log/scene'
 import type { Cell, Display } from '../osd/display'
 import { createHorizonPainter } from '../osd/horizon'
 import { cellSize, createPainter, osdSize, type OsdContext } from '../osd/paint'

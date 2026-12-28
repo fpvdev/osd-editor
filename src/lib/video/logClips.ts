@@ -1,4 +1,4 @@
-import type { FlightLog } from '../ardupilot/log/flightLog'
+import type { FlightLog } from '../log/flightLog'
 import { PICTURE } from '../osd/display'
 import { formatTime } from '../time'
 

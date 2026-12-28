@@ -1,4 +1,4 @@
-import type { ModeKind } from '@/lib/ardupilot/log/modes'
+import type { ModeKind } from '@/lib/log/modes'
 
 /** Most of them are as in the tracks of flightlog2kml, which is made for INAV. */
 export const MODE_COLORS: Record<ModeKind, string> = {

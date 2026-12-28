@@ -67,6 +67,8 @@ export interface Readings {
   remaining: number
   /** Milliwatt hours. */
   consumedEnergy: number
+  /** Milliampere hours and milliwatt hours for a kilometer. */
+  efficiency: { charge: number; energy: number }
   percent: number
   milliohms: number
   /** Percent. */
@@ -82,8 +84,9 @@ export interface Readings {
   /** Milliwatts. */
   radioPower: number
   downlinkPower: number
-  /** Percent. */
+  /** Percent of the range of the motors, and what THROTTLE_POS shows. */
   throttle: number
+  shownThrottle: number
   isThrottleAutomatic: boolean
   escRpm: number
   /** Decidegrees. */

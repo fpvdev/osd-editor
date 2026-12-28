@@ -40,7 +40,7 @@ export function OsdOptions({ options }: { options: Options }) {
             Smooth movement
           </CheckField>
           <p className="text-xs text-pretty text-muted-foreground">
-            The horizon, compass, ladders and messages move without steps.
+            The horizon, the compass and other moving parts go without steps.
           </p>
         </div>
         <div className="space-y-1">

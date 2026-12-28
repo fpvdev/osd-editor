@@ -28,6 +28,12 @@ function batteryAt(voltage: number) {
   }
 }
 
+/** Hundredths of an ampere and a volt, centimeters per second. */
+export const efficiencyAt = (current: number, voltage: number, groundSpeed: number) => ({
+  charge: current / groundSpeed / 0.0036,
+  energy: Math.trunc((current * voltage) / 100) / groundSpeed / 0.0036,
+})
+
 function flightAt(time: number, settings: Settings): Readings {
   const t = simulate(time)
   const current = Math.round(t.current * 100)
@@ -75,6 +81,7 @@ function flightAt(time: number, settings: Settings): Readings {
     consumed: Math.round(t.drawn),
     remaining: Math.max(0, settings.batteryCapacity - Math.round(t.drawn)),
     consumedEnergy: Math.round(t.drawn * 14.8),
+    efficiency: efficiencyAt(current, voltage, groundSpeed),
     milliohms: 18,
     rssi: Math.round(93 + 4 * t.wave(7)),
     rssiDbm: Math.round(-67 + 6 * t.wave(7)),
@@ -88,6 +95,7 @@ function flightAt(time: number, settings: Settings): Readings {
     radioPower: 250,
     downlinkPower: 100,
     throttle: Math.round(t.throttle),
+    shownThrottle: Math.round(t.throttle),
     isThrottleAutomatic: true,
     escRpm: Math.round(8400 + t.throttle * 60),
     escTemperature: Math.round(480 + 40 * t.wave(20)),
@@ -195,6 +203,7 @@ const CHANGES: Record<SceneId, Partial<Readings>> = {
     consumed: 4,
     consumedEnergy: 60,
     throttle: 0,
+    shownThrottle: 0,
     isThrottleAutomatic: false,
     escRpm: 0,
     isArmed: false,
@@ -250,6 +259,7 @@ export const widestReadings = (settings: Settings): Readings => ({
   downlinkQuality: 100,
   radioPower: 1000,
   throttle: 100,
+  shownThrottle: 100,
   escRpm: 29999,
   escTemperature: 1000,
   imuTemperature: -100,

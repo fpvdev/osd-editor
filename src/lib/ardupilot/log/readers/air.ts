@@ -1,6 +1,7 @@
-import type { LogTable } from '../dataflash'
+import type { LogTable } from '../../../log/series'
+import { seriesOf, smoothAt, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
-import { instanceOf, seriesOf, smoothAt, valueAt } from '../series'
+import { instanceOf } from '../tables'
 
 function readSensor(table: LogTable) {
   const health = seriesOf(table, 'H')

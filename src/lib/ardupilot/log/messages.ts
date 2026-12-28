@@ -1,5 +1,5 @@
-import type { LogTable } from './dataflash'
-import { filterTable, type Series } from './series'
+import type { LogTable } from '../../log/series'
+import { filterTable, type Series } from '../../log/series'
 
 const STARTUP_SECONDS = 10
 

@@ -4,6 +4,7 @@ import { useHistory } from '@/hooks/useHistory'
 import { mapHistory } from '@/lib/history'
 import type { ParamFile } from '@/lib/paramFiles'
 import { applyChanges, type Changes, type ValueFormat, type Values } from '@/lib/values'
+import type { Timing } from '@/lib/video/recording'
 
 import {
   isSameSettings,
@@ -16,8 +17,8 @@ import {
 interface VideoState {
   /** What is changed in the layout. */
   changes: Values
-  /** By how many seconds the OSD is later than expected. Null until it is chosen. */
-  shift: number | null
+  /** Null until it is chosen. */
+  timing: Timing | null
   settings: Settings
 }
 
@@ -28,10 +29,10 @@ export function useVideoEdits(layout: ParamFile, format: ValueFormat) {
   const { history, change, step, canUndo, canRedo } = useHistory<VideoState>(() => {
     const settings = readSettings()
 
-    return mapHistory(layout.history, (changes) => ({ changes, shift: null, settings }))
+    return mapHistory(layout.history, (changes) => ({ changes, timing: null, settings }))
   })
 
-  const { changes, shift, settings } = history.present
+  const { changes, timing, settings } = history.present
   const base = useMemo(() => format.parse(source), [format, source])
   const params: Values = useMemo(() => new Map([...base, ...changes]), [base, changes])
 
@@ -46,9 +47,9 @@ export function useVideoEdits(layout: ParamFile, format: ValueFormat) {
     }
   }
 
-  const setShift = (next: number, mergeKey?: string) => {
-    if (next !== shift) {
-      change((present) => ({ ...present, shift: next }), mergeKey)
+  const setTiming = (next: Timing, mergeKey?: string) => {
+    if (next.shift !== timing?.shift || next.drift !== timing.drift) {
+      change((present) => ({ ...present, timing: next }), mergeKey)
     }
   }
 
@@ -63,5 +64,5 @@ export function useVideoEdits(layout: ParamFile, format: ValueFormat) {
 
   const videoSettings: VideoSettings = { settings, change: changeSettings }
 
-  return { params, changes, shift, videoSettings, apply, setShift, step, canUndo, canRedo }
+  return { params, changes, timing, videoSettings, apply, setTiming, step, canUndo, canRedo }
 }

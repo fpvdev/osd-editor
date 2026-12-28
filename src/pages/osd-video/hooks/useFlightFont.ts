@@ -13,10 +13,13 @@ export function useFlightFont(model: OsdModel, params: Values, isAnalog: boolean
   const viewFont = useViewFont(symbols, model.firmware)
   const fontSymbols = viewFont.firmware ?? symbols
 
-  // The font can be for other symbols than those that were sent in the flight.
+  // ArduPilot can send other symbols than it did in the flight.
   const values: Values = useMemo(
-    () => new Map([...params, ...changeSymbols(params, fontSymbols)]),
-    [params, fontSymbols],
+    () =>
+      model.firmware === 'ardupilot'
+        ? new Map([...params, ...changeSymbols(params, fontSymbols)])
+        : params,
+    [model.firmware, params, fontSymbols],
   )
 
   const analogFont = useAnalogFont(analogFonts.selected(values), analogFonts.load, model.firmware)

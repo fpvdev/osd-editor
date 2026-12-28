@@ -10,7 +10,7 @@ import type { Clip } from '@/lib/video/clips'
 
 import { LOG_FILES, VIDEO_FILES, type VideoFiles } from '../hooks/useVideoFiles'
 
-const LOG_HINT = 'BIN from the flight controller'
+const LOG_HINT = 'BIN of ArduPilot, or blackbox of INAV or Betaflight'
 const VIDEO_HINT = 'MP4 or MOV, all parts at once'
 
 function describeClips(clips: Clip[]) {
@@ -41,7 +41,8 @@ export function VideoStart({ section, files }: VideoStartProps) {
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">Put the OSD over your video</h1>
           <p className="text-pretty text-muted-foreground">
-            Open the log and the video of the same flight. The files stay on your computer.
+            Choose the log and the video of the same flight, or drop them anywhere on the page. The
+            files stay on your computer.
           </p>
         </div>
         {error && (
@@ -58,7 +59,7 @@ export function VideoStart({ section, files }: VideoStartProps) {
             chosen={log?.name}
             hint={log ? formatTime(log.flight.end - log.flight.start) : LOG_HINT}
           >
-            ArduPilot log
+            Flight log
           </FileDrop>
           <FileDrop
             {...drop}

@@ -132,11 +132,13 @@ const flightTime = ({ flightTime: seconds, isArmed }: Readings, { timeAlarm }: S
   )
 
 const throttle = (isScaled: boolean) => (r: Readings) => {
+  const value = isScaled ? r.throttle : r.shownThrottle
+
   if (!r.isArmed) {
     return `${symbol('THR')}DARM`
   }
 
-  if ((isScaled || r.isThrottleAutomatic) && r.throttle <= 0) {
+  if ((isScaled || r.isThrottleAutomatic) && value <= 0) {
     return `${symbol('THR')}IDLE`
   }
 
@@ -144,7 +146,7 @@ const throttle = (isScaled: boolean) => (r: Readings) => {
     ? symbol('AUTO_THR0') + symbol('AUTO_THR1')
     : ` ${symbol('THR')}`
 
-  return icon + spaces(r.throttle, 3)
+  return icon + spaces(value, 3)
 }
 
 const GAUGE_CELLS = [80, 60, 40, 20, 0]
@@ -203,7 +205,7 @@ function chargePerDistance(r: Readings, settings: Settings) {
   const { meters, unit } = PER_DISTANCE[settings.units]
   const length = hasPlainDigits(settings) ? 4 : 3
   const icons = symbol(`MAH_${unit}_0`) + symbol(`MAH_${unit}_1`)
-  const value = trunc(r.current / r.groundSpeed / 0.0036)
+  const value = trunc(r.efficiency.charge)
 
   if (!r.hasFix || r.groundSpeed <= MIN_EFFICIENT_SPEED || value <= 0) {
     return '-'.repeat(length) + icons
@@ -220,7 +222,7 @@ function chargePerDistance(r: Readings, settings: Settings) {
 
 function energyPerDistance(r: Readings, settings: Settings) {
   const { meters, unit } = PER_DISTANCE[settings.units]
-  const value = trunc(trunc((r.current * r.voltage) / 100) / r.groundSpeed / 0.0036)
+  const value = trunc(r.efficiency.energy)
 
   if (!r.hasFix || r.groundSpeed <= MIN_EFFICIENT_SPEED || value <= 0) {
     return DASHES + symbol(`WH_${unit}`)

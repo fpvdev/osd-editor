@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
 import { Slider } from '@/components/ui/slider'
-import type { ModeSpan } from '@/lib/ardupilot/log/modes'
+import type { ModeSpan } from '@/lib/log/modes'
 import { percentOf } from '@/lib/numbers'
 import { formatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'

@@ -1,12 +1,13 @@
+import type { LogTable } from '../../log/series'
 import { shorten } from '../../mavlink/paramFile'
 import { ParamsError } from '../../values'
 import { checkScreens } from '../file'
 import type { Params } from '../params'
 
-import { readTables, type LogTable } from './dataflash'
+import { readTables } from './dataflash'
 import { firmwareText } from './messages'
 import { vehicleOf, type Vehicle } from './modes'
-import { instanceOf, tableOf } from './series'
+import { instanceOf, tableOf } from './tables'
 
 const MESSAGES = [
   'ARM',
@@ -69,7 +70,9 @@ export function readSource(buffer: ArrayBuffer): LogSource {
   const table = (name: MessageName) => tableOf(tables, name)
 
   if (table('PARM').times.length === 0) {
-    throw new ParamsError('This is not a log of ArduPilot. Choose a .bin file from its SD card.')
+    throw new ParamsError(
+      'This is not a flight log. Choose a .bin file of ArduPilot, or a blackbox file of INAV or Betaflight.',
+    )
   }
 
   if (table('ATT').times.length === 0) {

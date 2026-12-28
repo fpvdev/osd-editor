@@ -1,5 +1,7 @@
-import { placeGlyphs, writtenGlyphs, type Cell, type Display } from '../../osd/display'
-import type { SmoothHorizon } from '../../osd/horizon'
+import { createCells } from '../../log/cells'
+import { COMPASS_MIDDLE, COMPASS_TURN, createCompass, FADE } from '../../log/compass'
+import { FRAMES_PER_SECOND, osdFrameAt, type LogScene, type SceneOptions } from '../../log/scene'
+import { writtenGlyphs } from '../../osd/display'
 import type { Ribbon } from '../../osd/ribbon'
 import {
   createMemory,
@@ -12,34 +14,24 @@ import {
   messageScroll,
   messageText,
 } from '../draw'
-import { elementOf, type Params } from '../params'
+import { elementOf } from '../params'
 import type { Sensors } from '../sensors'
 
-import type { FlightLog } from './flightLog'
-
-/** The OSD is drawn this often. */
-const FRAMES_PER_SECOND = 10
+import type { ArdupilotLog } from './flightLog'
 
 const BLINK_PERIOD = 1
-/** After so many frames the averages do not depend on where the drawing began. */
-const WARM_UP_FRAMES = 20
 
 const HORIZON = 'HORIZON'
 const COMPASS = 'COMPASS'
 const MESSAGE = 'MESSAGE'
 const LADDERS = 'SIDEBARS'
-/** How many glyphs the compass has for a turn and shows, and which one is in the middle. */
-const COMPASS_TURN = 16
-const COMPASS_WIDTH = 9
-const COMPASS_MIDDLE = 4
+const HORIZON_WIDTH = 9
 
 /** The rows between two long ticks of a ladder. */
 const LADDER_INTERVAL = 3
 /** Here a long tick is on the upper edge of the first row, so that the glyphs make one picture. */
 const LADDER_SEAM = 0.86
 
-/** Moving glyphs appear and disappear over so many cells. */
-const FADE = 1.5
 /** The cells are higher than wide. */
 const LADDER_FADE = 1
 /** The arrows are lower than their cells, so the ticks can come closer to them. */
@@ -48,25 +40,8 @@ const ARROW_FADE = 0.35
 
 const TURN = 2 * Math.PI
 
-/** The number of the OSD frame at a time of the log. */
-export const osdFrameAt = (time: number) => Math.floor(time * FRAMES_PER_SECOND)
-
-export interface LogScene {
-  /** Frames in a row carry their averages on, as in ArduPilot. */
-  cellsAt: (frame: number) => Map<number, Cell>
-  /** Without them everything is in the cells, as in the goggles. */
-  horizonAt: ((time: number) => SmoothHorizon) | null
-  ribbonsAt: ((time: number) => Ribbon[]) | null
-}
-
-interface LogSceneOptions {
-  log: FlightLog
-  params: Params
-  screen: number
-  display: Display
-  isSmooth: boolean
-  /** This altitude and higher ones are not shown, in meters. */
-  altitudeLimit: number
+interface LogSceneOptions extends SceneOptions {
+  log: ArdupilotLog
 }
 
 /** The altitude ladder, the statistics and the altitude above terrain show it too. */
@@ -83,7 +58,7 @@ function hideAltitudes(sensors: Sensors, limit: number): Sensors {
 
 /** Returns the glyphs of an element in level flight. */
 function glyphsOf(id: string, options: LogSceneOptions, known: Partial<Sensors> = {}) {
-  const { log, params, screen, display } = options
+  const { log, values: params, screen, display } = options
   const level = { ...log.sensorsAt(log.start), roll: 0, pitch: 0, yaw: 0, ...known }
   const drawn = drawScreen(params, screen, level, createMemory(), false, display.video)
   const element = drawn.find((item) => item.id === id)
@@ -92,7 +67,7 @@ function glyphsOf(id: string, options: LogSceneOptions, known: Partial<Sensors> 
 }
 
 function createHorizon(options: LogSceneOptions): LogScene['horizonAt'] {
-  const { log, params, screen } = options
+  const { log, values: params, screen } = options
   const [glyph] = options.isSmooth ? glyphsOf(HORIZON, options) : []
 
   if (glyph === undefined) {
@@ -106,13 +81,14 @@ function createHorizon(options: LogSceneOptions): LogScene['horizonAt'] {
     glyph,
     x,
     y,
-    roll: log.steadyRollAt(time) * direction,
-    offset: horizonOffset(log.steadyPitchAt(time)),
+    width: HORIZON_WIDTH,
+    roll: log.steadyAttitude.rollAt(time) * direction,
+    offset: horizonOffset(log.steadyAttitude.pitchAt(time)),
   })
 }
 
-function createCompass(options: LogSceneOptions): ((time: number) => Ribbon) | null {
-  const { log, params, screen } = options
+function createSmoothCompass(options: LogSceneOptions) {
+  const { log, values: params, screen } = options
 
   if (!options.isSmooth || glyphsOf(COMPASS, options).length === 0) {
     return null
@@ -125,26 +101,12 @@ function createCompass(options: LogSceneOptions): ((time: number) => Ribbon) | n
     (_, i) => glyphsOf(COMPASS, options, { yaw: (i / COMPASS_TURN) * TURN })[COMPASS_MIDDLE],
   )
 
-  // Two turns in a row, so that every part of the compass can be cut out.
-  const glyphs = [...turn, ...turn]
-
-  return (time) => {
-    const turns = log.steadyYawAt(time) / TURN - COMPASS_MIDDLE / COMPASS_TURN
-
-    return {
-      glyphs,
-      x: x - COMPASS_MIDDLE,
-      y,
-      visible: COMPASS_WIDTH,
-      start: (turns - Math.floor(turns)) * COMPASS_TURN,
-      fades: [FADE, FADE],
-    }
-  }
+  return createCompass({ turn, x: x - COMPASS_MIDDLE, y, yawAt: log.steadyAttitude.yawAt })
 }
 
 /** Gives the ladders without their values, which change with the OSD frames. */
 function createLadders(options: LogSceneOptions) {
-  const { log, params, screen, altitudeLimit } = options
+  const { log, values: params, screen, altitudeLimit } = options
   const { height, middle, speed, altitude } = ladderSize(params)
 
   const rows = glyphsOf(LADDERS, options, {
@@ -195,7 +157,7 @@ function createLadders(options: LogSceneOptions) {
 
 /** Gives the message while it is too long for its place. The text changes with the OSD frames. */
 function createMessage(options: LogSceneOptions) {
-  const { log, params, screen, isSmooth } = options
+  const { log, values: params, screen, isSmooth } = options
   const { isEnabled, x, y } = elementOf(params, screen, MESSAGE)
   let shown = { text: '', glyphs: [] as number[] }
 
@@ -239,37 +201,32 @@ function createMessage(options: LogSceneOptions) {
 
 /** Draws the OSD of a flight. */
 export function createLogScene(options: LogSceneOptions): LogScene {
-  const { log, params, screen, display, isSmooth, altitudeLimit } = options
+  const { log, values: params, screen, display, isSmooth, altitudeLimit } = options
   const horizonAt = createHorizon(options)
-  const compassAt = createCompass(options)
+  const compassAt = createSmoothCompass(options)
   const laddersAt = createLadders(options)
   const messageAt = createMessage(options)
   const partlySmooth = [horizonAt && HORIZON, laddersAt && LADDERS]
-  let memory = createMemory()
-  let previous: number | null = null
 
-  const draw = (frame: number) => {
-    const time = frame / FRAMES_PER_SECOND
-    const isBlinkHidden = time % BLINK_PERIOD < BLINK_PERIOD / 2
-    const drawn = drawScreen(
-      params,
-      screen,
-      hideAltitudes(log.sensorsAt(time), altitudeLimit),
-      memory,
-      isBlinkHidden,
-      display.video,
-    )
+  const start = () => {
+    const memory = { ...createMemory(), maxBatteryVoltage: log.highestVoltage }
 
-    const isScrolling = messageAt(frame, time) !== null
+    return (frame: number) => {
+      const time = frame / FRAMES_PER_SECOND
+      const isBlinkHidden = time % BLINK_PERIOD < BLINK_PERIOD / 2
+      const sensors = hideAltitudes(log.sensorsAt(time), altitudeLimit)
+      const drawn = drawScreen(params, screen, sensors, memory, isBlinkHidden, display.video)
+      const isScrolling = messageAt(frame, time) !== null
 
-    previous = frame
-
-    return drawn
-      .filter(({ id }) => !(compassAt && id === COMPASS) && !(isScrolling && id === MESSAGE))
-      .map(({ id, writes }) => ({
-        id,
-        writes: partlySmooth.includes(id) ? writes.filter((write) => !isMovingPart(write)) : writes,
-      }))
+      return drawn
+        .filter(({ id }) => !(compassAt && id === COMPASS) && !(isScrolling && id === MESSAGE))
+        .map(({ id, writes }) => ({
+          id,
+          writes: partlySmooth.includes(id)
+            ? writes.filter((write) => !isMovingPart(write))
+            : writes,
+        }))
+    }
   }
 
   const ribbonsAt = (time: number) => {
@@ -282,16 +239,6 @@ export function createLogScene(options: LogSceneOptions): LogScene {
   return {
     horizonAt,
     ribbonsAt: isSmooth ? ribbonsAt : null,
-    cellsAt: (frame) => {
-      if (previous === null || frame !== previous + 1) {
-        memory = { ...createMemory(), maxBatteryVoltage: log.highestVoltage }
-
-        for (let i = WARM_UP_FRAMES; i > 0; i--) {
-          draw(frame - i)
-        }
-      }
-
-      return placeGlyphs(draw(frame), display)
-    },
+    cellsAt: createCells(start, display),
   }
 }

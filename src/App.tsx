@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { Redirect, Route, Router, Switch } from 'wouter'
 
 import { useHashRoute } from '@/hooks/useHashRoute'
+import { watchDrops } from '@/lib/droppedFiles'
 import { SECTIONS } from '@/lib/sections'
 import { FontEditorPage } from '@/pages/font-editor/FontEditorPage'
 import { OsdEditorPage } from '@/pages/osd-editor/OsdEditorPage'
@@ -12,6 +14,8 @@ import { StartPage } from '@/pages/start/StartPage'
 const hasSharedFont = () => new URLSearchParams(window.location.search).has('url')
 
 export default function App() {
+  useEffect(watchDrops, [])
+
   return (
     <Router hook={useHashRoute}>
       <Switch>

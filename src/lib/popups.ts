@@ -10,5 +10,9 @@ export const isDialogOpen = () => exists(DIALOGS)
 export const isPopupOpen = () => exists(POPUPS)
 export const isBehindDialog = () => exists(BLOCKING_DIALOGS)
 
+/** A dialog is over the element. */
+export const isCovered = (element: Element) =>
+  isBehindDialog() && element.closest(BLOCKING_DIALOGS) === null
+
 export const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement

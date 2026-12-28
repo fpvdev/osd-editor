@@ -1,6 +1,6 @@
+import { indexAt, seriesOf, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
 import { sentMessages } from '../messages'
-import { indexAt, seriesOf, valueAt } from '../series'
 
 /** The OSD gets no more letters of a message. */
 const MESSAGE_LENGTH = 50

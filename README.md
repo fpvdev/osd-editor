@@ -21,7 +21,7 @@ Free browser tools for FPV OSD with Betaflight, INAV and ArduPilot. Your files s
 
 ### OSD Video
 
-- Put the OSD from an ArduPilot `.bin` log over the clean video of the air unit
+- Put the OSD from an ArduPilot `.bin` log, or a blackbox log of INAV or Betaflight, over the clean video of the air unit
 - Match the log with the video automatically by the turns of the aircraft
 - Move, add and remove elements, use your own font and crop the video
 - Save an MP4, or only the OSD with a transparent background for a video editor

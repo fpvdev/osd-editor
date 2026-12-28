@@ -19,6 +19,8 @@ export interface LayoutScreen {
   values: Values
   screen: number
   display: Display
+  /** Elements that are never drawn, as there is no data for them. */
+  missing?: ReadonlySet<string>
 }
 
 export interface Measure {
@@ -92,12 +94,12 @@ function addDrawing(
 }
 
 /** Finds all cells that the enabled elements can take, whatever they show at the moment. */
-export function measureScreen({ model, values, screen, display }: LayoutScreen) {
+export function measureScreen({ model, values, screen, display, missing }: LayoutScreen) {
   const { background, fixed, elements, elementOf } = model
 
   const found = new Map(
     elements
-      .filter((id) => elementOf(values, screen, id).isEnabled)
+      .filter((id) => elementOf(values, screen, id).isEnabled && !missing?.has(id))
       .map((id) => [id, startMeasure()]),
   )
 

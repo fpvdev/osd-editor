@@ -1,5 +1,5 @@
 import { PlayButton } from '@/components/PlayButton'
-import type { ModeSpan } from '@/lib/ardupilot/log/modes'
+import type { ModeSpan } from '@/lib/log/modes'
 import { formatTime } from '@/lib/time'
 
 import type { ChosenTime } from '../hooks/useChosenTime'

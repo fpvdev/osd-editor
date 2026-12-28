@@ -6,12 +6,16 @@ import { CODEC_LABELS, codecLabel } from '@/lib/video/encoder'
 import type { VideoFrameLayout } from '@/lib/video/frame'
 import { canJoin, framerateOf, type Range } from '@/lib/video/pieces'
 import {
-  frameRatesOf,
-  MAX_OSD_SIDE,
+  bitrateForFrames,
+  describeFramerate,
   megabits,
   megabytes,
+  osdFrameRates,
+  osdSizes,
   qualitiesOf,
-  sizesOf,
+  suggestedOsdSize,
+  videoFrameRates,
+  videoSizes,
   type QualityId,
 } from '@/lib/video/saveOptions'
 
@@ -66,20 +70,27 @@ export function useSaveChoices(props: SaveChoicesOptions) {
       : { id: 'chosen', label: 'Chosen, set it on the timeline', isDisabled: true },
   ]
 
-  const sizes = sizesOf(track, layout, isVideo ? undefined : MAX_OSD_SIDE)
+  const sizes = isVideo ? videoSizes(track, layout) : osdSizes(track, layout, hasVideo)
   const [sizeId, setSizeId] = useState<string | null>(null)
-  const size = sizes.find(({ id }) => id === sizeId) ?? sizes[0]
+  const size =
+    sizes.find(({ id }) => id === sizeId) ?? (isVideo ? sizes[0] : suggestedOsdSize(sizes))
   const { width, height } = size
 
-  const frameRates = frameRatesOf(framerateOf(clip.video))
-  const [frameRateId, setFrameRateId] = useState(frameRates[0].id)
-  const { framerate, rate } = frameRates.find(({ id }) => id === frameRateId)!
+  const originalFramerate = framerateOf(clip.video)
+  const frameRates = isVideo
+    ? videoFrameRates(originalFramerate)
+    : osdFrameRates(hasVideo ? originalFramerate : null)
+  const [frameRateId, setFrameRateId] = useState<string | null>(null)
+  const frameRate = frameRates.find(({ id }) => id === frameRateId) ?? frameRates[0]
+  const framerate = frameRate.framerate ?? originalFramerate
 
   const fileSize = chosenClips.reduce((sum, { video }) => sum + video.file.size, 0)
   const originalBitrate = (fileSize * 8) / duration
   // Smaller pictures need more bytes for a pixel, so it does not go by their area.
   const scale = Math.min(1, Math.max(width / track.width, height / track.height))
-  const qualities = qualitiesOf(originalBitrate * scale * rate)
+  const qualities = qualitiesOf(
+    originalBitrate * scale * bitrateForFrames(framerate / originalFramerate),
+  )
   const [qualityId, setQualityId] = useState<QualityId>('same')
   const { bitrate } = qualities.find(({ id }) => id === qualityId)!
 
@@ -94,7 +105,7 @@ export function useSaveChoices(props: SaveChoicesOptions) {
     return { id: label, label: isDisabled ? `${label}, not for this size` : label, isDisabled }
   })
 
-  const picture = `${track.width} × ${track.height}, ${frameRates[0].label}`
+  const picture = `${track.width} × ${track.height}, ${describeFramerate(originalFramerate)}`
 
   return {
     content,
@@ -110,7 +121,7 @@ export function useSaveChoices(props: SaveChoicesOptions) {
     isSeparate: filesId === 'separate',
     range: isTrimmed ? chosenRange : { from: 0, to: duration },
     size,
-    framerate,
+    framerate: frameRate.framerate,
     bitrate,
     /** Null for the OSD and until the formats of the browser are known. */
     format: isVideo ? format : null,
@@ -118,7 +129,7 @@ export function useSaveChoices(props: SaveChoicesOptions) {
       size: { options: sizes, value: size.id, onChange: setSizeId },
       frameRate: frameRates.length > 1 && {
         options: frameRates,
-        value: frameRateId,
+        value: frameRate.id,
         onChange: setFrameRateId,
       },
       quality: isVideo && { options: qualities, value: qualityId, onChange: setQualityId },

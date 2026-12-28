@@ -11,6 +11,7 @@ import {
   ChevronUpIcon,
   EyeOffIcon,
   SearchIcon,
+  SearchXIcon,
   TriangleAlertIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -18,9 +19,11 @@ import { Fragment, useState } from 'react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { NumberField } from '@/components/NumberField'
+import { ViewToggle } from '@/components/ViewToggle'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
 import type { Measure } from '@/lib/osd/layout'
@@ -92,16 +95,43 @@ function problemOf({ isCut, overlaps }: Measure, labels: Record<string, string>)
   return problems.filter(Boolean).join('. ')
 }
 
+const NOT_IN_LOG = 'Not in the log, so it is not shown'
+
+function MissingIcon() {
+  const [isOpen, setIsOpen] = useState(false)
+
+  return (
+    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
+      <TooltipTrigger
+        aria-label={NOT_IN_LOG}
+        onClick={(event) => {
+          // Touch screens have no hover, and a click would close it.
+          event.preventDefault()
+          setIsOpen(true)
+        }}
+        className="shrink-0 cursor-default rounded-sm py-1 text-muted-foreground opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <SearchXIcon className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent side="left">{NOT_IN_LOG}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 interface ElementPanelProps {
   model: OsdModel
   screen: number
   elements: Elements
+  /** Elements that the log has no data for. */
+  missing?: ReadonlySet<string>
 }
 
-export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
+export function ElementPanel(props: ElementPanelProps) {
+  const { model, screen, elements, missing } = props
   const { labels, elementOf, nameOf } = model
   const { shownValues: values, shownMeasures: measures, selection } = elements
   const [query, setQuery] = useState('')
+  const [isMissingShown, setIsMissingShown] = useState(false)
   const search = query.trim().toLowerCase()
 
   const selected = model.elements.filter((id) => selection.has(id))
@@ -114,13 +144,16 @@ export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
   const looks = single && model.looks[selected[0]]
   const isMovable = selected.some((id) => !model.fixed.has(id))
 
+  const hasMissing = model.elements.some((id) => missing?.has(id))
+  const isMissingHidden = hasMissing && !isMissingShown
+
+  const isListed = (id: string) =>
+    model.elements.includes(id) &&
+    !(isMissingHidden && missing?.has(id)) &&
+    `${labels[id]} ${id}`.toLowerCase().includes(search)
+
   const groups = model.groups
-    .map(({ label, ids }) => ({
-      label,
-      ids: ids.filter(
-        (id) => model.elements.includes(id) && `${labels[id]} ${id}`.toLowerCase().includes(search),
-      ),
-    }))
+    .map(({ label, ids }) => ({ label, ids: ids.filter(isListed) }))
     .filter(({ ids }) => ids.length > 0)
 
   return (
@@ -228,21 +261,34 @@ export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
         )}
       </div>
 
-      <div className="relative shrink-0">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          aria-label="Search elements"
-          placeholder="Search elements"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="pl-8"
-        />
+      <div className="flex shrink-0 gap-2">
+        <div className="relative flex-1">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label="Search elements"
+            placeholder="Search elements"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="pl-8"
+          />
+        </div>
+        {hasMissing && (
+          <ViewToggle
+            label="Show elements that are not in the log"
+            isOn={isMissingShown}
+            onChange={setIsMissingShown}
+          >
+            <SearchXIcon />
+          </ViewToggle>
+        )}
       </div>
 
       <div className="-mx-1 @container min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
         {groups.length === 0 && (
-          <p className="text-muted-foreground">No elements match “{query.trim()}”.</p>
+          <p className="text-muted-foreground">
+            No elements {isMissingHidden && 'in the log '}match “{query.trim()}”.
+          </p>
         )}
         {groups.map(({ label, ids }) => (
           <section key={label}>
@@ -250,6 +296,7 @@ export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
             <ul className="@md:grid @md:grid-cols-2 @md:gap-x-4">
               {ids.map((id) => {
                 const { isEnabled } = elementOf(values, screen, id)
+                const isMissing = missing?.has(id)
                 const measure = measures.get(id)
                 const warning = measure && problemOf(measure, labels)
 
@@ -258,17 +305,20 @@ export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
                     key={id}
                     className={cn(
                       'flex items-center gap-2 rounded-md px-1.5',
-                      selection.has(id) ? 'bg-primary/15' : 'hover:bg-muted/50',
+                      selection.has(id) && 'bg-primary/15',
+                      !selection.has(id) && !isMissing && 'hover:bg-muted/50',
                     )}
                   >
                     <Checkbox
                       aria-label={`Show ${labels[id]}`}
                       checked={isEnabled}
+                      disabled={isMissing}
                       onCheckedChange={(checked) => elements.toggle([id], checked === true)}
                     />
                     <button
                       type="button"
                       title={nameOf(screen, id)}
+                      disabled={isMissing}
                       onClick={(event) => {
                         if (!isEnabled) {
                           return elements.toggle([id], true)
@@ -284,7 +334,7 @@ export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
                         elements.select(next)
                       }}
                       className={cn(
-                        'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                        'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50',
                         !isEnabled && 'text-muted-foreground',
                       )}
                     >
@@ -298,6 +348,7 @@ export function ElementPanel({ model, screen, elements }: ElementPanelProps) {
                         </span>
                       )}
                     </button>
+                    {isMissing && <MissingIcon />}
                   </li>
                 )
               })}

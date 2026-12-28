@@ -31,7 +31,10 @@ export function VideoEditor({ clips, log, onLeave }: VideoEditorProps) {
   const shownClips = isAll ? clips : [clip]
   const chosenTime = useChosenTime(shownClips, playback)
   const expectedStart = flight.armedFrom + RECORDING_DELAY
-  const match = useMotionMatch(clips, flight, (start) => layout.setShift(expectedStart - start))
+
+  const match = useMotionMatch(clips, flight, ({ recordingStart, drift }) =>
+    layout.setTiming({ shift: expectedStart - recordingStart, drift }),
+  )
 
   const parts = {
     label: 'Part of the recording',

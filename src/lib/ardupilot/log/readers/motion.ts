@@ -1,6 +1,7 @@
-import { bearing, distance } from '../location'
+import { bearing, distance } from '../../../log/location'
+import { filterTable, seriesOf, smoothAngleAt, smoothAt, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
-import { filterTable, instanceOf, seriesOf, smoothAngleAt, smoothAt, valueAt } from '../series'
+import { instanceOf } from '../tables'
 
 const RADIANS = Math.PI / 180
 

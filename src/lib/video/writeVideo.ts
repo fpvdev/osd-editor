@@ -13,6 +13,8 @@ interface WrittenSample {
   /** Ticks. */
   time: number
   isKey: boolean
+  /** Uncompressed sound is written in blocks of many samples, and each of them lasts one tick. */
+  count: number
 }
 
 interface VideoFormat {
@@ -39,17 +41,19 @@ const BT709 = u16(1, 1, 1)
 /** Bits of a pixel, with and without the transparency. */
 const DEPTH = { opaque: 24, transparent: 32 }
 
-/** Joins equal numbers that go in a row. */
-function pack(values: number[]) {
-  const rows: [count: number, value: number][] = []
+type Row = [count: number, value: number]
 
-  for (const value of values) {
+/** Joins equal numbers that go in a row. */
+function pack(values: Row[]) {
+  const rows: Row[] = []
+
+  for (const [count, value] of values) {
     const last = rows.at(-1)
 
     if (last?.[1] === value) {
-      last[0]++
+      last[0] += count
     } else {
-      rows.push([1, value])
+      rows.push([count, value])
     }
   }
 
@@ -67,13 +71,44 @@ const writeTable = (name: string, rows: number[][], version = 0) =>
 /** Writes when the samples are decoded and shown. They are given in the order of decoding. */
 function writeTimes(samples: WrittenSample[], end: number) {
   const decoded = samples.map(({ time }) => time).toSorted((a, b) => a - b)
-  const durations = decoded.map((time, i) => (decoded[i + 1] ?? end) - time)
+
+  const durations = samples.flatMap(({ count }, i): Row[] => {
+    const duration = (decoded[i + 1] ?? end) - decoded[i]
+
+    return count === 1
+      ? [[1, duration]]
+      : [
+          [count - 1, 1],
+          [1, Math.max(0, duration - count + 1)],
+        ]
+  })
+
   const delays = samples.map(({ time }, i) => time - decoded[i])
 
   return [
     writeTable('stts', pack(durations)),
-    ...(delays.some((delay) => delay !== 0) ? [writeTable('ctts', pack(delays), 1)] : []),
+    ...(delays.some((delay) => delay !== 0)
+      ? [writeTable('ctts', pack(delays.map((delay) => [1, delay])), 1)]
+      : []),
   ]
+}
+
+/** Every chunk has one block. A row is only needed for a block of another length. */
+const writeCounts = (samples: WrittenSample[]) =>
+  samples.flatMap(({ count }, i) => (count === samples[i - 1]?.count ? [] : [[i + 1, count, 1]]))
+
+function writeSizes(samples: WrittenSample[]) {
+  const total = samples.reduce((sum, { count }) => sum + count, 0)
+
+  // Samples that are in blocks have one size.
+  return total > samples.length
+    ? writeFullBox('stsz', {}, u32(samples[0].size / samples[0].count, total))
+    : writeFullBox(
+        'stsz',
+        {},
+        u32(0, total),
+        samples.flatMap(({ size }) => u32(size)),
+      )
 }
 
 function writeSampleTable(samples: WrittenSample[], description: Uint8Array, end: number) {
@@ -84,13 +119,8 @@ function writeSampleTable(samples: WrittenSample[], description: Uint8Array, end
     description,
     ...writeTimes(samples, end),
     ...(keys.length < samples.length ? [writeTable('stss', keys)] : []),
-    writeTable('stsc', [[1, 1, 1]]),
-    writeFullBox(
-      'stsz',
-      {},
-      u32(0, samples.length),
-      samples.flatMap(({ size }) => u32(size)),
-    ),
+    writeTable('stsc', writeCounts(samples)),
+    writeSizes(samples),
     writeFullBox(
       'co64',
       {},
@@ -227,13 +257,21 @@ export class VideoWriter {
     this.videoSamples.push({ ...previous, time: Math.round(time * this.video.timescale) })
   }
 
-  async addAudio(data: Uint8Array, time: number) {
-    this.audioSamples.push(this.describe(data, time * this.audio!.timescale, true))
+  async addAudio(data: Uint8Array, time: number, count: number) {
+    const block = this.describe(data, time * this.audio!.timescale, true)
+
+    this.audioSamples.push({ ...block, count })
     await this.write(data)
   }
 
   private describe({ length }: Uint8Array, time: number, isKey: boolean): WrittenSample {
-    return { offset: this.position, size: length, time: Math.max(0, Math.round(time)), isKey }
+    return {
+      offset: this.position,
+      size: length,
+      time: Math.max(0, Math.round(time)),
+      isKey,
+      count: 1,
+    }
   }
 
   /** The tables tell the length of the last frame by the end of the video. */
@@ -255,13 +293,15 @@ export class VideoWriter {
       }),
     ]
 
-    if (audio && this.audioSamples.length > 0) {
+    const lastSound = this.audioSamples.at(-1)
+
+    if (audio && lastSound) {
       tracks.push(
         writeTrack({
           id: 2,
           samples: this.audioSamples,
           timescale: audio.timescale,
-          end: Math.max(Math.round(duration * audio.timescale), this.audioSamples.at(-1)!.time + 1),
+          end: Math.max(Math.round(duration * audio.timescale), lastSound.time + lastSound.count),
           kind: 'soun',
           width: 0,
           height: 0,

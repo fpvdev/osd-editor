@@ -1,5 +1,5 @@
+import { filterTable, indexAt, seriesOf, smoothAt, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
-import { filterTable, indexAt, seriesOf, smoothAt, valueAt } from '../series'
 
 const FACING_DOWN = 25
 const RANGE_IS_GOOD = 4

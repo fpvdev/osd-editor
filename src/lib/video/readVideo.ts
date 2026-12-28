@@ -4,6 +4,8 @@ import { CODECS } from './codecs'
 /** Seconds from 1904, where MP4 files count from, to 1970. */
 const EPOCH = 2082844800
 const SAMPLE_ENTRY = 78
+/** How many samples of uncompressed sound are kept together. */
+const BLOCK = 1024
 /** The track where DJI writes the data of the camera. */
 const CAMERA_DATA = 'djmd'
 
@@ -30,7 +32,13 @@ export interface VideoTrack extends Track {
   height: number
 }
 
+export interface SoundSample extends Sample {
+  /** Uncompressed sound has a sample for every tick, so many of them are kept together. */
+  count: number
+}
+
 export interface AudioTrack extends Track {
+  samples: SoundSample[]
   /** The box that describes the samples, to copy them as they are. */
   description: Uint8Array
 }
@@ -74,7 +82,7 @@ function readSizes(view: DataView | null) {
     : readTable(view, 1, 12).map(([size]) => size)
 }
 
-function readChunks(table: DataView) {
+function readChunkOffsets(table: DataView) {
   const long = findBox(table, 'co64')
 
   if (!long) {
@@ -85,19 +93,26 @@ function readChunks(table: DataView) {
 }
 
 /** Samples are in chunks, and only the chunks have an address. */
-function readOffsets(table: DataView, sizes: number[]) {
+function readChunks(table: DataView) {
   const groups = readTable(findBox(table, 'stsc'), 3)
-  const offsets: number[] = []
   let group = 0
 
-  for (const [i, chunk] of readChunks(table).entries()) {
+  return readChunkOffsets(table).map((offset, i) => {
     if (groups[group + 1]?.[0] === i + 1) {
       group++
     }
 
-    let offset = chunk
+    return { offset, count: groups[group][1] }
+  })
+}
 
-    for (let left = groups[group][1]; left > 0 && offsets.length < sizes.length; left--) {
+function readOffsets(table: DataView, sizes: number[]) {
+  const offsets: number[] = []
+
+  for (const chunk of readChunks(table)) {
+    let { offset } = chunk
+
+    for (let left = chunk.count; left > 0 && offsets.length < sizes.length; left--) {
       offsets.push(offset)
       offset += sizes[offsets.length - 1]
     }
@@ -162,6 +177,41 @@ function readSamples(track: DataView, table: DataView): Sample[] {
   })
 }
 
+/** Reads uncompressed sound. Its samples have one size and last one tick. */
+function readBlocks(track: DataView, table: DataView, size: number): SoundSample[] {
+  const blocks: SoundSample[] = []
+  let time = 0 - readStart(track)
+
+  for (const chunk of readChunks(table)) {
+    for (let first = 0; first < chunk.count; first += BLOCK) {
+      const count = Math.min(BLOCK, chunk.count - first)
+
+      blocks.push({
+        offset: chunk.offset + first * size,
+        size: count * size,
+        time,
+        duration: count,
+        isKey: true,
+        count,
+      })
+
+      time += count
+    }
+  }
+
+  return blocks
+}
+
+function readSound(track: DataView, table: DataView): SoundSample[] {
+  const size = findBox(table, 'stsz')?.getUint32(4) ?? 0
+  const durations = readTable(findBox(table, 'stts'), 2)
+  const isUncompressed = size > 0 && durations.every(([, duration]) => duration === 1)
+
+  return isUncompressed
+    ? readBlocks(track, table, size)
+    : readSamples(track, table).map((sample) => ({ ...sample, count: 1 }))
+}
+
 const readTimescale = (media: DataView) => {
   const header = findBox(media, 'mdhd')!
 
@@ -182,6 +232,11 @@ function readTrack(track: DataView) {
     kind: String.fromCharCode(...bytesOf(part(handler, 8, 4))),
     description,
     read: (): Track => ({ timescale: readTimescale(media), samples: readSamples(track, table) }),
+    readAudio: (): AudioTrack => ({
+      timescale: readTimescale(media),
+      samples: readSound(track, table),
+      description: bytesOf(description),
+    }),
   }
 }
 
@@ -226,8 +281,7 @@ export async function readVideo(file: File): Promise<Video> {
   }
 
   const video = readVideoTrack(found)
-  const sound = tracks.find(({ kind }) => kind === 'soun')
-  const audio = sound && { ...sound.read(), description: bytesOf(sound.description) }
+  const audio = tracks.find(({ kind }) => kind === 'soun')?.readAudio()
   const cameraData = tracks.find(
     ({ description }) => readBoxes(description, 8)[0]?.name === CAMERA_DATA,
   )
@@ -255,7 +309,7 @@ export async function readVideo(file: File): Promise<Video> {
 const MAX_READ = 16 * 1024 * 1024
 
 /** Reads samples in the order of the file. Close ones are read together. */
-export async function* readData(file: Blob, samples: Sample[], maxRead = MAX_READ) {
+export async function* readData<T extends Sample>(file: Blob, samples: T[], maxRead = MAX_READ) {
   let i = 0
 
   while (i < samples.length) {

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation } from 'wouter'
 
+import { useDroppedFiles } from '@/hooks/useDroppedFiles'
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
 import { openSource, type ParamFile, type ParamRecent } from '@/lib/paramFiles'
 import { isDialogOpen } from '@/lib/popups'
@@ -85,25 +86,11 @@ export function useParamFiles({ path, recent, check }: ParamFilesOptions) {
 
   useRequestedRecent((id) => void openRecent(id, true))
 
-  useEffect(() => {
-    const allowDrop = (event: DragEvent) => event.preventDefault()
-
-    const drop = (event: DragEvent) => {
-      event.preventDefault()
-
-      if (!isDialogOpen()) {
-        void openFiles([...(event.dataTransfer?.files ?? [])])
-      }
+  useDroppedFiles((files) => {
+    if (!isDialogOpen()) {
+      void openFiles(files)
     }
-
-    window.addEventListener('dragover', allowDrop)
-    window.addEventListener('drop', drop)
-
-    return () => {
-      window.removeEventListener('dragover', allowDrop)
-      window.removeEventListener('drop', drop)
-    }
-  }, [openFiles])
+  })
 
   return {
     opened,

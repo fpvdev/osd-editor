@@ -7,7 +7,7 @@ import { createRandom } from './random.ts'
 export interface Scenario {
   grid: { columns: number; rows: number }
   settings: Settings
-  readings: Omit<Readings, 'date'> & { date: string }
+  readings: Omit<Readings, 'date' | 'efficiency' | 'shownThrottle'> & { date: string }
   /** Elements that depend on each other. */
   together: { id: ElementId; x: number; y: number }[]
 }

@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { useDroppedFiles } from '@/hooks/useDroppedFiles'
 import { useFontChoice } from '@/hooks/useFontChoice'
 import { useRequestedRecent } from '@/hooks/useRequestedRecent'
 import { startHistory } from '@/lib/edit/history'
@@ -194,26 +195,11 @@ export function FontEditorPage() {
 
   useRequestedRecent((id) => openRecent(id, true))
 
-  useEffect(() => {
-    const allowDrop = (event: DragEvent) => event.preventDefault()
-
-    const drop = (event: DragEvent) => {
-      event.preventDefault()
-      const files = [...(event.dataTransfer?.files ?? [])]
-
-      if (files.length > 0 && !isDialogOpen()) {
-        confirmLeave(() => openFiles(files))
-      }
+  useDroppedFiles((files) => {
+    if (!isDialogOpen()) {
+      confirmLeave(() => openFiles(files))
     }
-
-    window.addEventListener('dragover', allowDrop)
-    window.addEventListener('drop', drop)
-
-    return () => {
-      window.removeEventListener('dragover', allowDrop)
-      window.removeEventListener('drop', drop)
-    }
-  }, [openFiles, confirmLeave])
+  })
 
   const isEditorAddress = location === EDITOR_PATH
 

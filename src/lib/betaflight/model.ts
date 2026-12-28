@@ -16,13 +16,14 @@ import {
   unpackPosition,
   valueText,
 } from './file'
-import { readTexts, settingsOf } from './fileSettings'
+import { readTexts, settingsOf, type FileTexts } from './fileSettings'
 import analogFont from './fonts/default.bin?url'
 import { displayOf, GOGGLES_OPTIONS } from './goggles'
 import { ELEMENT_GROUPS, ELEMENT_LABELS, ELEMENT_LOOKS } from './labels'
 import { osdSettings } from './osdSettings'
 import { createScene, drawSamples } from './scene'
 
+const FIRST_PROFILE = 1
 const SCREENS = PROFILES.map((id) => ({ id, label: `Profile ${id}`, short: String(id) }))
 
 const nameOf = (id: string) => positionName(id as ElementId)
@@ -91,13 +92,15 @@ const COMMAND_LINE = commandLineModel({
   isUnused,
 })
 
+/** What a profile of the source has on, with the settings of the OSD. */
+export const layoutReader = (texts: FileTexts) => (values: Values, profile: number) => ({
+  elements: elementsOf(values, profile),
+  settings: settingsOf(values, profile, texts),
+})
+
 export function createModel(source: string): OsdModel {
   const texts = readTexts(source)
-
-  const toLayout = (values: Values, profile: number) => ({
-    elements: elementsOf(values, profile),
-    settings: settingsOf(values, profile, texts),
-  })
+  const toLayout = layoutReader(texts)
 
   return {
     ...COMMAND_LINE,
@@ -125,6 +128,7 @@ export function createModel(source: string): OsdModel {
       createScene(toLayout(values, profile), sceneId, display, texts.readings),
     goggles: GOGGLES_OPTIONS,
     displayOf: (goggles, _, __, camera) => displayOf(goggles, camera),
+    isInFeet: (values) => settingsOf(values, FIRST_PROFILE, texts).units === 'imperial',
     symbolSet: () => 'betaflight',
     settings: osdSettings,
     note: () =>
@@ -153,8 +157,6 @@ const CENTERED: Partial<Record<ElementId, [x: number, y: number]>> = {
   ARTIFICIAL_HORIZON: [-1, -5],
   WARNINGS: [-6, 3],
 }
-
-const FIRST_PROFILE = 1
 
 /** A simple layout for the goggles in the first profile. */
 export function createSource(goggles: string): string {

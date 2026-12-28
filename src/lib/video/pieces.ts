@@ -74,6 +74,25 @@ export function placePieces(pieces: Piece[]) {
   return { placed, duration }
 }
 
+/** Keeps a moment that is right at the edge of a frame in it. */
+const EDGE = 1e-6
+
+/** How many frames begin before a time. */
+export const framesBefore = (time: number, framerate: number) => Math.ceil(time * framerate - EDGE)
+
+/** The seconds of a file for which frames are saved. Without a frame rate they are its own frames. */
+export function momentsOf({ video, from, to, start }: PlacedPiece, framerate: number | null) {
+  if (framerate === null) {
+    return framesIn(video.video, { from, to }).map(({ time }) => time / video.video.timescale)
+  }
+
+  // All pieces are in one row of frames, so the frames last equally long where pieces meet.
+  const first = framesBefore(start, framerate)
+  const count = framesBefore(start + to - from, framerate) - first
+
+  return Array.from({ length: count }, (_, i) => (first + i) / framerate - start + from)
+}
+
 /** Some of the frames can be outside of the shown time, so the length of the video does not help. */
 export function framerateOf({ video: { samples, timescale } }: Video) {
   const ticks = samples.reduce((sum, { duration }) => sum + duration, 0)

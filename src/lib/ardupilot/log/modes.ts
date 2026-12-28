@@ -1,4 +1,4 @@
-import type { Series } from './series'
+import type { ModeKinds } from '../../log/modes'
 
 export type Vehicle = 'plane' | 'copter' | 'rover' | 'sub'
 
@@ -105,20 +105,7 @@ const VEHICLES: [pattern: RegExp, vehicle: Vehicle][] = [
 export const vehicleOf = (firmware: string): Vehicle =>
   VEHICLES.find(([pattern]) => pattern.test(firmware))?.[1] ?? 'copter'
 
-/** What a mode does, whichever vehicle has it. */
-export type ModeKind =
-  | 'manual'
-  | 'assisted'
-  | 'altitude'
-  | 'position'
-  | 'cruise'
-  | 'mission'
-  | 'return'
-  | 'landing'
-  | 'tuning'
-  | 'other'
-
-const KINDS: Partial<Record<ModeKind, string[]>> = {
+export const MODE_KINDS: ModeKinds = {
   manual: ['MANU', 'ACRO', 'QACO', 'FLIP', 'TRTL', 'SPRT', 'DRIF'],
   assisted: ['STAB', 'FBWA', 'TRAN', 'QSTB', 'STER', 'SMPL'],
   altitude: ['ALTH', 'FBWB', 'QHOV', 'FHLD', 'THML', 'STRK'],
@@ -128,31 +115,4 @@ const KINDS: Partial<Record<ModeKind, string[]>> = {
   return: ['RTL', 'QRTL', 'SRTL', 'ARTL'],
   landing: ['TKOF', 'THRW', 'LAND', 'QLND', 'ALND', 'L2QL', 'AROT', 'DOCK', 'SURF'],
   tuning: ['ATUN', 'QATN', 'SYSI'],
-}
-
-const KIND_OF = new Map(
-  Object.entries(KINDS).flatMap(([kind, names]) =>
-    names.map((name) => [name, kind as ModeKind] as const),
-  ),
-)
-
-export interface ModeSpan {
-  name: string
-  kind: ModeKind
-  from: number
-  to: number
-}
-
-/** Tells which modes follow each other. A mode is also logged when it stays the same. */
-export function modeSpans(vehicle: Vehicle, { times, values }: Series, start: number, end: number) {
-  const changes = values.flatMap((mode, i) =>
-    mode === values[i - 1] ? [] : [{ name: modeName(vehicle, mode).trim(), time: times[i] }],
-  )
-
-  return changes.map(({ name, time }, i): ModeSpan => ({
-    name,
-    kind: KIND_OF.get(name) ?? 'other',
-    from: i === 0 ? start : time,
-    to: changes[i + 1]?.time ?? end,
-  }))
 }

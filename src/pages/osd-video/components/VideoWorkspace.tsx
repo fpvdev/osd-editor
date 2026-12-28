@@ -10,9 +10,8 @@ import { ViewFontDialog } from '@/components/ViewFontDialog'
 import { useElementKeys } from '@/hooks/useElementKeys'
 import { useElements } from '@/hooks/useElements'
 import { useLayoutGoggles } from '@/hooks/useGoggles'
-import { isInFeet } from '@/lib/ardupilot/draw'
-import type { FlightLog } from '@/lib/ardupilot/log/flightLog'
-import { createModel } from '@/lib/ardupilot/model'
+import type { FlightLog } from '@/lib/log/flightLog'
+import { createModel } from '@/lib/osd/firmwares'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import { gridLabel } from '@/lib/osd/model'
 import { screenWarnings } from '@/lib/osd/warnings'
@@ -85,12 +84,13 @@ interface VideoWorkspaceProps {
 export function VideoWorkspace(props: VideoWorkspaceProps) {
   const { name, clips, clip, shownClips, parts, chosenTime, video } = props
   const { flight, expectedStart, logName, onRename, onLeave } = props
-  const { layout, recentId, isFromLog, shift: initialShift, open: openLayout } = props.layout
+  const { layout, recentId, isFromLog, open: openLayout } = props.layout
   const playback = useChosenPlayback(props.playback, chosenTime)
   const model = useMemo(() => createModel(layout.source), [layout.source])
   const edits = useVideoEdits(layout, model.format)
-  const { params, changes, videoSettings, apply, setShift, step, canUndo, canRedo } = edits
-  const shift = edits.shift ?? initialShift
+  const { params, changes, videoSettings, apply, setTiming, step, canUndo, canRedo } = edits
+  const timing = edits.timing ?? props.layout.timing
+  const { shift, drift } = timing
 
   const layoutText = (values: Values) =>
     model.format.write(layout.source, values, model.isOsdSetting)
@@ -101,28 +101,37 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
     text: recentId || isFromLog ? layoutText(layout.history.present) : null,
   }))
 
-  const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  const [dialog, setDialog] = useState<OpenDialog | null>(
+    flight.layout === null && props.layout.isInitial ? 'layout' : null,
+  )
   const [hasGrid, setHasGrid] = useState(false)
   const size = clip.video.video
-  const options = useOsdOptions(isInFeet(params), videoSettings)
+  const options = useOsdOptions(model.isInFeet(params), videoSettings)
   const frameChoice = useFrameChoice(size, videoSettings)
   const [goggles] = useLayoutGoggles(model.goggles, params, apply)
   const isAnalog = model.goggles.isAnalog(goggles)
   const { font, viewFont, values } = useFlightFont(model, params, isAnalog)
 
   const recordingStart = expectedStart - shift
-  const recording = placeRecording(recordingStart, flight.clockRate)
+  const recording = placeRecording(recordingStart, flight.clockRate * (1 + drift))
 
   const logTime = recording.logTimeOf(clip, playback.clipTime)
   const duration = startOf(shownClips, shownClips.length)
   const modes = modesInClips(shownClips, flight.modes, recording.clipTimeOf)
 
-  const screens = useLogScreens({ flight, model, values, goggles, options })
+  const screens = useLogScreens({
+    flight,
+    model,
+    source: layout.source,
+    values,
+    goggles,
+    options,
+  })
   const { screenAt, supportedDisplay, createScreen } = screens
   const screen = screenAt(logTime)
   const supported = useMemo(() => supportedDisplay(screen), [supportedDisplay, screen])
   const display = supported ?? FALLBACK_DISPLAY
-  const elements = useElements({ model, values, screen, display }, apply)
+  const elements = useElements({ model, values, screen, display, missing: flight.missing }, apply)
   const { measures, shownValues, selection } = elements
 
   const shownScreen = useMemo(
@@ -164,7 +173,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   const isOutdated = (state: MatchState) =>
     state.status === 'found' && Math.abs(state.recordingStart - recordingStart) > MATCH_TOLERANCE
 
-  const moveOsd = (next: number) => setShift(next, SHIFT)
+  const moveOsd = (next: number) => setTiming({ shift: next, drift }, SHIFT)
   const closeDialog = () => setDialog(null)
 
   const openDialog = (next: OpenDialog) => {
@@ -245,11 +254,15 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
             />
             {video && (
               <TimeShift
-                flights={flight.flights}
+                log={flight}
                 shift={shift}
                 maxShift={flight.end - flight.start}
                 state={isOutdated(video.match.state) ? { status: 'idle' } : video.match.state}
-                onMatch={() => video.match.start(clip, (start) => setShift(expectedStart - start))}
+                onMatch={() =>
+                  video.match.start(clip, (found) =>
+                    setTiming({ shift: expectedStart - found.recordingStart, drift: found.drift }),
+                  )
+                }
                 onCancel={video.match.cancel}
                 onShift={moveOsd}
                 onMoment={(time) => moveOsd(shift + logTime - time)}
@@ -259,7 +272,12 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           </div>
 
           <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-5.5rem-1px)] lg:flex-col [&>*]:lg:h-full">
-            <ElementPanel model={model} screen={screen} elements={elements} />
+            <ElementPanel
+              model={model}
+              screen={screen}
+              elements={elements}
+              missing={flight.missing}
+            />
           </div>
         </div>
       </main>
@@ -269,11 +287,12 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
       )}
       {dialog === 'layout' && (
         <LayoutDialog
+          flight={flight}
           logName={logName}
           text={layoutText(changes)}
           saved={saved}
           onSave={setSaved}
-          onChoose={(next, id) => openLayout(next, id, shift)}
+          onChoose={(next, id) => openLayout(next, id, timing)}
           onClose={closeDialog}
         />
       )}

@@ -1,7 +1,7 @@
+import { indexAt, seriesOf, valueAt } from '../../../log/series'
 import { GPS_STATUS } from '../../sensors'
 import { WEEK } from '../clock'
 import type { LogSource } from '../logSource'
-import { indexAt, seriesOf, valueAt } from '../series'
 
 const GPS_EPOCH = 315964800
 const LEAP_SECONDS = 18

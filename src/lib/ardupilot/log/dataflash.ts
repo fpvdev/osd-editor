@@ -1,4 +1,5 @@
 /** The binary logs that ArduPilot writes to its flash or SD card. */
+import type { LogTable } from '../../log/series'
 
 const HEADER = [0xa3, 0x95]
 const HEADER_LENGTH = 3
@@ -55,14 +56,6 @@ const FIELDS: Record<string, Field> = {
   n: { size: 4, isText: true },
   N: { size: 16, isText: true },
   Z: { size: 64, isText: true },
-}
-
-/** The records of one type. A column has a value for each of them. */
-export interface LogTable {
-  /** Seconds since the flight controller started. */
-  times: number[]
-  numbers: Record<string, number[]>
-  texts: Record<string, string[]>
 }
 
 export type LogTables = Map<string, LogTable>

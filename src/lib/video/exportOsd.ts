@@ -1,16 +1,21 @@
 import type { Size } from './frame'
 import type { SaveJob } from './output'
-import { framesIn, placePieces, type Piece } from './pieces'
+import { framesBefore, momentsOf, placePieces, type Piece } from './pieces'
 import { createFrameEncoder } from './prores/encodeFrame'
 import { VideoWriter } from './writeVideo'
 
 /** How long the page can wait for the next frame. */
 const BUDGET_MS = 30
 
+/** Has whole numbers for the usual frame rates. */
+const TIMESCALE = 60_000
+
 interface ExportOsdOptions extends SaveJob {
   /** They follow each other in the saved video. */
   pieces: Piece[]
   size: Size
+  /** Null for the same moments as the frames of the video. */
+  framerate: number | null
 }
 
 /** Lets the page react. Timers are slow in a hidden tab, but messages are not. */
@@ -27,10 +32,11 @@ function rest() {
   })
 }
 
-/** Saves the OSD on a transparent background, for the same moments as the frames of the video. */
-export async function exportOsd({ pieces, size, output, onProgress, signal }: ExportOsdOptions) {
+/** Saves the OSD on a transparent background. */
+export async function exportOsd(options: ExportOsdOptions) {
+  const { pieces, size, framerate, output, onProgress, signal } = options
   const { placed, duration } = placePieces(pieces)
-  const { timescale } = pieces[0].video.video
+  const timescale = framerate === null ? pieces[0].video.video.timescale : TIMESCALE
   const canvas = new OffscreenCanvas(size.width, size.height)
   // Reading is slower without the graphics card, although the option promises the opposite.
   const context = canvas.getContext('2d', { willReadFrequently: false })!
@@ -40,12 +46,11 @@ export async function exportOsd({ pieces, size, output, onProgress, signal }: Ex
 
   await writer.start()
 
-  for (const { video, composer, frameStep, from, to, start } of placed) {
-    const frames = framesIn(video.video, { from, to }).filter((_, i) => i % frameStep === 0)
+  for (const piece of placed) {
+    const { composer, from, start } = piece
     let isFirst = true
 
-    for (const frame of frames) {
-      const time = frame.time / video.video.timescale
+    for (const time of momentsOf(piece, framerate)) {
       const writtenTime = start + time - from
 
       const changed =
@@ -71,5 +76,6 @@ export async function exportOsd({ pieces, size, output, onProgress, signal }: Ex
     }
   }
 
-  await writer.finish(duration)
+  // The last frame lasts as long as the others.
+  await writer.finish(framerate === null ? duration : framesBefore(duration, framerate) / framerate)
 }

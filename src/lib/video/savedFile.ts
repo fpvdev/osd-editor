@@ -27,7 +27,8 @@ interface SavedFileOptions {
   osd: ClipsOsd
   layout: VideoFrameLayout
   size: Size
-  framerate: number
+  /** Null for the same frames as in the video. */
+  framerate: number | null
   /** Without it only the OSD is saved. */
   format: EncoderFormat | null
 }
@@ -37,7 +38,8 @@ export function createSavedFile(options: SavedFileOptions): SavedFile {
 
   const pieces = cutClips(clips, range).map(({ clip, from, to }) => ({
     video: clip.video,
-    frameStep: Math.max(1, Math.round(framerateOf(clip.video) / framerate)),
+    frameStep:
+      format && framerate ? Math.max(1, Math.round(framerateOf(clip.video) / framerate)) : 1,
     from,
     to,
     composer: createComposer({
@@ -51,6 +53,8 @@ export function createSavedFile(options: SavedFileOptions): SavedFile {
     name: `${name}_osd`,
     duration: range.to - range.from,
     write: (job) =>
-      format ? exportVideo({ ...job, pieces, format }) : exportOsd({ ...job, pieces, size }),
+      format
+        ? exportVideo({ ...job, pieces, format })
+        : exportOsd({ ...job, pieces, size, framerate }),
   }
 }

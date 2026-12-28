@@ -1,4 +1,10 @@
-import type { LogTable, LogTables } from './dataflash'
+/** The records of one type. A column has a value for each of them. */
+export interface LogTable {
+  /** Seconds since the flight controller started. */
+  times: number[]
+  numbers: Record<string, number[]>
+  texts: Record<string, string[]>
+}
 
 /** Values of one column, in the order of time. */
 export interface Series {
@@ -47,12 +53,9 @@ function between(series: Series, time: number, missing: number, turn?: number) {
 export const smoothAt = (series: Series, time: number, missing: number) =>
   between(series, time, missing)
 
-/** For degrees, which go from 360 to 0. */
-export const smoothAngleAt = (series: Series, time: number) => between(series, time, 0, 360)
-
-const EMPTY: LogTable = { times: [], numbers: {}, texts: {} }
-
-export const tableOf = (tables: LogTables, name: string) => tables.get(name) ?? EMPTY
+/** For angles, which begin again after a turn. */
+export const smoothAngleAt = (series: Series, time: number, turn = 360) =>
+  between(series, time, 0, turn)
 
 /** Leaves the records where the condition is true. */
 export function filterTable(table: LogTable, isKept: (index: number) => boolean): LogTable {
@@ -67,14 +70,6 @@ export function filterTable(table: LogTable, isKept: (index: number) => boolean)
     numbers: pickAll(table.numbers),
     texts: pickAll(table.texts),
   }
-}
-
-/** The records of one battery, sensor or filter. Its column has had several names. */
-export function instanceOf(table: LogTable, instance: number) {
-  const { numbers } = table
-  const column = numbers.I ?? numbers.Inst ?? numbers.Instance ?? numbers.C
-
-  return column ? filterTable(table, (i) => column[i] === instance) : table
 }
 
 export const seriesOf = ({ times, numbers }: LogTable, column: string): Series =>

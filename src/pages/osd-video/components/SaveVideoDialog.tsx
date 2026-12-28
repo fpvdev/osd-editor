@@ -130,7 +130,7 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
           <div role="status" className="flex flex-col items-center gap-1 py-6 text-center">
             <StatusIcon status="done" />
             <p className="text-base font-medium">{isVideo ? 'Video' : 'OSD'} saved</p>
-            <p className="max-w-full truncate text-muted-foreground">
+            <p className="max-w-full wrap-anywhere text-muted-foreground">
               {isSeparate ? `${clips.length} files` : `${name}_osd.${extension}`}
             </p>
             <DonateNote className="mt-4" />
