@@ -1,27 +1,25 @@
+const START_SIZE = 1024
+
 /** Writes numbers of any number of bits one after another. */
 export class BitWriter {
-  private bytes = new Uint8Array(1024)
+  private bytes = new Uint8Array(START_SIZE)
   private length = 0
+  /** Its lowest bits wait until they fill a byte. */
   private current = 0
-  private free = 8
+  private waiting = 0
 
+  /** Takes up to 25 bits, as fewer than 8 can wait and all have to fit into 32. */
   put(value: number, count: number) {
-    let left = count
+    this.current = (this.current << count) | (value & ((1 << count) - 1))
+    this.waiting += count
 
-    while (left > 0) {
-      const taken = Math.min(this.free, left)
-
-      this.current = (this.current << taken) | ((value >>> (left - taken)) & ((1 << taken) - 1))
-      this.free -= taken
-      left -= taken
-
-      if (this.free === 0) {
-        this.push()
-      }
+    while (this.waiting >= 8) {
+      this.waiting -= 8
+      this.push(this.current >>> this.waiting)
     }
   }
 
-  private push() {
+  private push(byte: number) {
     if (this.length === this.bytes.length) {
       const larger = new Uint8Array(this.length * 2)
 
@@ -29,16 +27,14 @@ export class BitWriter {
       this.bytes = larger
     }
 
-    this.bytes[this.length] = this.current
+    this.bytes[this.length] = byte
     this.length++
-    this.current = 0
-    this.free = 8
   }
 
   /** Fills the last byte up with zeros and begins anew. */
   finish() {
-    if (this.free < 8) {
-      this.put(0, this.free)
+    if (this.waiting > 0) {
+      this.put(0, 8 - this.waiting)
     }
 
     const written = this.bytes.slice(0, this.length)
@@ -59,10 +55,11 @@ export function putCode(bits: BitWriter, codebook: number, value: number) {
   const switchBits = (codebook & 3) + 1
   const switchValue = switchBits << riceOrder
 
+  // Both codes begin with zeros, which are the empty high bits of the number.
   if (value < switchValue) {
-    bits.put(0, value >> riceOrder)
-    bits.put(1, 1)
-    bits.put(value, riceOrder)
+    const one = 1 << riceOrder
+
+    bits.put(one | (value & (one - 1)), (value >> riceOrder) + 1 + riceOrder)
 
     return
   }
@@ -70,6 +67,5 @@ export function putCode(bits: BitWriter, codebook: number, value: number) {
   const rest = value - switchValue + (1 << golombOrder)
   const exponent = 31 - Math.clz32(rest)
 
-  bits.put(0, exponent - golombOrder + switchBits)
-  bits.put(rest, exponent + 1)
+  bits.put(rest, exponent - golombOrder + switchBits + exponent + 1)
 }

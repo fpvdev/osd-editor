@@ -10,6 +10,9 @@ const SCAN = [
   52, 45, 38, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 ]
 
+/** The same places when rows and columns are swapped. */
+const TURNED_SCAN = SCAN.map((place) => (place % 8) * 8 + Math.floor(place / 8))
+
 const FIRST_DC_CODEBOOK = 0xb8
 const DC_CODEBOOKS = [0x04, 0x28, 0x28, 0x4d, 0x4d, 0x70, 0x70]
 const START_DC = 5
@@ -48,14 +51,53 @@ const COLOR_BLOCKS = [
   [8, 8],
 ]
 
-const COSINES = Float64Array.from({ length: BLOCK }, (_, i) => {
-  const frequency = i >> 3
-  const scale = frequency === 0 ? Math.SQRT1_2 / 2 : 0.5
-
-  return scale * Math.cos(((2 * (i & 7) + 1) * frequency * Math.PI) / 16)
-})
+/** Half of the cosines of 1/16, 2/16 and so on of a half turn. */
+const [C1, C2, C3, C4, C5, C6, C7] = Array.from(
+  { length: 7 },
+  (_, i) => Math.cos(((i + 1) * Math.PI) / 16) / 2,
+)
 
 const rows = new Float64Array(BLOCK)
+const frequencies = new Float64Array(BLOCK)
+
+/**
+ * Turns 8 numbers into frequencies. The ends of a cosine are the same or opposite, so the numbers
+ * are joined in pairs first, which saves most of the multiplications.
+ */
+function transformLine(
+  source: Float32Array | Float64Array,
+  from: number,
+  step: number,
+  target: Float64Array,
+  to: number,
+) {
+  const first = source[from]
+  const second = source[from + step]
+  const third = source[from + 2 * step]
+  const fourth = source[from + 3 * step]
+  const fifth = source[from + 4 * step]
+  const sixth = source[from + 5 * step]
+  const seventh = source[from + 6 * step]
+  const eighth = source[from + 7 * step]
+
+  const sum0 = first + eighth
+  const sum1 = second + seventh
+  const sum2 = third + sixth
+  const sum3 = fourth + fifth
+  const gap0 = first - eighth
+  const gap1 = second - seventh
+  const gap2 = third - sixth
+  const gap3 = fourth - fifth
+
+  target[to] = C4 * (sum0 + sum1 + sum2 + sum3)
+  target[to + 1] = C1 * gap0 + C3 * gap1 + C5 * gap2 + C7 * gap3
+  target[to + 2] = C2 * (sum0 - sum3) + C6 * (sum1 - sum2)
+  target[to + 3] = C3 * gap0 - C7 * gap1 - C1 * gap2 - C5 * gap3
+  target[to + 4] = C4 * (sum0 - sum1 - sum2 + sum3)
+  target[to + 5] = C5 * gap0 - C1 * gap1 + C7 * gap2 + C3 * gap3
+  target[to + 6] = C6 * (sum0 - sum3) - C2 * (sum1 - sum2)
+  target[to + 7] = C7 * gap0 - C5 * gap1 + C3 * gap2 - C1 * gap3
+}
 
 function isPlain(plane: Float32Array, start: number, stride: number) {
   for (let y = 0; y < 8; y++) {
@@ -69,43 +111,39 @@ function isPlain(plane: Float32Array, start: number, stride: number) {
   return true
 }
 
-/** Turns 8 × 8 pixels into frequencies and rounds them. */
+/**
+ * Turns 8 × 8 pixels into frequencies and rounds them. In the slice the same frequency of all
+ * blocks is together.
+ */
 function transform(
   plane: Float32Array,
   start: number,
   stride: number,
-  target: Int32Array,
-  at: number,
+  slice: Int32Array,
+  block: number,
+  count: number,
 ) {
   if (isPlain(plane, start, stride)) {
-    target.fill(0, at, at + BLOCK)
-    target[at] = Math.round((8 * plane[start]) / QUANTIZER)
+    slice[block] = Math.round((8 * plane[start]) / QUANTIZER)
+
+    for (let i = 1; i < BLOCK; i++) {
+      slice[i * count + block] = 0
+    }
 
     return
   }
 
   for (let y = 0; y < 8; y++) {
-    for (let u = 0; u < 8; u++) {
-      let sum = 0
-
-      for (let x = 0; x < 8; x++) {
-        sum += COSINES[u * 8 + x] * plane[start + y * stride + x]
-      }
-
-      rows[y * 8 + u] = sum
-    }
+    transformLine(plane, start + y * stride, 1, rows, y * 8)
   }
 
-  for (let v = 0; v < 8; v++) {
-    for (let u = 0; u < 8; u++) {
-      let sum = 0
+  // The columns come out as rows.
+  for (let x = 0; x < 8; x++) {
+    transformLine(rows, x, 8, frequencies, x * 8)
+  }
 
-      for (let y = 0; y < 8; y++) {
-        sum += COSINES[v * 8 + y] * rows[y * 8 + u]
-      }
-
-      target[at + v * 8 + u] = Math.round(sum / QUANTIZER)
-    }
+  for (let i = 0; i < BLOCK; i++) {
+    slice[i * count + block] = Math.round(frequencies[TURNED_SCAN[i]] / QUANTIZER)
   }
 }
 
@@ -113,15 +151,15 @@ function transform(
 const foldSign = (value: number) => (value < 0 ? -2 * value - 1 : 2 * value)
 
 /** The averages of the blocks are written as differences from the previous block. */
-function putAverages(bits: BitWriter, blocks: Int32Array, count: number) {
-  let previous = blocks[0]
+function putAverages(bits: BitWriter, slice: Int32Array, count: number) {
+  let previous = slice[0]
   let codebook = START_DC
   let isFalling = false
 
   putCode(bits, FIRST_DC_CODEBOOK, foldSign(previous))
 
   for (let block = 1; block < count; block++) {
-    const difference = blocks[block * BLOCK] - previous
+    const difference = slice[block] - previous
     const code = foldSign(isFalling ? -difference : difference)
 
     putCode(bits, DC_CODEBOOKS[codebook], code)
@@ -132,30 +170,28 @@ function putAverages(bits: BitWriter, blocks: Int32Array, count: number) {
 }
 
 /** The other frequencies are written as runs of zeros and the levels between them. */
-function putDetails(bits: BitWriter, blocks: Int32Array, count: number) {
+function putDetails(bits: BitWriter, slice: Int32Array, count: number) {
   let previousRun = START_RUN
   let previousLevel = START_LEVEL
   let run = 0
 
-  for (let i = 1; i < BLOCK; i++) {
-    for (let block = 0; block < count; block++) {
-      const level = blocks[block * BLOCK + SCAN[i]]
+  for (let i = count; i < slice.length; i++) {
+    const level = slice[i]
 
-      if (level === 0) {
-        run++
-        continue
-      }
-
-      const size = Math.abs(level)
-
-      putCode(bits, RUN_CODEBOOKS[previousRun], run)
-      putCode(bits, LEVEL_CODEBOOKS[previousLevel], size - 1)
-      bits.put(level < 0 ? 1 : 0, 1)
-
-      previousRun = Math.min(run, RUN_CODEBOOKS.length - 1)
-      previousLevel = Math.min(size, LEVEL_CODEBOOKS.length - 1)
-      run = 0
+    if (level === 0) {
+      run++
+      continue
     }
+
+    const size = Math.abs(level)
+
+    putCode(bits, RUN_CODEBOOKS[previousRun], run)
+    putCode(bits, LEVEL_CODEBOOKS[previousLevel], size - 1)
+    bits.put(level < 0 ? 1 : 0, 1)
+
+    previousRun = Math.min(run, RUN_CODEBOOKS.length - 1)
+    previousLevel = Math.min(size, LEVEL_CODEBOOKS.length - 1)
+    run = 0
   }
 }
 
@@ -231,7 +267,7 @@ export function encodeSlice({ macroblocks, planes, alpha }: SlicePixels) {
       const [x, y] = places[block % places.length]
       const left = Math.floor(block / places.length) * MACROBLOCK + x
 
-      transform(plane, y * stride + left, stride, blocks, block * BLOCK)
+      transform(plane, y * stride + left, stride, blocks, block, count)
     }
 
     putAverages(bits, blocks, count)
