@@ -5,6 +5,9 @@ import type { MapStyle } from './mapStyles'
 /** Pixels. */
 export const TILE = 256
 
+/** Of the earth in the projection of the maps, in meters. */
+export const EQUATOR = 40_075_016.686
+
 export interface Tile {
   zoom: number
   column: number
@@ -13,10 +16,11 @@ export interface Tile {
 
 /** After an error the editor waits before it asks again. */
 const RETRY_MS = 10_000
-const PARALLEL = 6
+/** The servers do not want more. */
+const PARALLEL = 4
 
 /** Null when the map has nothing there. */
-type Picture = OffscreenCanvas | null
+export type Picture = OffscreenCanvas | null
 
 const pictures = new Map<string, Picture>()
 const loading = new Map<string, Promise<void>>()
@@ -29,47 +33,6 @@ export const tilesVersion = () => version
 const keyOf = ({ label }: MapStyle, { zoom, column, row }: Tile) =>
   [label, zoom, column, row].join('/')
 
-/** Makes a light map dark and gray, so that the path stands out. */
-function darken(context: OffscreenCanvasRenderingContext2D) {
-  const steps = [
-    ['difference', 'white'],
-    ['saturation', 'gray'],
-    // Makes the differences between dark colors larger.
-    ['color-dodge', '#999'],
-  ] as const
-
-  for (const [operation, color] of steps) {
-    context.globalCompositeOperation = operation
-    context.fillStyle = color
-    context.fillRect(0, 0, TILE, TILE)
-  }
-}
-
-async function fetchPicture({ urlOf, isDark }: MapStyle, { zoom, column, row }: Tile) {
-  const response = await fetch(urlOf(zoom, column, row))
-
-  if (response.status === 404) {
-    return null
-  }
-
-  if (!response.ok) {
-    throw new Error(response.statusText)
-  }
-
-  const image = await createImageBitmap(await response.blob())
-  const canvas = new OffscreenCanvas(TILE, TILE)
-  const context = canvas.getContext('2d')!
-
-  context.drawImage(image, 0, 0, TILE, TILE)
-  image.close()
-
-  if (isDark) {
-    darken(context)
-  }
-
-  return canvas
-}
-
 function loadTile(style: MapStyle, tile: Tile) {
   const key = keyOf(style, tile)
 
@@ -79,7 +42,7 @@ function loadTile(style: MapStyle, tile: Tile) {
 
   const load = async () => {
     try {
-      pictures.set(key, await fetchPicture(style, tile))
+      pictures.set(key, await style.load(tile))
       version++
     } catch (cause) {
       failedAt.set(key, performance.now())

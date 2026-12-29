@@ -3,10 +3,8 @@ import { clamp } from '../../numbers'
 import type { OsdContext } from '../../osd/paint'
 
 import type { MapStyle } from './mapStyles'
-import { loadTiles, pictureOf, TILE, tilesVersion, type Tile } from './mapTiles'
+import { EQUATOR, loadTiles, pictureOf, TILE, tilesVersion, type Tile } from './mapTiles'
 
-/** Of the earth in the projection of the maps, in meters. */
-const EQUATOR = 40_075_016.686
 const RADIANS_PER_UNIT = Math.PI / 180 / 1e7
 const FULL_TURN = 360e7
 
