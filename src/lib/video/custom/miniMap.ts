@@ -88,6 +88,8 @@ const sizeOf = (values: Values, display: Display) =>
 const readSetting = (values: Values, name: keyof typeof USUAL_LOOK) =>
   values.get(name) ?? USUAL_LOOK[name]
 
+const readStyle = (values: Values) => MAP_STYLES[readSetting(values, STYLE) - 1] ?? null
+
 function readLook(values: Values, flight: FlightLog) {
   const read = (name: keyof typeof USUAL_LOOK) => readSetting(values, name)
 
@@ -97,7 +99,7 @@ function readLook(values: Values, flight: FlightLog) {
     hasPath: read(PATH) === 1,
     flown: readColor(read(FLOWN)),
     home: readColor(read(HOME)),
-    style: MAP_STYLES[read(STYLE) - 1] ?? null,
+    style: readStyle(values),
     background: readColor(read(BACKGROUND)),
     opacity: read(OPACITY),
     outline: {
@@ -219,6 +221,8 @@ export const MINI_MAP: CustomGroup = {
   },
 
   isInLog: ({ positions }) => positions !== null,
+
+  creditOf: (values) => readStyle(values)?.credit,
 
   createPainter(values, _, display, part) {
     const { rows, columns } = sizeOf(values, display)

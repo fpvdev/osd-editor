@@ -93,13 +93,18 @@ export function missingElements(flight: FlightLog): ReadonlySet<string> {
   return new Set([...flight.missing, ...unknown.flatMap(idsOf)])
 }
 
+const shownIn = (values: Values, flight: FlightLog) =>
+  [...GROUP_BY_ID].filter(([id, group]) => isShown(values, id) && group.isInLog(flight))
+
+/** Names the authors of the pictures in the video. */
+export const creditOf = (values: Values, flight: FlightLog) =>
+  shownIn(values, flight)
+    .flatMap(([, group]) => group.creditOf?.(values) ?? [])
+    .join('\n')
+
 /** Draws the elements of the video. */
 export function createOverlays(values: Values, display: Display, part: FlightPart): Overlay[] {
-  const shown = [...GROUP_BY_ID].filter(
-    ([id, group]) => isShown(values, id) && group.isInLog(part.flight),
-  )
-
-  return shown.map(([id, group]) => ({
+  return shownIn(values, part.flight).map(([id, group]) => ({
     area: areaOf(group, values, id, display),
     ...group.createPainter(values, id, display, part),
   }))

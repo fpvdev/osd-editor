@@ -25,6 +25,8 @@ export interface CustomGroup {
   usualPlace: (values: Values, id: string, display: Display) => Place
   settings: (values: Values, display: Display, flight: FlightLog) => CustomSettings
   isInLog: (flight: FlightLog) => boolean
+  /** Names the authors of the pictures that the group shows. */
+  creditOf?: (values: Values) => string | undefined
   /** The flight has what the group needs. */
   createPainter: (
     values: Values,

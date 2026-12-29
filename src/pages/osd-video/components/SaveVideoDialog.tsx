@@ -24,6 +24,7 @@ import { useSaveChoices } from '../hooks/useSaveChoices'
 import { useSaveSpeed } from '../hooks/useSaveSpeed'
 import { useSaveVideo } from '../hooks/useSaveVideo'
 
+import { CreditNote } from './CreditNote'
 import { SaveFields } from './SaveFields'
 import { SavingProgress } from './SavingProgress'
 
@@ -48,6 +49,8 @@ interface SaveVideoDialogProps {
   isMatching: boolean
   layout: VideoFrameLayout
   osd: ClipsOsd
+  /** The authors of the map in the OSD. */
+  credit?: string
   /** What is chosen on the timeline of the open clips. */
   chosenRange: Range | null
   onClose: () => void
@@ -55,7 +58,7 @@ interface SaveVideoDialogProps {
 
 export function SaveVideoDialog(props: SaveVideoDialogProps) {
   const { name, clips, clip, isAll, hasVideo, isMatching, layout, osd, chosenRange } = props
-  const { onClose } = props
+  const { credit, onClose } = props
   const choices = useSaveChoices({ clips, clip, isAll, hasVideo, layout, chosenRange })
   const { isVideo, isSeparate, chosenClips, range, size, framerate, format, bitrate } = choices
   const saving = useSaveVideo()
@@ -138,6 +141,7 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
             <DonateNote className="mt-4" />
           </div>
         )}
+        {isDone && credit && <CreditNote credit={credit} />}
         {isSaving && (
           <SavingProgress
             preview={saving.preview}
