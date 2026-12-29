@@ -4,6 +4,7 @@ import { clamp } from '../../numbers'
 import { STRETCH, type Area, type Display, type Grid } from '../../osd/display'
 import { moveLine } from '../../osd/layout'
 import type { CustomSettings, ElementState, Places } from '../../osd/model'
+import type { SpeedUnit } from '../../osd/speedUnits'
 import type { Changes, Values } from '../../values'
 import type { Overlay } from '../overlay'
 
@@ -13,6 +14,7 @@ type Place = Pick<ElementState, 'x' | 'y'>
 export interface FlightPart {
   flight: FlightLog
   span: LogSpan
+  speedUnit: SpeedUnit
 }
 
 /** Elements that only the video has. They share their size and look. */
@@ -24,7 +26,7 @@ export interface CustomGroup {
   /** Where a new element is. */
   usualPlace: (values: Values, id: string, display: Display) => Place
   settings: (values: Values, display: Display, flight: FlightLog) => CustomSettings
-  isInLog: (flight: FlightLog) => boolean
+  isInLog: (flight: FlightLog, id: string) => boolean
   /** Names the authors of the pictures that the group shows. */
   creditOf?: (values: Values) => string | undefined
   /** The flight has what the group needs. */

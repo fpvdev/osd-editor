@@ -5,7 +5,7 @@ import type { OsdModel } from '../osd/model'
 
 import { ANALOG_FONTS, loadFont } from './analogFonts'
 import { compareOsd } from './device'
-import { ELEMENT_IDS, isInFeet, type ElementId } from './draw'
+import { ELEMENT_IDS, isInFeet, speedUnit, type ElementId } from './draw'
 import { fileGuide, isOsdParam, PARAM_FORMAT, parseParams } from './file'
 import {
   displayOf,
@@ -106,6 +106,7 @@ const createModelFor = (elements: ElementId[], source: string): OsdModel => ({
   gridOf: (params, screen) => RESOLUTIONS[resolutionOf(params, screen)] ?? null,
   symbolSet,
   isInFeet,
+  speedUnit,
   analogFonts: {
     options: ANALOG_FONTS,
     description: 'ArduPilot has these fonts and writes the one from OSD_FONT to the OSD chip.',

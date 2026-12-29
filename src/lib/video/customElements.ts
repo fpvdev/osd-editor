@@ -13,6 +13,7 @@ import {
   type FlightPart,
 } from './custom/customGroup'
 import { MINI_MAP } from './custom/miniMap'
+import { SPEEDOMETERS } from './custom/speedometer'
 import { STICKS } from './custom/sticks'
 import { TRACK } from './custom/track'
 import type { Overlay } from './overlay'
@@ -21,7 +22,7 @@ import type { Overlay } from './overlay'
 const PREFIX = 'CUSTOM_'
 
 /** The last ones are drawn over the others. */
-const GROUPS = [MINI_MAP, TRACK, STICKS]
+const GROUPS = [SPEEDOMETERS, MINI_MAP, TRACK, STICKS]
 
 const LABELS: Record<string, string> = Object.assign({}, ...GROUPS.map(({ labels }) => labels))
 
@@ -88,13 +89,13 @@ export function withCustomElements(model: OsdModel, display: Display, flight: Fl
 
 /** What the log has no data for, also among the elements of the video. */
 export function missingElements(flight: FlightLog): ReadonlySet<string> {
-  const unknown = GROUPS.filter((group) => !group.isInLog(flight))
+  const unknown = [...GROUP_BY_ID].filter(([id, group]) => !group.isInLog(flight, id))
 
-  return new Set([...flight.missing, ...unknown.flatMap(idsOf)])
+  return new Set([...flight.missing, ...unknown.map(([id]) => id)])
 }
 
 const shownIn = (values: Values, flight: FlightLog) =>
-  [...GROUP_BY_ID].filter(([id, group]) => isShown(values, id) && group.isInLog(flight))
+  [...GROUP_BY_ID].filter(([id, group]) => isShown(values, id) && group.isInLog(flight, id))
 
 /** Names the authors of the pictures in the video. */
 export const creditOf = (values: Values, flight: FlightLog) =>
@@ -110,14 +111,9 @@ export function createOverlays(values: Values, display: Display, part: FlightPar
   }))
 }
 
-/** Loads what the elements show from the internet. It is the same on all screens. */
-export async function loadCustom(
-  values: Values,
-  display: Display,
-  part: FlightPart,
-  signal: AbortSignal,
-) {
-  await Promise.all(createOverlays(values, display, part).map(({ load }) => load?.(signal)))
+/** Loads what the elements show from the internet. */
+export async function loadOverlays(overlays: Overlay[], signal: AbortSignal) {
+  await Promise.all(overlays.map(({ load }) => load?.(signal)))
 }
 
 /** The settings of the shown custom elements. When all are hidden, there is nothing to save. */

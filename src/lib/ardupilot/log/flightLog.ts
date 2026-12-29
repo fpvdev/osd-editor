@@ -7,7 +7,7 @@ import type { Sensors } from '../sensors'
 
 import { clockRate } from './clock'
 import { readSource } from './logSource'
-import { readAir } from './readers/air'
+import { hasAirspeed, readAir } from './readers/air'
 import { readFlights } from './readers/flights'
 import { readGps } from './readers/gps'
 import { readMissions } from './readers/mission'
@@ -40,6 +40,8 @@ export interface ArdupilotLog extends Pick<
   | 'armedFrom'
   | 'rollAt'
   | 'headingAt'
+  | 'groundSpeedAt'
+  | 'airspeedAt'
   | 'sticksAt'
   | 'positions'
 > {
@@ -74,13 +76,18 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
   const radioAt = readRadio(log)
   const messageAt = readMessages(log)
 
-  const statisticsAt = countStatistics(start, end, (time) => {
+  const groundSpeedAt = (time: number) => {
     const { velocityNorth, velocityEast } = velocityAt(time)
+
+    return Math.hypot(velocityNorth, velocityEast)
+  }
+
+  const statisticsAt = countStatistics(start, end, (time) => {
     const { homeDistance, altitude } = positionAt(time)
 
     return {
       isArmed: isArmedAt(time),
-      speed: Math.hypot(velocityNorth, velocityEast),
+      speed: groundSpeedAt(time),
       homeDistance,
       altitude,
       current: batteriesAt(time).current,
@@ -109,9 +116,9 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
   })
 
   const knownAirspeedAt = (time: number) => {
-    const { hasAirspeed, airspeed } = airAt(time)
+    const { hasAirspeed: isKnown, airspeed } = airAt(time)
 
-    return hasAirspeed ? airspeed : 0
+    return isKnown ? airspeed : 0
   }
 
   const steady = (valueAt: (time: number) => number, slack: number) =>
@@ -136,6 +143,8 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
     sensorsAt,
     rollAt,
     headingAt: yawAt,
+    groundSpeedAt: velocityAt(start).hasVelocity ? groundSpeedAt : null,
+    airspeedAt: hasAirspeed(log) ? knownAirspeedAt : null,
     steadyAttitude: steadyAttitude({ rollAt, pitchAt, yawAt }, start, end),
     steadyAirspeedAt: steady(knownAirspeedAt, AIRSPEED_SLACK),
     steadyAltitudeAt: steady((time) => positionAt(time).altitude, ALTITUDE_SLACK),

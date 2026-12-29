@@ -57,9 +57,12 @@ export function useLogScreens(props: LogScreensOptions) {
         altitudeLimit,
       })
 
-      return { display, scene, overlays: createOverlays(shown, display, { flight, span }) }
+      const speedUnit = model.speedUnit(shown)
+      const overlays = createOverlays(shown, display, { flight, span, speedUnit })
+
+      return { display, scene, overlays }
     },
-    [supportedDisplay, flight, source, isSmooth, altitudeLimit],
+    [model, supportedDisplay, flight, source, isSmooth, altitudeLimit],
   )
 
   return {

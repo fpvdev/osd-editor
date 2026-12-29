@@ -227,6 +227,8 @@ export function readFlight(log: Blackbox) {
     attitude,
     hasAttitude: known !== null,
     hasHeading: known?.hasHeading ?? false,
+    groundSpeedAt: gps.hasGps ? (time: number) => gps.speedAt(time) / 100 : null,
+    airspeedAt: (time: number) => valueAt(airspeed, time, 0) / 100,
     hasAltitude,
     hasDate: dateAt(sessions[0].start) !== null,
     power,

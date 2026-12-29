@@ -315,6 +315,8 @@ export function readFlight(log: Blackbox) {
     gps,
     statesAt,
     readingsAt,
+    groundSpeedAt: gps.hasGps ? (time: number) => gps.speedAt(time) / 100 : null,
+    airspeedAt: (time: number) => valueAt(sensors.airspeed, time, 0) / 100,
     hasDate: dateAt(log.sessions[0].start) !== null,
   }
 }

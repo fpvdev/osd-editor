@@ -38,6 +38,14 @@ function readAirspeed({ table }: LogSource) {
   }
 }
 
+/** Whether the airspeed was measured or estimated at any time. */
+export function hasAirspeed({ table }: LogSource) {
+  const { AsT: estimates, As: hasEstimate } = table('CTUN').numbers
+  const { H: health = [] } = instanceOf(table('ARSP'), 0).numbers
+
+  return hasEstimate ? !estimates || estimates.some((type) => type > 0) : health.some(Boolean)
+}
+
 /** The airspeed, the wind and the barometers. */
 export function readAir(log: LogSource) {
   const { table } = log

@@ -46,6 +46,20 @@ const ICONS: Record<PartSetting['part'], ReactNode> = {
       strokeLinejoin="round"
     />
   ),
+  needle: (
+    <g stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+      <path d="M4 14a7 7 0 1 1 10 0" />
+      <path d="M9 9.5 11.5 6" />
+    </g>
+  ),
+  ticks: (
+    <path
+      d="M9 1.5V5M1.5 9H5M13 9h3.5M3.7 3.7l2.4 2.4M14.3 3.7l-2.4 2.4"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+    />
+  ),
   outline: <circle cx={9} cy={9} r={6.5} stroke="currentColor" strokeWidth={2.5} />,
 }
 

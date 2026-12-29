@@ -8,6 +8,7 @@ import type { ExportScope } from './exportScopes'
 import type { Measures } from './layout'
 import type { Scene } from './scene'
 import type { SceneId } from './scenes'
+import type { SpeedUnit } from './speedUnits'
 
 export interface ElementState {
   isEnabled: boolean
@@ -56,7 +57,17 @@ export type CheckSetting = Setting<boolean>
 export interface PartSetting {
   name: string
   label: string
-  part: 'dot' | 'frame' | 'path' | 'home' | 'waypoint' | 'background' | 'map' | 'outline'
+  part:
+    | 'dot'
+    | 'frame'
+    | 'path'
+    | 'home'
+    | 'waypoint'
+    | 'background'
+    | 'map'
+    | 'outline'
+    | 'needle'
+    | 'ticks'
   /** Percent. */
   opacity?: NumberSetting
   /** Pixels of the picture. */
@@ -202,6 +213,7 @@ export interface OsdModel extends ElementModel {
   symbolSet: (values: Values) => Firmware
   /** Whether the altitude is in feet and not in meters. */
   isInFeet: (values: Values) => boolean
+  speedUnit: (values: Values) => SpeedUnit
   analogFonts: AnalogFonts
   settings: (values: Values, isAnalog: boolean) => OsdSettings
   screenSettings: (values: Values, screen: number, isAnalog: boolean) => OsdSettings

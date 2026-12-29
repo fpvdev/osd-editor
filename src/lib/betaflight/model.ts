@@ -129,6 +129,8 @@ export function createModel(source: string): OsdModel {
     goggles: GOGGLES_OPTIONS,
     displayOf: (goggles, _, __, camera) => displayOf(goggles, camera),
     isInFeet: (values) => settingsOf(values, FIRST_PROFILE, texts).units === 'imperial',
+    speedUnit: (values) =>
+      settingsOf(values, FIRST_PROFILE, texts).units === 'metric' ? 'km/h' : 'mph',
     symbolSet: () => 'betaflight',
     settings: osdSettings,
     note: () =>

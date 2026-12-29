@@ -19,7 +19,7 @@ import { modesInClips } from '@/lib/video/clipModes'
 import { startOf, type Clip } from '@/lib/video/clips'
 import {
   creditOf,
-  loadCustom,
+  loadOverlays,
   missingElements,
   withCustomElements,
 } from '@/lib/video/customElements'
@@ -158,7 +158,8 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
     return shown === null ? null : { screen: screenAt(shown), logTime: shown }
   }
 
-  const partOf = (cuts: ClipCut[]) => ({ flight, span: spanOf(recording, cuts) })
+  const createSavedScreen = (id: number, cuts: ClipCut[]) =>
+    createScreen(id, values, spanOf(recording, cuts))
 
   const warnings = screenWarnings(
     model,
@@ -328,9 +329,10 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           layout={frame}
           osd={{
             font,
-            screenOf: (id, cuts) => createScreen(id, values, partOf(cuts).span),
+            screenOf: createSavedScreen,
             osdAt,
-            load: (cuts, signal) => loadCustom(values, display, partOf(cuts), signal),
+            // They are the same on all screens.
+            load: (cuts, signal) => loadOverlays(createSavedScreen(screen, cuts).overlays, signal),
           }}
           credit={creditOf(values, flight)}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}

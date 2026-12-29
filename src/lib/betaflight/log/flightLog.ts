@@ -46,6 +46,8 @@ export function openLog(log: Blackbox): FlightLog {
     headingAt: flight.hasHeading ? flight.attitude.yawAt : null,
     gyro: readGyro(log),
     sticksAt: flight.sticksAt,
+    groundSpeedAt: flight.groundSpeedAt,
+    airspeedAt: missing.has('AIRSPEED') ? null : flight.airspeedAt,
     positions: flight.gps.positions,
     missing,
     createScene: (options) =>

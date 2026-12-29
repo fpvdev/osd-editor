@@ -1,4 +1,5 @@
 import { spaces, symbolText, zeros } from '../osd/firmware'
+import type { SpeedUnit } from '../osd/speedUnits'
 
 import type { Settings, Units } from './settings'
 
@@ -127,6 +128,14 @@ const SPEEDS: Record<Units, { factor: number; unit: string }> = {
 }
 
 const toSpeed = (value: number, units: Units) => fround(trunc(value) * fround(SPEEDS[units].factor))
+
+export const SPEED_UNITS: Record<Units, SpeedUnit> = {
+  imperial: 'mph',
+  'metric-mph': 'mph',
+  uk: 'mph',
+  metric: 'km/h',
+  aviation: 'kt',
+}
 
 /** osdFormatVelocityStr. */
 export function speed(centimeters: number, units: Units, is3d = false) {

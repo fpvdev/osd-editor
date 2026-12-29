@@ -5,6 +5,7 @@
  * `npm run update-osd-reference` compares the result with the original code.
  */
 import type { DrawnElement, VideoSystem, Write } from '../osd/display'
+import type { SpeedUnit } from '../osd/speedUnits'
 
 import firmware from './firmware.json'
 import { format } from './format'
@@ -174,6 +175,11 @@ function packDecimals(text: string) {
 const untilZero = (text: string) => text.split('\0', 1)[0]
 
 const unitsOf = (params: Params) => Math.min(3, Math.max(0, param(params, 'OSD_UNITS')))
+
+/** By the number of the units. */
+const SPEED_UNITS: SpeedUnit[] = ['km/h', 'mph', 'm/s', 'kt']
+
+export const speedUnit = (params: Params) => SPEED_UNITS[unitsOf(params)]
 
 export const isInFeet = (params: Params) => [IMPERIAL, AVIATION].includes(unitsOf(params))
 

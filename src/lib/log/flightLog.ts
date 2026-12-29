@@ -50,6 +50,10 @@ export interface FlightLog {
   gyro: { rollAt: (time: number) => number; yawAt: (time: number) => number } | null
   /** What the pilot did with the radio. Null when it is not known. */
   sticksAt: ((time: number) => Sticks) | null
+  /** Meters per second. Null when it is not known. */
+  groundSpeedAt: ((time: number) => number) | null
+  /** Meters per second. Null when it is not known. */
+  airspeedAt: ((time: number) => number) | null
   /** Null when the log has no places of the aircraft. */
   positions: Positions | null
   /** Elements that are not shown, because the log does not have their values. */

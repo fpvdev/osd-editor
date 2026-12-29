@@ -17,7 +17,7 @@ import {
 } from './file'
 import { readTexts, settingsOf, type FileTexts } from './fileSettings'
 import analogFont from './fonts/default.bin?url'
-import { isMetric } from './format'
+import { isMetric, SPEED_UNITS } from './format'
 import { displayOf, GOGGLES_OPTIONS } from './goggles'
 import { ELEMENT_GROUPS, ELEMENT_LABELS } from './labels'
 import { osdSettings } from './osdSettings'
@@ -125,6 +125,7 @@ export function createModel(source: string): OsdModel {
     goggles: GOGGLES_OPTIONS,
     displayOf: (goggles, _, __, camera) => displayOf(goggles, camera),
     isInFeet: (values) => !isMetric(settingsOf(values, texts).units),
+    speedUnit: (values) => SPEED_UNITS[settingsOf(values, texts).units],
     symbolSet: (values) =>
       settingsOf(values, texts).symbols === 'betaflight' ? 'betaflight' : 'inav',
     settings: osdSettings,
