@@ -2,6 +2,13 @@ import { Button } from '@/components/ui/button'
 
 import { SyncIcon, type SyncStatus } from './SyncIcon'
 
+/** The same as of the icons. */
+const LABEL_COLORS: Partial<Record<SyncStatus['status'], string>> = {
+  found: 'text-primary',
+  manual: 'text-primary',
+  failed: 'text-amber-400',
+}
+
 function labelOf(sync: SyncStatus) {
   switch (sync.status) {
     case 'idle':
@@ -28,7 +35,7 @@ export function SyncButton({ status, isOpen, onClick }: SyncButtonProps) {
   return (
     <Button variant="outline" className="tabular-nums" aria-expanded={isOpen} onClick={onClick}>
       <SyncIcon {...status} />
-      {labelOf(status)}
+      <span className={LABEL_COLORS[status.status]}>{labelOf(status)}</span>
     </Button>
   )
 }

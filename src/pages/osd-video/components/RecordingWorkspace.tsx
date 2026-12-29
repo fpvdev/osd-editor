@@ -41,6 +41,7 @@ import { PictureOptions } from './PictureOptions'
 import { PlaybackBar } from './PlaybackBar'
 import { SaveVideoDialog } from './SaveVideoDialog'
 import { formatShift, ShiftFields } from './ShiftFields'
+import { SlidingBlock } from './SlidingBlock'
 import { VideoPicture } from './VideoPicture'
 
 /** The video leaves a place for the player under it. */
@@ -192,45 +193,47 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
           </ScreenStage>
         </VideoPicture>
         <PlaybackBar playback={playback} duration={duration} modes={[]} chosenTime={chosenTime} />
-        <PictureOptions
-          parts={parts}
-          frame={player && frameChoice}
-          options={options}
-          screens={null}
-          guides={{ hasGrid, hasCenter, showGrid, showCenter }}
-          chosenTime={chosenTime}
-          duration={duration}
-          emptyNote={shownMoment ? null : emptyNote(places.indexOf(clip) !== -1)}
-          timeButton={
-            player && (
-              <Button
-                variant="outline"
-                className="tabular-nums"
-                aria-expanded={hasTimeShift}
-                onClick={() => showTimeShift(!hasTimeShift)}
-              >
-                <TimerIcon />
-                Shift {formatShift(shift)} s
-              </Button>
-            )
-          }
-          onCrop={() => openDialog('crop')}
-        />
-        {hasTimeShift && (
-          <section
-            aria-label="Sync the OSD with the video"
-            className="space-y-2 rounded-lg border p-3 text-sm"
-          >
-            <p className="text-pretty text-muted-foreground">
-              They begin together. Shift the OSD if it is early or late.
-            </p>
-            <ShiftFields
-              shift={shift}
-              maxShift={clip.video.duration}
-              onShift={(next) => edits.setTiming({ shift: next, drift: 0 }, SHIFT)}
-            />
-          </section>
-        )}
+        <div>
+          <PictureOptions
+            parts={parts}
+            frame={player && frameChoice}
+            options={options}
+            screens={null}
+            guides={{ hasGrid, hasCenter, showGrid, showCenter }}
+            chosenTime={chosenTime}
+            duration={duration}
+            emptyNote={shownMoment ? null : emptyNote(places.indexOf(clip) !== -1)}
+            timeButton={
+              player && (
+                <Button
+                  variant="outline"
+                  className="tabular-nums"
+                  aria-expanded={hasTimeShift}
+                  onClick={() => showTimeShift(!hasTimeShift)}
+                >
+                  <TimerIcon />
+                  Shift {formatShift(shift)} s
+                </Button>
+              )
+            }
+            onCrop={() => openDialog('crop')}
+          />
+          <SlidingBlock isOpen={hasTimeShift}>
+            <section
+              aria-label="Sync the OSD with the video"
+              className="space-y-2 rounded-lg border p-3 text-sm"
+            >
+              <p className="text-pretty text-muted-foreground">
+                They begin together. Shift the OSD if it is early or late.
+              </p>
+              <ShiftFields
+                shift={shift}
+                maxShift={clip.video.duration}
+                onShift={(next) => edits.setTiming({ shift: next, drift: 0 }, SHIFT)}
+              />
+            </section>
+          </SlidingBlock>
+        </div>
       </EditorColumns>
 
       {dialog === 'font' && (

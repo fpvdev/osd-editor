@@ -6,7 +6,8 @@ const MIN_COLUMN = '28rem'
 /** The widths of the picture and its column, so that all fits the window. */
 const pictureSize = (aspect: number, spaceBelow: string) =>
   ({
-    '--picture': `max(${MIN_COLUMN} * ${Math.min(1, aspect)}, (100svh - ${spaceBelow}) * ${aspect})`,
+    '--space-below': spaceBelow,
+    '--picture': `max(${MIN_COLUMN} * ${Math.min(1, aspect)}, (100svh - var(--space-below)) * ${aspect})`,
     '--column': `max(${MIN_COLUMN}, var(--picture))`,
   }) as CSSProperties
 
@@ -23,7 +24,7 @@ interface EditorColumnsProps {
 export function EditorColumns({ aspect, spaceBelow, panel, children }: EditorColumnsProps) {
   return (
     <main
-      className="mx-auto px-4 py-4 sm:px-6 lg:max-w-[calc(var(--column)+38.5rem)]"
+      className="mx-auto transition-[--space-below] duration-200 ease-out px-4 py-4 sm:px-6 lg:max-w-[calc(var(--column)+38.5rem)]"
       style={pictureSize(aspect, spaceBelow)}
     >
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,var(--column))_minmax(19rem,1fr)] lg:items-start lg:gap-6">

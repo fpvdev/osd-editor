@@ -19,6 +19,13 @@
   }
 }
 
+/* It has a type, so that the picture can change its size smoothly. */
+@property --space-below {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 @utility pixelated {
   image-rendering: pixelated;
 }

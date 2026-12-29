@@ -50,6 +50,7 @@ import { LogCanvas } from './LogCanvas'
 import { PictureOptions } from './PictureOptions'
 import { PlaybackBar } from './PlaybackBar'
 import { SaveVideoDialog } from './SaveVideoDialog'
+import { SlidingBlock } from './SlidingBlock'
 import { SyncButton } from './SyncButton'
 import { TimeShift } from './TimeShift'
 import { VideoPicture } from './VideoPicture'
@@ -246,46 +247,50 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           modes={modes}
           chosenTime={chosenTime}
         />
-        <PictureOptions
-          parts={parts}
-          frame={player && frameChoice}
-          options={options}
-          screens={screens}
-          guides={{ hasGrid, hasCenter, showGrid, showCenter }}
-          chosenTime={chosenTime}
-          duration={duration}
-          emptyNote={
-            logTimeIn(clip, playback.clipTime) === null
-              ? 'The log has nothing for this moment'
-              : null
-          }
-          timeButton={
-            sync && (
-              <SyncButton
-                status={isManual ? { status: 'manual' } : sync.state}
-                isOpen={syncBlock.isOpen}
-                onClick={syncBlock.toggle}
-              />
-            )
-          }
-          onCrop={() => openDialog('crop')}
-        />
-        {hasTimeShift && (
-          <TimeShift
-            log={flight}
-            shift={shift}
-            maxShift={flight.end - flight.start}
-            status={isManual ? { status: 'manual' } : sync.state}
-            onSync={() =>
-              sync.start(clip, (found) =>
-                setTiming({ shift: expectedStart - found.recordingStart, drift: found.drift }),
+        <div>
+          <PictureOptions
+            parts={parts}
+            frame={player && frameChoice}
+            options={options}
+            screens={screens}
+            guides={{ hasGrid, hasCenter, showGrid, showCenter }}
+            chosenTime={chosenTime}
+            duration={duration}
+            emptyNote={
+              logTimeIn(clip, playback.clipTime) === null
+                ? 'The log has nothing for this moment'
+                : null
+            }
+            timeButton={
+              sync && (
+                <SyncButton
+                  status={isManual ? { status: 'manual' } : sync.state}
+                  isOpen={syncBlock.isOpen}
+                  onClick={syncBlock.toggle}
+                />
               )
             }
-            onCancel={sync.cancel}
-            onShift={moveOsd}
-            onMoment={(time) => moveOsd(shift + logTime - time)}
+            onCrop={() => openDialog('crop')}
           />
-        )}
+          <SlidingBlock isOpen={hasTimeShift}>
+            {sync && (
+              <TimeShift
+                log={flight}
+                shift={shift}
+                maxShift={flight.end - flight.start}
+                status={isManual ? { status: 'manual' } : sync.state}
+                onSync={() =>
+                  sync.start(clip, (found) =>
+                    setTiming({ shift: expectedStart - found.recordingStart, drift: found.drift }),
+                  )
+                }
+                onCancel={sync.cancel}
+                onShift={moveOsd}
+                onMoment={(time) => moveOsd(shift + logTime - time)}
+              />
+            )}
+          </SlidingBlock>
+        </div>
         <ScreenNotes warnings={warnings} note={null} />
       </EditorColumns>
 
