@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 const EARLIER = [-1, -0.1]
 const LATER = [0.1, 1]
 
-const formatShift = (shift: number) => {
+export const formatShift = (shift: number) => {
   const text = shift.toFixed(1)
 
   return Number(text) > 0 ? `+${text}` : text.replace(/^-(0\.0)$/, '$1')

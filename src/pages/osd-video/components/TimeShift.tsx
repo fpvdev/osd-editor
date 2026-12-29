@@ -1,40 +1,40 @@
-import { CheckIcon, WandSparklesIcon } from 'lucide-react'
+import { WandSparklesIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import type { MatchSource } from '@/lib/video/sync/matchVideo'
-
-import type { MatchState } from '../hooks/useMotionMatch'
+import { cn } from '@/lib/utils'
+import type { SyncSource } from '@/lib/video/sync/syncVideo'
 
 import { MomentSelect, type FlightMoments } from './MomentSelect'
 import { ShiftFields } from './ShiftFields'
+import { SyncIcon, type SyncStatus } from './SyncIcon'
 
-const MATCHED: Record<MatchSource, string> = {
-  gyroscope: 'Matched by gyro data from the video',
-  picture: 'Matched by turns in the picture',
+const SYNCED: Record<SyncSource, string> = {
+  gyroscope: 'Synced by gyro data from the video',
+  picture: 'Synced by turns in the picture',
+}
+
+const STATUS_COLORS: Partial<Record<SyncStatus['status'], string>> = {
+  found: 'text-primary',
+  failed: 'text-amber-400',
 }
 
 const formatDrift = (drift: number) => `${Math.abs(drift * 100).toFixed(2)}%`
 
-function MatchStatus({ state }: { state: MatchState }) {
-  if (state.status === 'comparing') {
-    return `Comparing the turns in the video and in the log, ${Math.round(state.progress * 100)}%`
+function describe(sync: SyncStatus) {
+  switch (sync.status) {
+    case 'idle':
+      return 'Finds the right time by the turns of the aircraft'
+    case 'comparing':
+      return `Comparing the turns in the video and in the log, ${Math.round(sync.progress * 100)}%`
+    case 'found':
+      return sync.drift === 0
+        ? SYNCED[sync.source]
+        : `${SYNCED[sync.source]}, clock drift of ${formatDrift(sync.drift)} corrected`
+    case 'manual':
+      return 'Synced manually'
+    case 'failed':
+      return sync.reason
   }
-
-  if (state.status === 'found') {
-    return (
-      <span className="flex items-center gap-1.5 text-primary">
-        <CheckIcon className="size-4 shrink-0" />
-        {MATCHED[state.source]}
-        {state.drift !== 0 && `, clock drift of ${formatDrift(state.drift)} corrected`}
-      </span>
-    )
-  }
-
-  if (state.status === 'failed') {
-    return <span className="text-amber-400">{state.reason}</span>
-  }
-
-  return 'Finds the right time by the turns of the aircraft'
 }
 
 interface TimeShiftProps {
@@ -42,41 +42,46 @@ interface TimeShiftProps {
   /** By how many seconds the OSD is later than expected. */
   shift: number
   maxShift: number
-  state: MatchState
-  onMatch: () => void
+  status: SyncStatus
+  onSync: () => void
   onCancel: () => void
   onShift: (shift: number) => void
   /** Gets the time of the log that the shown frame must have. */
   onMoment: (logTime: number) => void
 }
 
-/** Matches the log with the video. */
+/** Syncs the log with the video. */
 export function TimeShift(props: TimeShiftProps) {
-  const { log, shift, maxShift, state } = props
-  const { onMatch, onCancel, onShift, onMoment } = props
-  const isComparing = state.status === 'comparing'
+  const { log, shift, maxShift, status, onSync, onCancel, onShift, onMoment } = props
 
   return (
-    <section className="divide-y rounded-lg border text-sm">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3">
-        <div className="min-w-56 flex-1 space-y-0.5">
-          <h2 className="font-medium">Match the OSD with the video</h2>
-          <p role="status" className="text-pretty text-muted-foreground tabular-nums">
-            <MatchStatus state={state} />
-          </p>
-        </div>
-        {isComparing ? (
+    <section
+      aria-label="Sync the OSD with the video"
+      className="space-y-2 rounded-lg border p-3 text-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          role="status"
+          className={cn(
+            'flex items-center gap-1.5 text-muted-foreground tabular-nums [&_svg]:size-4 [&_svg]:shrink-0',
+            STATUS_COLORS[status.status],
+          )}
+        >
+          <SyncIcon {...status} />
+          {describe(status)}
+        </p>
+        {status.status === 'comparing' ? (
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
         ) : (
-          <Button variant="secondary" onClick={onMatch}>
+          <Button variant="secondary" onClick={onSync}>
             <WandSparklesIcon />
-            Match automatically
+            Sync automatically
           </Button>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <ShiftFields shift={shift} maxShift={maxShift} onShift={onShift} />
         <MomentSelect log={log} onChoose={onMoment} />
       </div>

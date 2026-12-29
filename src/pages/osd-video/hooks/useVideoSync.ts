@@ -4,17 +4,17 @@ import type { FlightLog } from '@/lib/log/flightLog'
 import { VideoError } from '@/lib/video/boxes'
 import type { Clip } from '@/lib/video/clips'
 import { logRate, recordingStartOf } from '@/lib/video/recording'
-import { matchVideo, type MatchSource } from '@/lib/video/sync/matchVideo'
+import { syncVideo, type SyncSource } from '@/lib/video/sync/syncVideo'
 
 interface FoundRecording {
   /** The time of the log when the first clip begins. */
   recordingStart: number
   /** By which part the clock of the log is faster than expected. */
   drift: number
-  source: MatchSource
+  source: SyncSource
 }
 
-export type MatchState =
+export type SyncState =
   | { status: 'idle' }
   | ({ status: 'found' } & FoundRecording)
   | { status: 'comparing'; progress: number }
@@ -24,14 +24,14 @@ type OnFound = (found: FoundRecording) => void
 
 const NOT_FOUND = 'No clear match. It needs a clean video with turns.'
 
-async function matchClips(
+async function syncClips(
   clips: Clip[],
   flight: FlightLog,
   onProgress: (progress: number) => void,
   signal: AbortSignal,
 ) {
   for (const [i, clip] of clips.entries()) {
-    const found = await matchVideo({
+    const found = await syncVideo({
       video: clip.video,
       flight,
       rate: logRate(clip, flight.clockRate),
@@ -51,15 +51,16 @@ async function matchClips(
 }
 
 /** Finds the place of the video in the log by how the camera rolls. The first search starts at once. */
-export function useMotionMatch(clips: Clip[], flight: FlightLog, onFirstFound: OnFound) {
-  const [state, setState] = useState<MatchState>({ status: 'comparing', progress: 0 })
+export function useVideoSync(clips: Clip[], flight: FlightLog, onFirstFound: OnFound) {
+  const [state, setState] = useState<SyncState>({ status: 'comparing', progress: 0 })
+  const [lastFound, setLastFound] = useState<FoundRecording | null>(null)
   const running = useRef<AbortController | null>(null)
 
   const run = async (ordered: Clip[], onFound: OnFound) => {
     const controller = new AbortController()
     const { signal } = controller
 
-    const show = (next: MatchState) => {
+    const show = (next: SyncState) => {
       if (!signal.aborted) {
         setState(next)
       }
@@ -69,7 +70,7 @@ export function useMotionMatch(clips: Clip[], flight: FlightLog, onFirstFound: O
     running.current = controller
 
     try {
-      const match = await matchClips(
+      const found = await syncClips(
         ordered,
         flight,
         (progress) => show({ status: 'comparing', progress }),
@@ -78,11 +79,12 @@ export function useMotionMatch(clips: Clip[], flight: FlightLog, onFirstFound: O
 
       signal.throwIfAborted()
 
-      if (match === null) {
+      if (found === null) {
         show({ status: 'failed', reason: NOT_FOUND })
       } else {
-        show({ status: 'found', ...match })
-        onFound(match)
+        show({ status: 'found', ...found })
+        setLastFound(found)
+        onFound(found)
       }
     } catch (cause) {
       const reason =
@@ -102,6 +104,8 @@ export function useMotionMatch(clips: Clip[], flight: FlightLog, onFirstFound: O
 
   return {
     state,
+    /** Stays while another search runs, and also when that one finds nothing. */
+    lastFound,
     /** Begins with the clip that is open. */
     start: (clip: Clip, onFound: OnFound) => {
       setState({ status: 'comparing', progress: 0 })
@@ -109,9 +113,9 @@ export function useMotionMatch(clips: Clip[], flight: FlightLog, onFirstFound: O
     },
     cancel: () => {
       running.current?.abort()
-      setState({ status: 'idle' })
+      setState(lastFound ? { status: 'found', ...lastFound } : { status: 'idle' })
     },
   }
 }
 
-export type MotionMatch = ReturnType<typeof useMotionMatch>
+export type VideoSync = ReturnType<typeof useVideoSync>

@@ -23,10 +23,10 @@ export function LogEditor({ log, onLeave }: LogEditorProps) {
   return (
     <VideoWorkspace
       opened={opened}
-      match={null}
+      sync={null}
       log={log}
       expectedStart={flight.start}
-      matchedTiming={NO_SHIFT}
+      syncedTiming={NO_SHIFT}
       onLeave={onLeave}
     />
   )

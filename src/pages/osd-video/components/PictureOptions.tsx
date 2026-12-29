@@ -1,4 +1,5 @@
 import { CropIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { GuideToggles, type Guides } from '@/components/GuideToggles'
@@ -33,12 +34,15 @@ interface PictureOptionsProps {
   duration: number
   /** Tells that there is no OSD for the shown moment. */
   emptyNote: string | null
+  /** Opens the time shift. */
+  timeButton: ReactNode
   onCrop: () => void
 }
 
 /** The row under the player. */
 export function PictureOptions(props: PictureOptionsProps) {
-  const { parts, frame, options, screens, guides, chosenTime, duration, emptyNote, onCrop } = props
+  const { parts, frame, options, screens, guides, chosenTime, duration } = props
+  const { emptyNote, timeButton, onCrop } = props
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -69,7 +73,10 @@ export function PictureOptions(props: PictureOptionsProps) {
       )}
       <GuideToggles guides={guides} />
       {chosenTime.isChosen && <ChosenTimeFields chosenTime={chosenTime} duration={duration} />}
-      {emptyNote && <span className="ml-auto text-sm text-amber-400">{emptyNote}</span>}
+      <div className="ml-auto flex items-center gap-3">
+        {emptyNote && <span className="text-sm text-amber-400">{emptyNote}</span>}
+        {timeButton}
+      </div>
     </div>
   )
 }

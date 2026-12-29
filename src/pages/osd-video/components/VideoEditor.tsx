@@ -3,9 +3,9 @@ import { useState, type MouseEvent } from 'react'
 import type { Clip } from '@/lib/video/clips'
 import { NO_SHIFT } from '@/lib/video/recording'
 
-import { useMotionMatch } from '../hooks/useMotionMatch'
 import { useVideoClips } from '../hooks/useOpenedClips'
 import type { OpenedLog } from '../hooks/useVideoFiles'
+import { useVideoSync } from '../hooks/useVideoSync'
 
 import { VideoWorkspace } from './VideoWorkspace'
 
@@ -21,21 +21,21 @@ interface VideoEditorProps {
 /** Puts the OSD over a video. */
 export function VideoEditor({ clips, log, onLeave }: VideoEditorProps) {
   const { flight } = log
-  const [matchedTiming, setMatchedTiming] = useState(NO_SHIFT)
+  const [syncedTiming, setSyncedTiming] = useState(NO_SHIFT)
   const opened = useVideoClips(clips)
   const expectedStart = flight.armedFrom + RECORDING_DELAY
 
-  const match = useMotionMatch(clips, flight, ({ recordingStart, drift }) =>
-    setMatchedTiming({ shift: expectedStart - recordingStart, drift }),
+  const sync = useVideoSync(clips, flight, ({ recordingStart, drift }) =>
+    setSyncedTiming({ shift: expectedStart - recordingStart, drift }),
   )
 
   return (
     <VideoWorkspace
       opened={opened}
-      match={match}
+      sync={sync}
       log={log}
       expectedStart={expectedStart}
-      matchedTiming={matchedTiming}
+      syncedTiming={syncedTiming}
       onLeave={onLeave}
     />
   )

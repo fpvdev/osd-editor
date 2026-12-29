@@ -1,4 +1,4 @@
-import { DownloadIcon, TypeIcon } from 'lucide-react'
+import { DownloadIcon, TimerIcon, TypeIcon } from 'lucide-react'
 import { useMemo, useState, type MouseEvent } from 'react'
 
 import { AppHeader } from '@/components/AppHeader'
@@ -6,6 +6,7 @@ import { ElementPanel } from '@/components/ElementPanel'
 import { HeaderButton, UndoButtons } from '@/components/HeaderButtons'
 import { ScreenStage } from '@/components/ScreenStage'
 import { ViewFontDialog } from '@/components/ViewFontDialog'
+import { Button } from '@/components/ui/button'
 import { useElementKeys } from '@/hooks/useElementKeys'
 import { useElements } from '@/hooks/useElements'
 import { useViewFont } from '@/hooks/useViewFont'
@@ -39,13 +40,12 @@ import { LogCanvas } from './LogCanvas'
 import { PictureOptions } from './PictureOptions'
 import { PlaybackBar } from './PlaybackBar'
 import { SaveVideoDialog } from './SaveVideoDialog'
-import { ShiftFields } from './ShiftFields'
+import { formatShift, ShiftFields } from './ShiftFields'
 import { VideoPicture } from './VideoPicture'
 
-/** The video leaves a place for the player and the time shift under it. */
-const SPACE_BELOW = '16.5rem'
-/** There is no time shift without a video. */
-const SPACE_BELOW_OSD = '11rem'
+/** The video leaves a place for the player under it. */
+const SPACE_BELOW = '11.25rem'
+const SPACE_BELOW_WITH_SHIFT = '17rem'
 
 /** Quick shifts are one step of the history. */
 const SHIFT = 'shift'
@@ -94,6 +94,7 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [hasGrid, showGrid] = useState(false)
   const [hasCenter, showCenter] = useState(false)
+  const [hasTimeShift, showTimeShift] = useState(false)
 
   const size = clip.video.video
   const options = useOsdOptions(false, videoSettings)
@@ -169,7 +170,7 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
 
       <EditorColumns
         aspect={frame.aspect}
-        spaceBelow={player ? SPACE_BELOW : SPACE_BELOW_OSD}
+        spaceBelow={hasTimeShift ? SPACE_BELOW_WITH_SHIFT : SPACE_BELOW}
         panel={<ElementPanel model={model} screen={screen} elements={elements} />}
       >
         <VideoPicture layout={frame} player={player}>
@@ -200,16 +201,29 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
           chosenTime={chosenTime}
           duration={duration}
           emptyNote={shownMoment ? null : emptyNote(places.indexOf(clip) !== -1)}
+          timeButton={
+            player && (
+              <Button
+                variant="outline"
+                className="tabular-nums"
+                aria-expanded={hasTimeShift}
+                onClick={() => showTimeShift(!hasTimeShift)}
+              >
+                <TimerIcon />
+                Shift {formatShift(shift)} s
+              </Button>
+            )
+          }
           onCrop={() => openDialog('crop')}
         />
-        {player && (
-          <section className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border p-3 text-sm">
-            <div className="space-y-0.5">
-              <h2 className="font-medium">Match the OSD with the video</h2>
-              <p className="text-pretty text-muted-foreground">
-                They begin together. Shift the OSD if it is early or late.
-              </p>
-            </div>
+        {hasTimeShift && (
+          <section
+            aria-label="Sync the OSD with the video"
+            className="space-y-2 rounded-lg border p-3 text-sm"
+          >
+            <p className="text-pretty text-muted-foreground">
+              They begin together. Shift the OSD if it is early or late.
+            </p>
             <ShiftFields
               shift={shift}
               maxShift={clip.video.duration}
@@ -245,7 +259,7 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
           clip={clip}
           isAll={shownClips.length > 1}
           hasVideo={player !== null}
-          isMatching={false}
+          isSyncing={false}
           layout={frame}
           osd={{ font, screenOf: (index) => createRecordedScreen(arranged[index], values), osdAt }}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}

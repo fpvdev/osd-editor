@@ -33,14 +33,15 @@ import { useFirstLayout } from '../hooks/useFirstLayout'
 import { useFlightFont } from '../hooks/useFlightFont'
 import { useFrameChoice } from '../hooks/useFrameChoice'
 import { useLogScreens } from '../hooks/useLogScreens'
-import type { MatchState, MotionMatch } from '../hooks/useMotionMatch'
 import type { OpenedClips } from '../hooks/useOpenedClips'
 import { unsavedNote, useOpenedLayout } from '../hooks/useOpenedLayout'
 import { useOsdOptions } from '../hooks/useOsdOptions'
 import { useSeekKeys } from '../hooks/useSeekKeys'
 import { useSpaceKey } from '../hooks/useSpaceKey'
+import { useSyncBlock } from '../hooks/useSyncBlock'
 import { useVideoEdits } from '../hooks/useVideoEdits'
 import type { OpenedLog } from '../hooks/useVideoFiles'
+import type { VideoSync } from '../hooks/useVideoSync'
 
 import { CropDialog } from './CropDialog'
 import { EditorColumns } from './EditorColumns'
@@ -49,35 +50,35 @@ import { LogCanvas } from './LogCanvas'
 import { PictureOptions } from './PictureOptions'
 import { PlaybackBar } from './PlaybackBar'
 import { SaveVideoDialog } from './SaveVideoDialog'
+import { SyncButton } from './SyncButton'
 import { TimeShift } from './TimeShift'
 import { VideoPicture } from './VideoPicture'
 
-/** The video leaves a place for the player and the time shift under it. */
-const SPACE_BELOW = '19.5rem'
-/** There is no time shift without a video. */
-const SPACE_BELOW_LOG = '12rem'
+/** The video leaves a place for the player under it. */
+const SPACE_BELOW = '12rem'
+const SPACE_BELOW_WITH_SHIFT = '18rem'
 
 /** Quick shifts are one step of the history. */
 const SHIFT = 'shift'
-const MATCH_TOLERANCE = 0.001
+const SYNC_TOLERANCE = 0.001
 
 type OpenDialog = 'font' | 'layout' | 'crop' | 'save'
 
 interface VideoWorkspaceProps {
   opened: OpenedClips
   /** Null without a video. */
-  match: MotionMatch | null
+  sync: VideoSync | null
   log: OpenedLog
   /** The time of the log when the first clip is expected to begin. */
   expectedStart: number
   /** It was found by the video, and is used until another one is chosen. */
-  matchedTiming: Timing
+  syncedTiming: Timing
   onLeave: (event: MouseEvent, path: string) => void
 }
 
 /** Shows the OSD of the log and changes its elements. */
 export function VideoWorkspace(props: VideoWorkspaceProps) {
-  const { opened, match, log, expectedStart, matchedTiming, onLeave } = props
+  const { opened, sync, log, expectedStart, syncedTiming, onLeave } = props
   const { name, rename, clips, clip, shownClips, parts, player } = opened
   const { flight } = log
   const firstLayout = useFirstLayout(log)
@@ -87,7 +88,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   const playback = useChosenPlayback(opened.playback, chosenTime)
   const model = useMemo(() => createModel(layout.source), [layout.source])
   const openedLayout = useOpenedLayout(firstLayout, model, edits)
-  const timing = edits.timing ?? matchedTiming
+  const timing = edits.timing ?? syncedTiming
   const { shift, drift } = timing
 
   const [dialog, setDialog] = useState<OpenDialog | null>(flight.layout === null ? 'layout' : null)
@@ -172,9 +173,12 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
     crop: frameChoice.crop,
   })
 
-  // The time can be changed after a match, also by an undo.
-  const isOutdated = (state: MatchState) =>
-    state.status === 'found' && Math.abs(state.recordingStart - recordingStart) > MATCH_TOLERANCE
+  const syncBlock = useSyncBlock(sync?.state ?? null)
+  const hasTimeShift = sync !== null && syncBlock.isOpen
+  const syncedShift = sync?.lastFound ? expectedStart - sync.lastFound.recordingStart : 0
+  // The time can be changed by hand, and also by an undo.
+  const isManual =
+    sync?.state.status !== 'comparing' && Math.abs(shift - syncedShift) > SYNC_TOLERANCE
 
   const moveOsd = (next: number) => setTiming({ shift: next, drift }, SHIFT)
   const closeDialog = () => setDialog(null)
@@ -212,7 +216,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
 
       <EditorColumns
         aspect={frame.aspect}
-        spaceBelow={player ? SPACE_BELOW : SPACE_BELOW_LOG}
+        spaceBelow={hasTimeShift ? SPACE_BELOW_WITH_SHIFT : SPACE_BELOW}
         panel={
           <ElementPanel model={videoModel} screen={screen} elements={elements} missing={missing} />
         }
@@ -254,20 +258,29 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
               ? 'The log has nothing for this moment'
               : null
           }
+          timeButton={
+            sync && (
+              <SyncButton
+                status={isManual ? { status: 'manual' } : sync.state}
+                isOpen={syncBlock.isOpen}
+                onClick={syncBlock.toggle}
+              />
+            )
+          }
           onCrop={() => openDialog('crop')}
         />
-        {match && (
+        {hasTimeShift && (
           <TimeShift
             log={flight}
             shift={shift}
             maxShift={flight.end - flight.start}
-            state={isOutdated(match.state) ? { status: 'idle' } : match.state}
-            onMatch={() =>
-              match.start(clip, (found) =>
+            status={isManual ? { status: 'manual' } : sync.state}
+            onSync={() =>
+              sync.start(clip, (found) =>
                 setTiming({ shift: expectedStart - found.recordingStart, drift: found.drift }),
               )
             }
-            onCancel={match.cancel}
+            onCancel={sync.cancel}
             onShift={moveOsd}
             onMoment={(time) => moveOsd(shift + logTime - time)}
           />
@@ -311,7 +324,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           clip={clip}
           isAll={shownClips.length > 1}
           hasVideo={player !== null}
-          isMatching={match?.state.status === 'comparing'}
+          isSyncing={sync?.state.status === 'comparing'}
           layout={frame}
           osd={{
             font,

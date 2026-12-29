@@ -66,13 +66,13 @@ async function measureRolls({ video, range, onProgress, signal }: PartOptions) {
 }
 
 /** Where the turns of the camera were taken from. */
-export type MatchSource = 'gyroscope' | 'picture'
+export type SyncSource = 'gyroscope' | 'picture'
 
-export interface VideoMatch extends Place {
-  source: MatchSource
+export interface FoundSync extends Place {
+  source: SyncSource
 }
 
-interface MatchOptions {
+interface SyncOptions {
   video: Video
   flight: FlightLog
   /** Seconds of the log in one of the video. */
@@ -81,10 +81,10 @@ interface MatchOptions {
   signal: AbortSignal
 }
 
-async function matchCamera(
+async function syncByCamera(
   { file, cameraData }: Video,
   motions: LogMotion[],
-  { rate, signal }: MatchOptions,
+  { rate, signal }: SyncOptions,
 ) {
   if (!cameraData?.samples.length) {
     return null
@@ -96,7 +96,7 @@ async function matchCamera(
   return place && followClock(place, search)
 }
 
-async function matchPicture(video: Video, motions: LogMotion[], options: MatchOptions) {
+async function syncByPicture(video: Video, motions: LogMotion[], options: SyncOptions) {
   const { rate, onProgress, signal } = options
   const isShort = video.duration < PART_SECONDS * PARTS.length
   const length = isShort ? video.duration : PART_SECONDS
@@ -134,16 +134,16 @@ async function matchPicture(video: Video, motions: LogMotion[], options: MatchOp
  * Finds the place of the video in the log, or null when nothing fits clearly.
  * Some cameras save their own motion. Otherwise it is measured in the picture.
  */
-export async function matchVideo(options: MatchOptions): Promise<VideoMatch | null> {
+export async function syncVideo(options: SyncOptions): Promise<FoundSync | null> {
   const { video, flight } = options
   const motions = readMotions(flight)
-  const camera = await matchCamera(video, motions, options)
+  const camera = await syncByCamera(video, motions, options)
 
   if (camera) {
     return { ...camera, source: 'gyroscope' }
   }
 
-  const picture = await matchPicture(video, motions, options)
+  const picture = await syncByPicture(video, motions, options)
 
   return picture && { ...picture, source: 'picture' }
 }

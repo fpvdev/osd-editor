@@ -46,7 +46,7 @@ interface SaveVideoDialogProps {
   /** Without a video only the OSD can be saved. */
   hasVideo: boolean
   /** It slows the saving down, so the time cannot be told yet. */
-  isMatching: boolean
+  isSyncing: boolean
   layout: VideoFrameLayout
   osd: ClipsOsd
   /** The authors of the map in the OSD. */
@@ -57,7 +57,7 @@ interface SaveVideoDialogProps {
 }
 
 export function SaveVideoDialog(props: SaveVideoDialogProps) {
-  const { name, clips, clip, isAll, hasVideo, isMatching, layout, osd, chosenRange } = props
+  const { name, clips, clip, isAll, hasVideo, isSyncing, layout, osd, chosenRange } = props
   const { credit, onClose } = props
   const choices = useSaveChoices({ clips, clip, isAll, hasVideo, layout, chosenRange })
   const { isVideo, isSeparate, chosenClips, range, size, framerate, format, bitrate } = choices
@@ -96,7 +96,7 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
   ]
 
   const speed = useSaveSpeed(
-    isReady && !isMatching && saving.status === 'idle' ? settings.join() : null,
+    isReady && !isSyncing && saving.status === 'idle' ? settings.join() : null,
     describeSample,
   )
 
