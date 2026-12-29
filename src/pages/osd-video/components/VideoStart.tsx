@@ -1,4 +1,4 @@
-import { CircleAlertIcon } from 'lucide-react'
+import { CircleAlertIcon, TriangleAlertIcon } from 'lucide-react'
 
 import { FileDrop } from '@/components/FileDrop'
 import { StartHeader } from '@/components/StartHeader'
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import type { Section } from '@/lib/sections'
 import { formatTime } from '@/lib/time'
 import type { Clip } from '@/lib/video/clips'
+import { canWriteToDisk } from '@/lib/video/output'
 
 import { OSD_FILES, VIDEO_FILES, type OpenedOsd, type VideoFiles } from '../hooks/useVideoFiles'
 
@@ -64,6 +65,15 @@ export function VideoStart({ section, files }: VideoStartProps) {
             video. You can also drop them anywhere on the page. The files stay on your computer.
           </p>
         </div>
+        {!canWriteToDisk() && (
+          <Alert className="border-amber-400/30">
+            <TriangleAlertIcon className="text-amber-400!" />
+            <AlertTitle>Use Chrome or Edge on a computer</AlertTitle>
+            <AlertDescription>
+              In this browser saving can be very slow, and long videos may not be saved at all.
+            </AlertDescription>
+          </Alert>
+        )}
         {error && (
           <Alert variant="destructive">
             <CircleAlertIcon />
