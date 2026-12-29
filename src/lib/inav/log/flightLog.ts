@@ -7,6 +7,7 @@ import { modeSpans } from '../../log/modes'
 import { seriesOf, valueAt } from '../../log/series'
 
 import { BOX2, hasBit, STATE } from './flags'
+import { readMissions } from './mission'
 import { isInMission } from './navigation'
 import { readFlight } from './readings'
 import { createLogScene } from './scene'
@@ -71,6 +72,7 @@ export function openLog(log: Blackbox): FlightLog {
     flights,
     modes: modeSpans(changes, MODE_KINDS, start, end),
     waypoints,
+    missions: readMissions(log, waypoints, flight.gps.positions),
     armedFrom,
     rollAt: flight.attitude.rollAt,
     headingAt: missing.has('HEADING') ? null : flight.attitude.yawAt,

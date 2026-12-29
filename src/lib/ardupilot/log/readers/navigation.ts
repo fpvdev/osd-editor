@@ -3,7 +3,7 @@ import { filterTable, seriesOf, smoothAt, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
 import { MANUAL, MODE_KINDS, modeName } from '../modes'
 
-const LAST_NAVIGATION_COMMAND = 95
+export const LAST_NAVIGATION_COMMAND = 95
 /** 32000 centidegrees do not fit into the logged number and become negative. */
 const NUMBER_RANGE = 65536
 

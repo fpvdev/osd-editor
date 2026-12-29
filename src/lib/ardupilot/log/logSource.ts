@@ -17,6 +17,7 @@ const MESSAGES = [
   'AETR',
   'BARO',
   'BAT',
+  'CMD',
   'CTUN',
   'ERR',
   'ESC',

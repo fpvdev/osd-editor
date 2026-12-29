@@ -20,6 +20,7 @@ import {
   type TimedPoint,
 } from './paintMarks'
 import { translucent } from './paintStick'
+import { createWaypointPainter } from './paintWaypoints'
 
 export interface MapLook {
   aircraft: AircraftId
@@ -28,6 +29,8 @@ export interface MapLook {
   hasPath: boolean
   flown: string
   home: string
+  hasWaypoints: boolean
+  waypointColor: string
   /** Null without a map from the internet. */
   style: MapStyle | null
   background: string
@@ -107,16 +110,16 @@ function createNearPath(points: TimedPoint[], reach: number) {
     )
 
     for (const { part } of near) {
-      line.moveTo(part[0].x - x, part[0].y - y)
+      line.moveTo(part[0].x, part[0].y)
 
       for (const point of part) {
         if (point.time <= time) {
-          line.lineTo(point.x - x, point.y - y)
+          line.lineTo(point.x, point.y)
         }
       }
     }
 
-    line.lineTo(0, 0)
+    line.lineTo(x, y)
 
     return line
   }
@@ -171,6 +174,13 @@ export function createMapPainter(options: MapOptions): Omit<Overlay, 'area'> {
   const nearPath = createNearPath(thinOut(points, MIN_STEP), reach)
   const homePoint = path.home && place(path.home)
 
+  const waypoints =
+    look.hasWaypoints &&
+    createWaypointPainter(
+      path.waypoints.map((waypoint) => ({ ...place(waypoint), number: waypoint.number })),
+      look.waypointColor,
+    )
+
   const map =
     style && createMapPicture(style, { start: path.placeAt(points[0].time), reach, metersPerPixel })
 
@@ -222,11 +232,22 @@ export function createMapPainter(options: MapOptions): Omit<Overlay, 'area'> {
       paintGrid(context, position, side)
     }
 
+    // From here on the start of the path is the origin.
+    context.translate(-position.x, -position.y)
+
+    if (waypoints) {
+      waypoints.paintWay(context)
+    }
+
     if (hasPath) {
       const line = nearPath(position, time)
 
       stroke(context, line, { color: SHADOW, width: LINE + 2 * SHADOW_EDGE })
       stroke(context, line, { color: flown, width: LINE })
+    }
+
+    if (waypoints) {
+      waypoints.paintMarks(context, turn)
     }
 
     context.restore()

@@ -55,7 +55,7 @@ export type CheckSetting = Setting<boolean>
 /** The color is written as #rrggbb. */
 export interface ColorSetting extends Setting<string> {
   /** What of the element has the color. */
-  part: 'dot' | 'frame' | 'path' | 'home' | 'background' | 'outline'
+  part: 'dot' | 'frame' | 'path' | 'home' | 'waypoint' | 'background' | 'outline'
   /** Percent. */
   opacity?: NumberSetting
   /** Pixels of the picture. */

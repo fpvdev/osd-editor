@@ -1,3 +1,4 @@
+import type { FlightLog } from '../../log/flightLog'
 import type { CheckSetting, ColorSetting, NumberSetting } from '../../osd/model'
 import type { Changes, Values } from '../../values'
 
@@ -57,6 +58,30 @@ export const checkSetting = (setting: string, label: string, value: boolean): Ch
   value,
   change: (isOn) => [[setting, Number(isOn)]],
 })
+
+/** Empty when the flight had no waypoints. */
+export function waypointSettings(
+  names: { isShown: string; color: string },
+  values: { isShown: boolean; color: string },
+  { missions }: FlightLog,
+): { checks: CheckSetting[]; colors: ColorSetting[] } {
+  if (missions.every(({ waypoints }) => waypoints.length === 0)) {
+    return { checks: [], colors: [] }
+  }
+
+  return {
+    checks: [checkSetting(names.isShown, 'Waypoints', values.isShown)],
+    colors: [
+      colorSetting(names.color, {
+        part: 'waypoint',
+        name: 'Color of the waypoints',
+        label: 'Waypoints',
+        value: values.color,
+        isDisabled: !values.isShown,
+      }),
+    ],
+  }
+}
 
 /** Null when the look is the usual one. */
 export function resetLook(values: Values, usual: Record<string, number>): Changes | null {

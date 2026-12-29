@@ -40,6 +40,7 @@ export function openLog(log: Blackbox): FlightLog {
     flights,
     modes: modeSpans(changes, MODE_KINDS, start, end),
     waypoints: [],
+    missions: [],
     armedFrom,
     rollAt: flight.attitude.rollAt,
     headingAt: flight.hasHeading ? flight.attitude.yawAt : null,

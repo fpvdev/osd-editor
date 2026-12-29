@@ -13,6 +13,7 @@ import {
   opacitySetting,
   readColor,
   resetLook,
+  waypointSettings,
 } from './settings'
 
 const ID = 'CUSTOM_MAP'
@@ -27,6 +28,8 @@ const COLOR = 'CUSTOM_MAP_COLOR'
 const PATH = 'CUSTOM_MAP_PATH'
 const FLOWN = 'CUSTOM_MAP_FLOWN'
 const HOME = 'CUSTOM_MAP_HOME'
+const WAYPOINTS = 'CUSTOM_MAP_WAYPOINTS'
+const WAYPOINT_COLOR = 'CUSTOM_MAP_WAYPOINT_COLOR'
 const BACKGROUND = 'CUSTOM_MAP_BACKGROUND'
 const OPACITY = 'CUSTOM_MAP_OPACITY'
 const OUTLINE = 'CUSTOM_MAP_OUTLINE'
@@ -47,6 +50,8 @@ const USUAL_LOOK = {
   [PATH]: 1,
   [FLOWN]: 0x6fdc5a,
   [HOME]: 0xffffff,
+  [WAYPOINTS]: 1,
+  [WAYPOINT_COLOR]: 0xffd60a,
   [BACKGROUND]: 0x000000,
   [OPACITY]: 50,
   [OUTLINE]: 0xffffff,
@@ -99,6 +104,8 @@ function readLook(values: Values, flight: FlightLog) {
     hasPath: read(PATH) === 1,
     flown: readColor(read(FLOWN)),
     home: readColor(read(HOME)),
+    hasWaypoints: read(WAYPOINTS) === 1,
+    waypointColor: readColor(read(WAYPOINT_COLOR)),
     style: readStyle(values),
     background: readColor(read(BACKGROUND)),
     opacity: read(OPACITY),
@@ -126,6 +133,12 @@ export const MINI_MAP: CustomGroup = {
 
   settings(values, display, flight) {
     const look = readLook(values, flight)
+
+    const waypoints = waypointSettings(
+      { isShown: WAYPOINTS, color: WAYPOINT_COLOR },
+      { isShown: look.hasWaypoints, color: look.waypointColor },
+      flight,
+    )
 
     return {
       reset: resetLook(values, USUAL_LOOK),
@@ -162,7 +175,7 @@ export const MINI_MAP: CustomGroup = {
         },
         aircraftSetting(AIRCRAFT_ICON, look.aircraft),
       ],
-      checks: [checkSetting(PATH, 'Path', look.hasPath)],
+      checks: [checkSetting(PATH, 'Path', look.hasPath), ...waypoints.checks],
       size: {
         name: 'Rows',
         label: 'Size',
@@ -179,6 +192,7 @@ export const MINI_MAP: CustomGroup = {
           value: look.flown,
           isDisabled: !look.hasPath,
         }),
+        ...waypoints.colors,
         colorSetting(COLOR, {
           part: 'dot',
           name: 'Color of the aircraft',

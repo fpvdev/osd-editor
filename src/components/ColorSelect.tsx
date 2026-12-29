@@ -30,6 +30,13 @@ const ICONS: Record<ColorSetting['part'], ReactNode> = {
     />
   ),
   home: <path d="M9 1.5 16.5 9H14v7H4V9H1.5Z" fill="currentColor" />,
+  waypoint: (
+    <path
+      d="M9 1.5A5.5 5.5 0 0 0 3.5 7C3.5 11 9 16.5 9 16.5S14.5 11 14.5 7A5.5 5.5 0 0 0 9 1.5ZM9 5a2 2 0 1 1 0 4a2 2 0 0 1 0-4Z"
+      fill="currentColor"
+      fillRule="evenodd"
+    />
+  ),
   background: <rect {...SQUARE} fill="currentColor" />,
   outline: <circle cx={9} cy={9} r={6.5} stroke="currentColor" strokeWidth={2.5} />,
 }

@@ -46,7 +46,7 @@ export function pathOf({ flight, span: shown }: FlightPart): KnownPath {
     return last
   }
 
-  const path = readPath(positions, span)
+  const path = readPath(positions, flight.missions, span)
   const headingAt = flight.headingAt ?? courseOf(path)
 
   const steadyHeadingAt = createSteady({

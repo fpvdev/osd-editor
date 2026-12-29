@@ -32,6 +32,15 @@ export function metersBetween(from: Place, to: Place): Meters {
   return { north: north * METERS_PER_UNIT, east: east * scale * METERS_PER_UNIT }
 }
 
+export function placeFrom(start: Place, { north, east }: Meters): Place {
+  const scale = Math.cos(start.latitude * RADIANS_PER_UNIT)
+
+  return {
+    latitude: start.latitude + north / METERS_PER_UNIT,
+    longitude: start.longitude + east / scale / METERS_PER_UNIT,
+  }
+}
+
 export function distance(from: Place, to: Place) {
   const { north, east } = metersBetween(from, to)
 

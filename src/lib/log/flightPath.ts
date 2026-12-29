@@ -1,6 +1,6 @@
 import { clamp } from '../numbers'
 
-import type { FlightLog } from './flightLog'
+import type { FlightLog, Mission } from './flightLog'
 import { metersBetween, type Meters, type Place } from './location'
 import type { Positions } from './positions'
 import { smoothAngleAt, type Series } from './series'
@@ -15,6 +15,7 @@ export interface LogSpan {
 export interface FlightPath {
   points: (Meters & { time: number })[]
   home: Meters | null
+  waypoints: (Meters & { number: number })[]
   /** Before and after the part it is one of the ends of the path. */
   pointAt: (time: number) => Meters
   placeAt: (time: number) => Place
@@ -34,16 +35,25 @@ export function flownSpan({ flights }: Pick<FlightLog, 'flights'>, { from, to }:
   }
 }
 
-export function readPath(positions: Positions, { from, to }: LogSpan): FlightPath {
+export function readPath(
+  positions: Positions,
+  missions: Mission[],
+  { from, to }: LogSpan,
+): FlightPath {
   const { times, placeAt, homeAt } = positions
   const start = placeAt(from)
   const home = homeAt(to)
+  const mission = missions.findLast(({ time }) => time <= to)
   const toMeters = (place: Place) => metersBetween(start, place)
   const inside = [from, ...times.filter((time) => time > from && time < to), to]
 
   return {
     points: inside.map((time) => ({ ...toMeters(placeAt(time)), time })),
     home: home && toMeters(home),
+    waypoints: (mission?.waypoints ?? []).map((waypoint) => ({
+      ...toMeters(waypoint),
+      number: waypoint.number,
+    })),
     pointAt: (time) => toMeters(placeAt(clamp(time, from, to))),
     placeAt: (time) => placeAt(clamp(time, from, to)),
   }

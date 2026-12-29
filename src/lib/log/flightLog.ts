@@ -3,6 +3,7 @@ import type { Firmware } from '../symbols'
 import type { Values } from '../values'
 
 import type { Flight } from './flights'
+import type { Place } from './location'
 import type { ModeSpan } from './modes'
 import type { Positions } from './positions'
 import type { LogScene, SceneOptions } from './scene'
@@ -11,6 +12,16 @@ import type { LogScene, SceneOptions } from './scene'
 export interface WaypointStart {
   number: number
   time: number
+}
+
+export interface Waypoint extends Place {
+  number: number
+}
+
+/** What the flight controller had to fly from a time on. */
+export interface Mission {
+  time: number
+  waypoints: Waypoint[]
 }
 
 /** A log of any firmware. The times are in seconds since the flight controller started. */
@@ -27,6 +38,8 @@ export interface FlightLog {
   flights: Flight[]
   modes: ModeSpan[]
   waypoints: WaypointStart[]
+  /** In the order of time. */
+  missions: Mission[]
   /** When the longest time with the motors armed began. Cameras start to record then. */
   armedFrom: number
   /** Radians. */

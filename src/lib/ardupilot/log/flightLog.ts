@@ -10,6 +10,7 @@ import { readSource } from './logSource'
 import { readAir } from './readers/air'
 import { readFlights } from './readers/flights'
 import { readGps } from './readers/gps'
+import { readMissions } from './readers/mission'
 import { readAttitude, readPlaces, readPosition, readVelocity } from './readers/motion'
 import { readNavigation } from './readers/navigation'
 import { readBatteries, readFlap, readMotors } from './readers/power'
@@ -35,6 +36,7 @@ export interface ArdupilotLog extends Pick<
   | 'flights'
   | 'modes'
   | 'waypoints'
+  | 'missions'
   | 'armedFrom'
   | 'rollAt'
   | 'headingAt'
@@ -124,6 +126,7 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
     flights,
     modes,
     waypoints,
+    missions: readMissions(log),
     armedFrom,
     isArmedAt,
     highestVoltage,

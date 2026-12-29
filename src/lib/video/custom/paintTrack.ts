@@ -18,6 +18,7 @@ import {
   type TimedPoint,
 } from './paintMarks'
 import { translucent } from './paintStick'
+import { createWaypointPainter } from './paintWaypoints'
 import { createPixelLayer } from './pixelLayer'
 
 export interface TrackLook {
@@ -30,6 +31,8 @@ export interface TrackLook {
   rest: string
   /** Of the path ahead, in percent. */
   restOpacity: number
+  hasWaypoints: boolean
+  waypointColor: string
   background: string
   /** Of the background, in percent. */
   opacity: number
@@ -126,6 +129,19 @@ export function createTrackPainter(
   // The parts of a translucent line would add up where they meet.
   const paintFlownShadow = createGrowingLine(points, size, { color: 'black', width: SHADOW_WIDTH })
 
+  const marks = createPixelLayer({ left: 0, top: 0, ...size })
+
+  /** The track shows the flown path as large as it can, so some waypoints can be outside. */
+  const isInside = ({ x, y }: Point) => x > 0 && x < size.width && y > 0 && y < size.height
+
+  const waypoints =
+    look.hasWaypoints &&
+    createWaypointPainter(
+      path.waypoints.map((waypoint) => ({ ...place(waypoint), number: waypoint.number })),
+      look.waypointColor,
+      isInside,
+    )
+
   const paintStill = (context: OsdContext) => {
     context.fillStyle = translucent(background, opacity)
     context.beginPath()
@@ -141,6 +157,10 @@ export function createTrackPainter(
 
       stroke(context, whole, { color: translucent(rest, restOpacity), width: LINE })
     }
+
+    if (waypoints) {
+      waypoints.paintWay(context)
+    }
   }
 
   return (context: OsdContext, time: number) => {
@@ -149,6 +169,10 @@ export function createTrackPainter(
 
     if (still.fit(context)) {
       paintStill(still.context)
+    }
+
+    if (marks.fit(context) && waypoints) {
+      waypoints.paintMarks(marks.context)
     }
 
     still.drawOn(context)
@@ -161,6 +185,7 @@ export function createTrackPainter(
 
     paintFlown(context, time)
     stroke(context, lineThrough([last, position]), { color: flown, width: LINE })
+    marks.drawOn(context)
 
     if (home) {
       paintHouse(context, home, rest)

@@ -30,6 +30,22 @@ export function CustomFields(props: CustomFieldsProps) {
   const { choices, icons, checks, size, colors, toggles, onChange } = props
   const resize = (next: number) => onChange(size.change(next), size.label)
 
+  /** Several checks leave no place for the colors. */
+  const hasRowOfChecks = checks.length > 1
+
+  const checkFields = checks.map(({ name, label, value, change }) => (
+    <label
+      key={name}
+      className={cn(
+        SEGMENT_FIELD,
+        'min-w-fit flex-3 cursor-pointer gap-1.5 border-r px-1.5 last:border-r-0 @min-[10rem]:gap-3 dark:border-input',
+      )}
+    >
+      {label}
+      <Checkbox checked={value} onCheckedChange={(checked) => onChange(change(checked === true))} />
+    </label>
+  ))
+
   return (
     <>
       {choices.map(({ name, options, value, change }) => (
@@ -76,22 +92,15 @@ export function CustomFields(props: CustomFieldsProps) {
           onClick={() => resize(size.value + 1)}
         />
       </div>
-      <div className={cn(SEGMENTS, '@container last:odd:col-span-2')}>
-        {checks.map(({ name, label, value, change }) => (
-          <label
-            key={name}
-            className={cn(
-              SEGMENT_FIELD,
-              'min-w-fit flex-3 cursor-pointer gap-1.5 border-r px-1.5 @min-[10rem]:gap-3 dark:border-input',
-            )}
-          >
-            {label}
-            <Checkbox
-              checked={value}
-              onCheckedChange={(checked) => onChange(change(checked === true))}
-            />
-          </label>
-        ))}
+      {hasRowOfChecks && <div className={cn(SEGMENTS, '@container col-span-2')}>{checkFields}</div>}
+      <div
+        className={cn(
+          SEGMENTS,
+          '@container',
+          hasRowOfChecks ? 'col-span-2' : 'last:odd:col-span-2',
+        )}
+      >
+        {!hasRowOfChecks && checkFields}
         {colors.map((setting) => (
           <ColorSelect key={setting.name} setting={setting} onApply={onChange} />
         ))}

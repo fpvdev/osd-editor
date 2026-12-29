@@ -12,6 +12,7 @@ import {
   opacitySetting,
   readColor,
   resetLook,
+  waypointSettings,
 } from './settings'
 
 const ID = 'CUSTOM_TRACK'
@@ -22,6 +23,8 @@ const COLOR = 'CUSTOM_TRACK_COLOR'
 const FLOWN = 'CUSTOM_TRACK_FLOWN'
 const REST = 'CUSTOM_TRACK_REST'
 const REST_OPACITY = 'CUSTOM_TRACK_REST_OPACITY'
+const WAYPOINTS = 'CUSTOM_TRACK_WAYPOINTS'
+const WAYPOINT_COLOR = 'CUSTOM_TRACK_WAYPOINT_COLOR'
 const BACKGROUND = 'CUSTOM_TRACK_BACKGROUND'
 const OPACITY = 'CUSTOM_TRACK_OPACITY'
 const SHADOW = 'CUSTOM_TRACK_SHADOW'
@@ -33,6 +36,8 @@ const USUAL_LOOK = {
   [FLOWN]: 0x6fdc5a,
   [REST]: 0xffffff,
   [REST_OPACITY]: 50,
+  [WAYPOINTS]: 1,
+  [WAYPOINT_COLOR]: 0xffd60a,
   [BACKGROUND]: 0x000000,
   [OPACITY]: 0,
   [SHADOW]: 1,
@@ -56,6 +61,8 @@ function readLook(values: Values, flight: FlightLog) {
     flown: readColor(read(FLOWN)),
     rest: readColor(read(REST)),
     restOpacity: read(REST_OPACITY),
+    hasWaypoints: read(WAYPOINTS) === 1,
+    waypointColor: readColor(read(WAYPOINT_COLOR)),
     background: readColor(read(BACKGROUND)),
     opacity: read(OPACITY),
     hasShadow: read(SHADOW) === 1,
@@ -77,11 +84,17 @@ export const TRACK: CustomGroup = {
   settings(values, display, flight) {
     const look = readLook(values, flight)
 
+    const waypoints = waypointSettings(
+      { isShown: WAYPOINTS, color: WAYPOINT_COLOR },
+      { isShown: look.hasWaypoints, color: look.waypointColor },
+      flight,
+    )
+
     return {
       reset: resetLook(values, USUAL_LOOK),
       choices: [],
       icons: [aircraftSetting(AIRCRAFT_ICON, look.aircraft)],
-      checks: [],
+      checks: waypoints.checks,
       size: {
         name: 'Rows',
         label: 'Size',
@@ -91,6 +104,7 @@ export const TRACK: CustomGroup = {
         change: (rows) => resizeGroup(TRACK, values, display, [[SIZE, rows]]),
       },
       colors: [
+        ...waypoints.colors,
         colorSetting(COLOR, {
           part: 'dot',
           name: 'Color of the aircraft',
