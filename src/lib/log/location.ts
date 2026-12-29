@@ -21,10 +21,21 @@ function offset(from: Place, to: Place) {
   }
 }
 
-export function distance(from: Place, to: Place) {
+export interface Meters {
+  north: number
+  east: number
+}
+
+export function metersBetween(from: Place, to: Place): Meters {
   const { north, east, scale } = offset(from, to)
 
-  return Math.hypot(north, east * scale) * METERS_PER_UNIT
+  return { north: north * METERS_PER_UNIT, east: east * scale * METERS_PER_UNIT }
+}
+
+export function distance(from: Place, to: Place) {
+  const { north, east } = metersBetween(from, to)
+
+  return Math.hypot(north, east)
 }
 
 /** Centidegrees. */

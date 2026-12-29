@@ -1,4 +1,5 @@
 import { bearing, distance, type Place } from '../../log/location'
+import { readPositions } from '../../log/positions'
 import { seriesOf, smoothAt, valueAt } from '../../log/series'
 import type { Blackbox } from '../blackbox'
 
@@ -26,6 +27,10 @@ export function readGps({ gps, home }: Blackbox) {
   return {
     hasGps: latitude.values.some((value) => value !== 0),
     placeAt,
+    positions: readPositions(
+      { table: gps, latitude: 'GPS_coord[0]', longitude: 'GPS_coord[1]' },
+      { table: home, latitude: 'GPS_home[0]', longitude: 'GPS_home[1]' },
+    ),
     /** Meters and centidegrees from north. Zeros while there is no home point. */
     homewardAt: (time: number) => {
       const place = placeAt(time)

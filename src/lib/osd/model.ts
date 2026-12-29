@@ -3,7 +3,7 @@ import type { Firmware } from '../symbols'
 import type { Changes, FileGuide, ValueFormat, Values } from '../values'
 
 import type { DeviceDifferences } from './compareSettings'
-import type { CameraId, Display, DrawnElement, Grid } from './display'
+import type { Area, CameraId, Display, DrawnElement, Grid } from './display'
 import type { ExportScope } from './exportScopes'
 import type { Measures } from './layout'
 import type { Scene } from './scene'
@@ -48,7 +48,7 @@ export type CheckSetting = Setting<boolean>
 /** The color is written as #rrggbb. */
 export interface ColorSetting extends Setting<string> {
   /** What of the element has the color. */
-  part: 'stick' | 'lines' | 'background'
+  part: 'dot' | 'frame' | 'path' | 'home' | 'background'
   /** Percent. */
   opacity?: NumberSetting
 }
@@ -59,21 +59,33 @@ export interface OsdSettings {
   checks: CheckSetting[]
 }
 
+export interface CustomSettings {
+  /** Null when nothing is changed. */
+  reset: Changes | null
+  choices: ChoiceSetting[]
+  checks: CheckSetting[]
+  size: NumberSetting
+  colors: ColorSetting[]
+  /** Shown as icons. */
+  toggles: CheckSetting[]
+}
+
+/** The first and the last place that an element can take. */
+export interface Places {
+  first: { x: number; y: number }
+  last: { x: number; y: number }
+}
+
 /** Elements that no firmware has. They share their settings. */
 export interface CustomElements {
   ids: ReadonlySet<string>
+  /** They can go beyond the edges of the screen. */
+  placesOf: (values: Values) => Places
+  /** The cells on the display, also the ones beyond its edges. */
+  areaOf: (values: Values, id: string) => Area
   /** Tells whether the shared settings are different. */
   isRestyled: (before: Values, values: Values) => boolean
-  settings: (values: Values) => {
-    /** Null when nothing is changed. */
-    reset: Changes | null
-    choices: ChoiceSetting[]
-    checks: CheckSetting[]
-    size: NumberSetting
-    colors: ColorSetting[]
-    /** Shown as icons. */
-    toggles: CheckSetting[]
-  }
+  settings: (values: Values) => CustomSettings
 }
 
 /** One of the screens, layouts or profiles that the pilot switches between. */
@@ -141,7 +153,7 @@ export interface ElementModel {
   elements: string[]
   /** The ids say nothing to the user, so the search leaves them out. */
   hasInternalIds?: boolean
-  custom?: CustomElements
+  custom?: CustomElements[]
   nameOf: (screen: number, id: string) => string
   elementOf: (values: Values, screen: number, id: string) => ElementState
   changeElement: (

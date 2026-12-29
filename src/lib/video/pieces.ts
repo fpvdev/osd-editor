@@ -16,8 +16,13 @@ export interface Piece extends Range {
   composer: Composer
 }
 
+/** Seconds of one of the clips. */
+export interface ClipCut extends Range {
+  clip: Clip
+}
+
 /** Finds which seconds of the files are between two moments, as if the files were one. */
-export function cutClips(clips: Clip[], { from, to }: Range) {
+export function cutClips(clips: Clip[], { from, to }: Range): ClipCut[] {
   let start = 0
 
   return clips.flatMap((clip) => {

@@ -1,4 +1,5 @@
 import { bearing, distance } from '../../../log/location'
+import { readPositions } from '../../../log/positions'
 import { filterTable, seriesOf, smoothAngleAt, smoothAt, valueAt } from '../../../log/series'
 import type { LogSource } from '../logSource'
 import { instanceOf } from '../tables'
@@ -26,14 +27,27 @@ export function readAttitude({ table, params, setting, isPlane }: LogSource) {
   }
 }
 
-/** Where the aircraft is from its home. */
-export function readPosition({ table }: LogSource) {
-  const latitude = seriesOf(table('POS'), 'Lat')
-  const longitude = seriesOf(table('POS'), 'Lng')
-  const altitude = seriesOf(table('POS'), 'RelHomeAlt')
-
+/** The log also has the origin of the filter among the homes. */
+function homeTable({ table }: LogSource) {
   const origins = table('ORGN')
-  const home = filterTable(origins, (i) => origins.numbers.Type[i] === HOME)
+
+  return filterTable(origins, (i) => origins.numbers.Type[i] === HOME)
+}
+
+export const readPlaces = (log: LogSource) =>
+  readPositions(
+    { table: log.table('POS'), latitude: 'Lat', longitude: 'Lng' },
+    { table: homeTable(log), latitude: 'Lat', longitude: 'Lng' },
+  )
+
+/** Where the aircraft is from its home. */
+export function readPosition(log: LogSource) {
+  const position = log.table('POS')
+  const latitude = seriesOf(position, 'Lat')
+  const longitude = seriesOf(position, 'Lng')
+  const altitude = seriesOf(position, 'RelHomeAlt')
+
+  const home = homeTable(log)
   const homeLatitude = seriesOf(home, 'Lat')
   const homeLongitude = seriesOf(home, 'Lng')
   const hasHome = homeLatitude.times.length > 0 && latitude.times.length > 0

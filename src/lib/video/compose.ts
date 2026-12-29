@@ -1,9 +1,8 @@
 import type { GlyphSet } from '../font/types'
 import { PICTURE } from '../osd/display'
-import { osdSize } from '../osd/paint'
 
 import { growRect, scaleRect, type Rect, type Size, type VideoFrameLayout } from './frame'
-import { createLayerPainter, type OsdScreen } from './layer'
+import { cellsInFrame, createLayerPainter, layerPlace, layerSize, type OsdScreen } from './layer'
 
 export interface OsdSource {
   font: GlyphSet
@@ -21,15 +20,16 @@ interface ComposerOptions {
   size: Size
 }
 
-function createLayer(font: GlyphSet, screen: OsdScreen) {
-  const { width, height } = osdSize(font, screen.display)
+function createLayer(font: GlyphSet, screen: OsdScreen, picture: Rect) {
+  const area = cellsInFrame(screen.display, picture)
+  const { width, height } = layerSize(font, screen.display, area)
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')!
-  const { paint, filledAreas } = createLayerPainter(font, screen)
+  const { paint, filledAreas } = createLayerPainter(font, screen, area)
 
   return {
     canvas,
-    display: screen.display,
+    place: layerPlace(screen.display, area),
     update: (time: number) => paint(context, time),
     filledAreas,
   }
@@ -47,7 +47,7 @@ export function createComposer({ osd, layout, size }: ComposerOptions) {
   let shown: Layer | null | undefined
 
   const layerOf = (screen: number) => {
-    const layer = layers.get(screen) ?? createLayer(osd.font, osd.screenOf(screen))
+    const layer = layers.get(screen) ?? createLayer(osd.font, osd.screenOf(screen), layout.picture)
 
     layers.set(screen, layer)
 
@@ -66,22 +66,15 @@ export function createComposer({ osd, layout, size }: ComposerOptions) {
     return { layer, changed: isSameLayer ? area && layer && placeArea(layer, area) : whole }
   }
 
-  const placeOf = ({ display }: Layer) => ({
-    left: picture.left + display.left * scale,
-    top: picture.top + display.top * scale,
-    width: display.columns * display.cellWidth * scale,
-    height: display.rows * display.cellHeight * scale,
-  })
-
   /** Where an area of the layer goes to, also between the pixels. */
   const toFrame = (layer: Layer, area: Rect): Rect => {
-    const place = placeOf(layer)
-    const scaleX = place.width / layer.canvas.width
-    const scaleY = place.height / layer.canvas.height
+    const { place, canvas } = layer
+    const scaleX = (place.width / canvas.width) * scale
+    const scaleY = (place.height / canvas.height) * scale
 
     return {
-      left: place.left + area.left * scaleX,
-      top: place.top + area.top * scaleY,
+      left: picture.left + place.left * scale + area.left * scaleX,
+      top: picture.top + place.top * scale + area.top * scaleY,
       width: area.width * scaleX,
       height: area.height * scaleY,
     }

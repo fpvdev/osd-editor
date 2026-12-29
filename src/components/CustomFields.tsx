@@ -9,10 +9,8 @@ import { SEGMENT_BUTTON, SEGMENT_FIELD, SEGMENT_INPUT, SEGMENTS } from '@/compon
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { Elements } from '@/hooks/useElements'
-import type { CustomElements } from '@/lib/osd/model'
+import type { CustomSettings } from '@/lib/osd/model'
 import { cn } from '@/lib/utils'
-
-type CustomSettings = Omit<ReturnType<CustomElements['settings']>, 'reset'>
 
 /** A cross with its shadow. */
 const ShadowIcon = () => (
@@ -22,7 +20,7 @@ const ShadowIcon = () => (
   </svg>
 )
 
-interface CustomFieldsProps extends CustomSettings {
+interface CustomFieldsProps extends Omit<CustomSettings, 'reset'> {
   onChange: Elements['change']
 }
 
@@ -70,7 +68,7 @@ export function CustomFields(props: CustomFieldsProps) {
           onClick={() => resize(size.value + 1)}
         />
       </div>
-      <div className={cn(SEGMENTS, '@container')}>
+      <div className={cn(SEGMENTS, '@container last:odd:col-span-2')}>
         {checks.map(({ name, label, value, change }) => (
           <label
             key={name}

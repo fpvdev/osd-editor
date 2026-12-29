@@ -31,6 +31,8 @@ export function openLog(log: Blackbox): FlightLog {
 
   return {
     firmware: 'betaflight',
+    // The log only tells how many motors there are, and planes have one or two.
+    aircraft: 'motor[2]' in log.main.numbers ? 'quad' : null,
     layout: null,
     start,
     end,
@@ -40,8 +42,10 @@ export function openLog(log: Blackbox): FlightLog {
     waypoints: [],
     armedFrom,
     rollAt: flight.attitude.rollAt,
+    headingAt: flight.hasHeading ? flight.attitude.yawAt : null,
     gyro: readGyro(log),
     sticksAt: flight.sticksAt,
+    positions: flight.gps.positions,
     missing,
     createScene: (options) =>
       createLogScene({ ...options, readingsAt: flight.readingsAt, missing, start, attitude }),

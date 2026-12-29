@@ -1,4 +1,7 @@
+import type { LogSpan } from '../log/flightPath'
+
 import type { Clip } from './clips'
+import type { ClipCut } from './pieces'
 
 /** How the log is put to the video. */
 export interface Timing {
@@ -24,3 +27,13 @@ export const placeRecording = (recordingStart: number, clockRate: number) => ({
   clipTimeOf: (clip: Clip, logTime: number) =>
     (logTime - recordingStart) / logRate(clip, clockRate) - clip.start,
 })
+
+type Recording = ReturnType<typeof placeRecording>
+
+/** The time of the log from the start of the first cut to the end of the last one. */
+export function spanOf({ logTimeOf }: Recording, cuts: ClipCut[]): LogSpan {
+  const first = cuts[0]
+  const last = cuts[cuts.length - 1]
+
+  return { from: logTimeOf(first.clip, first.from), to: logTimeOf(last.clip, last.to) }
+}

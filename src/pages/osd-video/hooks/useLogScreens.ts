@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 
 import type { FlightLog } from '@/lib/log/flightLog'
+import type { LogSpan } from '@/lib/log/flightPath'
 import { FALLBACK_DISPLAY } from '@/lib/osd/goggles'
 import type { OsdModel } from '@/lib/osd/model'
 import type { Values } from '@/lib/values'
@@ -45,7 +46,7 @@ export function useLogScreens(props: LogScreensOptions) {
   )
 
   const createScreen = useCallback(
-    (screen: number, shown: Values): OsdScreen => {
+    (screen: number, shown: Values, span: LogSpan): OsdScreen => {
       const display = supportedDisplay(screen) ?? FALLBACK_DISPLAY
       const scene = flight.createScene({
         source,
@@ -56,7 +57,7 @@ export function useLogScreens(props: LogScreensOptions) {
         altitudeLimit,
       })
 
-      return { display, scene, overlays: createOverlays(shown, display, flight) }
+      return { display, scene, overlays: createOverlays(shown, display, { flight, span }) }
     },
     [supportedDisplay, flight, source, isSmooth, altitudeLimit],
   )

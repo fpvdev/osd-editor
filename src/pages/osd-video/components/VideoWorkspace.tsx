@@ -19,7 +19,8 @@ import { modesInClips } from '@/lib/video/clipModes'
 import { startOf, type Clip } from '@/lib/video/clips'
 import { missingElements, withCustomElements } from '@/lib/video/customElements'
 import { layoutFrame } from '@/lib/video/frame'
-import { placeRecording, type Timing } from '@/lib/video/recording'
+import { cutClips } from '@/lib/video/pieces'
+import { placeRecording, spanOf, type Timing } from '@/lib/video/recording'
 
 import { useChosenPlayback } from '../hooks/useChosenPlayback'
 import { useChosenTime } from '../hooks/useChosenTime'
@@ -115,7 +116,10 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   const screen = screenAt(logTime)
   const supported = useMemo(() => supportedDisplay(screen), [supportedDisplay, screen])
   const display = supported ?? FALLBACK_DISPLAY
-  const videoModel = useMemo(() => withCustomElements(model, display), [model, display])
+  const videoModel = useMemo(
+    () => withCustomElements(model, display, flight),
+    [model, display, flight],
+  )
   const missing = useMemo(() => missingElements(flight), [flight])
   const elements = useElements(
     { model: videoModel, values, screen, display, missing },
@@ -124,9 +128,11 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   )
   const { measures, shownValues, selection } = elements
 
+  const { from, to } = spanOf(recording, cutClips(shownClips, chosenTime.range))
+
   const shownScreen = useMemo(
-    () => createScreen(screen, shownValues),
-    [createScreen, screen, shownValues],
+    () => createScreen(screen, shownValues, { from, to }),
+    [createScreen, screen, shownValues, from, to],
   )
 
   useElementKeys(elements)
@@ -216,6 +222,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
               <LogCanvas
                 font={font}
                 screen={shownScreen}
+                picture={frame.picture}
                 getTime={() => logTimeIn(clip, playback.now())}
               />
             )}
@@ -299,7 +306,11 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           hasVideo={player !== null}
           isMatching={match?.state.status === 'comparing'}
           layout={frame}
-          osd={{ font, screenOf: (id) => createScreen(id, values), osdAt }}
+          osd={{
+            font,
+            screenOf: (id, cuts) => createScreen(id, values, spanOf(recording, cuts)),
+            osdAt,
+          }}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}
           onClose={closeDialog}
         />

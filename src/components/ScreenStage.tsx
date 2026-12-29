@@ -1,4 +1,11 @@
-import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  Fragment,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 
 import { ElementMenu } from '@/components/ElementMenu'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -21,7 +28,7 @@ interface Point {
 
 type Gesture =
   | { kind: 'move'; start: Point; hit: string; hasMoved: boolean }
-  | { kind: 'resize'; from: Area }
+  | { kind: 'resize'; id: string; area: Area }
   | { kind: 'select'; start: Point; end: Point; initial: Set<string> }
 
 const boxStyle = ({ left, top, cellWidth, cellHeight }: Display, area: Area) => ({
@@ -30,6 +37,19 @@ const boxStyle = ({ left, top, cellWidth, cellHeight }: Display, area: Area) => 
   width: `${((area.columns * cellWidth) / PICTURE.width) * 100}%`,
   height: `${((area.rows * cellHeight) / PICTURE.height) * 100}%`,
 })
+
+/** The part of an area that is on the display. */
+function seenPart({ columns, rows }: Display, area: Area): Area {
+  const x = Math.max(0, area.x)
+  const y = Math.max(0, area.y)
+
+  return {
+    x,
+    y,
+    columns: Math.min(columns, area.x + area.columns) - x,
+    rows: Math.min(rows, area.y + area.rows) - y,
+  }
+}
 
 interface GuidesProps {
   display: Display
@@ -146,7 +166,7 @@ export function ScreenStage(props: ScreenStageProps) {
       ([id, measure]) => selection.has(id) && elements.canResize(id) && isNear(measure),
     )
 
-    return found?.[1].shown ?? null
+    return found ? { id: found[0], area: found[1].shown! } : null
   }
 
   const start = (event: PointerEvent<HTMLElement>) => {
@@ -165,7 +185,7 @@ export function ScreenStage(props: ScreenStageProps) {
     const resized = resizedAt(event)
 
     if (resized) {
-      gesture.current = { kind: 'resize', from: resized }
+      gesture.current = { kind: 'resize', ...resized }
 
       return
     }
@@ -214,10 +234,10 @@ export function ScreenStage(props: ScreenStageProps) {
     }
 
     if (current.kind === 'resize') {
-      const width = (point.x - current.from.x) * display.cellWidth
-      const height = (point.y - current.from.y) * display.cellHeight
+      const width = (point.x - current.area.x) * display.cellWidth
+      const height = (point.y - current.area.y) * display.cellHeight
 
-      elements.resize(Math.round(Math.max(width, height) / display.cellHeight))
+      elements.resize(current.id, Math.round(Math.max(width, height) / display.cellHeight))
 
       return
     }
@@ -337,33 +357,38 @@ export function ScreenStage(props: ScreenStageProps) {
                 return null
               }
 
+              const seen = seenPart(display, shown)
+
               return (
-                <div
-                  key={id}
-                  className={cn(
-                    'absolute rounded-[3px] border',
-                    isSelected && 'border-primary bg-primary/10',
-                    !isSelected && overlaps.size > 0 && 'border-dashed border-destructive',
-                    !isSelected && overlaps.size === 0 && 'border-white/70',
-                    isEmpty && 'border-dashed',
-                  )}
-                  style={boxStyle(display, shown)}
-                >
-                  {isSelected && elements.canResize(id) && (
-                    <span className="absolute -right-1 -bottom-1 size-2 rounded-[2px] border border-primary bg-white" />
-                  )}
+                <Fragment key={id}>
+                  <div
+                    className={cn(
+                      'absolute rounded-[3px] border',
+                      isSelected && 'border-primary bg-primary/10',
+                      !isSelected && overlaps.size > 0 && 'border-dashed border-destructive',
+                      !isSelected && overlaps.size === 0 && 'border-white/70',
+                      isEmpty && 'border-dashed',
+                    )}
+                    style={boxStyle(display, shown)}
+                  >
+                    {isSelected && elements.canResize(id) && (
+                      <span className="absolute -right-1 -bottom-1 size-2 rounded-[2px] border border-primary bg-white" />
+                    )}
+                  </div>
                   {isNamed && (
-                    <span
-                      className={cn(
-                        'absolute rounded bg-black/75 px-1.5 py-0.5 text-xs whitespace-nowrap text-white',
-                        shown.y < 2 ? 'top-full mt-1' : 'bottom-full mb-1',
-                        shown.x > display.columns / 2 ? 'right-0' : 'left-0',
-                      )}
-                    >
-                      {labels[id]}
-                    </span>
+                    <div className="absolute" style={boxStyle(display, seen)}>
+                      <span
+                        className={cn(
+                          'absolute rounded bg-black/75 px-1.5 py-0.5 text-xs whitespace-nowrap text-white',
+                          seen.y < 2 ? 'top-full mt-1' : 'bottom-full mb-1',
+                          seen.x > display.columns / 2 ? 'right-0' : 'left-0',
+                        )}
+                      >
+                        {labels[id]}
+                      </span>
+                    </div>
                   )}
-                </div>
+                </Fragment>
               )
             })}
             {frame && (

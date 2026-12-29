@@ -4,8 +4,9 @@ import type { EncoderFormat } from './encoder'
 import { exportOsd } from './exportOsd'
 import { exportVideo } from './exportVideo'
 import type { Size, VideoFrameLayout } from './frame'
+import type { OsdScreen } from './layer'
 import type { SaveJob } from './output'
-import { cutClips, framerateOf, type Range } from './pieces'
+import { cutClips, framerateOf, type ClipCut, type Range } from './pieces'
 
 export interface SavedFile {
   name: string
@@ -15,7 +16,9 @@ export interface SavedFile {
 }
 
 /** The OSD for several clips. */
-export type ClipsOsd = Omit<OsdSource, 'osdAt'> & {
+export type ClipsOsd = Pick<OsdSource, 'font'> & {
+  /** The cuts are all that is in the file. */
+  screenOf: (id: number, cuts: ClipCut[]) => OsdScreen
   osdAt: (clip: Clip, time: number) => ReturnType<OsdSource['osdAt']>
 }
 
@@ -36,14 +39,20 @@ interface SavedFileOptions {
 export function createSavedFile(options: SavedFileOptions): SavedFile {
   const { name, clips, range, osd, layout, size, framerate, format } = options
 
-  const pieces = cutClips(clips, range).map(({ clip, from, to }) => ({
+  const cuts = cutClips(clips, range)
+
+  const pieces = cuts.map(({ clip, from, to }) => ({
     video: clip.video,
     frameStep:
       format && framerate ? Math.max(1, Math.round(framerateOf(clip.video) / framerate)) : 1,
     from,
     to,
     composer: createComposer({
-      osd: { ...osd, osdAt: (time) => osd.osdAt(clip, time) },
+      osd: {
+        font: osd.font,
+        screenOf: (id) => osd.screenOf(id, cuts),
+        osdAt: (time) => osd.osdAt(clip, time),
+      },
       layout,
       size,
     }),

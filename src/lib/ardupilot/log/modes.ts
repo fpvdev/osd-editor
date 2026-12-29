@@ -1,3 +1,4 @@
+import type { FlightLog } from '../../log/flightLog'
 import type { ModeKinds } from '../../log/modes'
 
 export type Vehicle = 'plane' | 'copter' | 'rover' | 'sub'
@@ -104,6 +105,14 @@ const VEHICLES: [pattern: RegExp, vehicle: Vehicle][] = [
 /** Tells the vehicle from the name of its firmware. */
 export const vehicleOf = (firmware: string): Vehicle =>
   VEHICLES.find(([pattern]) => pattern.test(firmware))?.[1] ?? 'copter'
+
+export function aircraftOf(firmware: string): FlightLog['aircraft'] {
+  if (/ArduPlane/i.test(firmware)) {
+    return 'plane'
+  }
+
+  return /ArduCopter/i.test(firmware) ? 'quad' : null
+}
 
 export const MODE_KINDS: ModeKinds = {
   manual: ['MANU', 'ACRO', 'QACO', 'FLIP', 'TRTL', 'SPRT', 'DRIF'],

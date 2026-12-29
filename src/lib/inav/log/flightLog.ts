@@ -6,7 +6,7 @@ import type { FlightLog } from '../../log/flightLog'
 import { modeSpans } from '../../log/modes'
 import { seriesOf, valueAt } from '../../log/series'
 
-import { BOX2, hasBit } from './flags'
+import { BOX2, hasBit, STATE } from './flags'
 import { isInMission } from './navigation'
 import { readFlight } from './readings'
 import { createLogScene } from './scene'
@@ -23,6 +23,18 @@ const LAYOUT_SWITCHES = [
   { bit: BOX2.layout2, layout: 2 },
   { bit: BOX2.layout1, layout: 1 },
 ]
+
+/** A plane that can hover is a plane, even when it began as a multirotor. */
+function aircraftOf({ slow }: Blackbox): FlightLog['aircraft'] {
+  const states = seriesOf(slow, 'stateFlags').values
+  const has = (bit: number) => states.some((flags) => hasBit(flags, bit))
+
+  if (has(STATE.isAirplane)) {
+    return 'plane'
+  }
+
+  return has(STATE.isMultirotor) ? 'quad' : null
+}
 
 /** Opens a blackbox log of INAV. */
 export function openLog(log: Blackbox): FlightLog {
@@ -51,6 +63,7 @@ export function openLog(log: Blackbox): FlightLog {
 
   return {
     firmware: 'inav',
+    aircraft: aircraftOf(log),
     layout: null,
     start,
     end,
@@ -60,8 +73,10 @@ export function openLog(log: Blackbox): FlightLog {
     waypoints,
     armedFrom,
     rollAt: flight.attitude.rollAt,
+    headingAt: missing.has('HEADING') ? null : flight.attitude.yawAt,
     gyro: readGyro(log),
     sticksAt: readSticks(log),
+    positions: flight.gps.positions,
     missing,
     createScene: (options) =>
       createLogScene({ ...options, readingsAt: flight.readingsAt, missing, start, attitude }),

@@ -4,6 +4,7 @@ import { clamp } from '@/lib/numbers'
 import {
   alignElements,
   changedElements,
+  customOf,
   enableElement,
   measureScreen,
   moveElements,
@@ -82,8 +83,8 @@ export function useElements(
   }
 
   /** Shows the size of the custom elements, which is in rows, until they are dropped. */
-  const resize = (rows: number) => {
-    const size = model.custom?.settings(values).size
+  const resize = (id: string, rows: number) => {
+    const size = customOf(model, id)?.settings(values).size
 
     if (size) {
       setDragged(size.change(clamp(rows, size.min, size.max)))
@@ -110,7 +111,7 @@ export function useElements(
     selectNone: () => setSelected(NO_SELECTION),
     drag: (distance: Distance) => setDragged(moveBy(distance)),
     cancelDrag: () => setDragged(null),
-    canResize: (id: string) => model.custom?.ids.has(id) ?? false,
+    canResize: (id: string) => customOf(model, id) !== undefined,
     resize,
     drop,
     nudge: (distance: Distance) =>

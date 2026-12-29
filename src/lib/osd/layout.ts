@@ -1,3 +1,4 @@
+import { clamp } from '../numbers'
 import type { Changes, Values } from '../values'
 
 import {
@@ -11,7 +12,7 @@ import {
   type DrawnElement,
   type Grid,
 } from './display'
-import { GRIDS, type ElementModel } from './model'
+import { GRIDS, type ElementModel, type Places } from './model'
 
 /** What is edited and how the goggles show it. */
 export interface LayoutScreen<Model extends ElementModel = ElementModel> {
@@ -26,7 +27,7 @@ export interface LayoutScreen<Model extends ElementModel = ElementModel> {
 export interface Measure {
   /** All cells the element can take, in the coordinates of the flight controller. */
   area: Area
-  /** The same on the display. Null when nothing of it is visible. */
+  /** The same on the display. Null when nothing of it is visible. Only custom ones go beyond it. */
   shown: Area | null
   isCut: boolean
   /** It is on, but there is nothing to show. */
@@ -118,6 +119,7 @@ export function measureScreen({ model, values, screen, display, missing }: Layou
   return new Map(
     [...found].map(([id, { cells, bounds, shown, isCut }]): [string, Measure] => {
       const { x, y } = elementOf(values, screen, id)
+      const custom = customOf(model, id)
       const isEmpty = bounds.area === null
       const cell = { x, y, columns: 1, rows: 1 }
       const isCellShown = isEmpty && !fixed.has(id) && contains(display.visible, x, y)
@@ -131,8 +133,8 @@ export function measureScreen({ model, values, screen, display, missing }: Layou
         id,
         {
           area: bounds.area ?? cell,
-          shown: isCellShown ? cell : shown.area,
-          isCut,
+          shown: custom?.areaOf(values, id) ?? (isCellShown ? cell : shown.area),
+          isCut: isCut && !custom,
           isEmpty,
           overlaps: new Set(overlaps.map(([other]) => other)),
         },
@@ -143,16 +145,26 @@ export function measureScreen({ model, values, screen, display, missing }: Layou
 
 export type Measures = ReturnType<typeof measureScreen>
 
+/** The custom elements that share their settings with this one. */
+export const customOf = ({ custom }: ElementModel, id: string) =>
+  custom?.find(({ ids }) => ids.has(id))
+
+export const placesOf = (model: ElementModel, values: Values, id: string): Places =>
+  customOf(model, id)?.placesOf(values) ?? {
+    first: { x: 0, y: 0 },
+    last: { x: model.maxColumn, y: model.maxRow },
+  }
+
 /** Keeps at least one cell of an element on the screen, so that it can be taken back. */
 function limitStep(
   step: number,
   position: number,
   [areaStart, areaSize]: [number, number],
   [screenStart, screenSize]: [number, number],
-  max: number,
+  [first, last]: [number, number],
 ) {
-  const back = Math.min(position, areaStart + areaSize - 1 - screenStart)
-  const forward = Math.min(max - position, screenStart + screenSize - 1 - areaStart)
+  const back = Math.min(position - first, areaStart + areaSize - 1 - screenStart)
+  const forward = Math.min(last - position, screenStart + screenSize - 1 - areaStart)
 
   return Math.max(Math.min(0, -back), Math.min(Math.max(0, forward), step))
 }
@@ -167,7 +179,7 @@ function movable(
     const area = measures.get(id)?.area
 
     return area && !model.fixed.has(id)
-      ? [{ ...model.elementOf(values, screen, id), id, area }]
+      ? [{ ...model.elementOf(values, screen, id), id, area, places: placesOf(model, values, id) }]
       : []
   })
 }
@@ -183,14 +195,14 @@ export function moveElements(
   const items = movable(target, ids, measures)
 
   const moveX = items.reduce(
-    (step, { x, area }) =>
-      limitStep(step, x, [area.x, area.columns], [visible.x, visible.columns], model.maxColumn),
+    (step, { x, area, places: { first, last } }) =>
+      limitStep(step, x, [area.x, area.columns], [visible.x, visible.columns], [first.x, last.x]),
     stepX,
   )
 
   const moveY = items.reduce(
-    (step, { y, area }) =>
-      limitStep(step, y, [area.y, area.rows], [visible.y, visible.rows], model.maxRow),
+    (step, { y, area, places: { first, last } }) =>
+      limitStep(step, y, [area.y, area.rows], [visible.y, visible.rows], [first.y, last.y]),
     stepY,
   )
 
@@ -236,12 +248,12 @@ export function alignElements(
     return Math.round((start + end - length) / 2)
   }
 
-  const max = axis === 'x' ? model.maxColumn : model.maxRow
-
-  return items.flatMap(({ id, area, ...element }) => {
+  return items.flatMap(({ id, area, places, ...element }) => {
     const moved = element[axis] + place(area[size]) - area[axis]
 
-    return model.changeElement(values, screen, id, { [axis]: Math.max(0, Math.min(max, moved)) })
+    return model.changeElement(values, screen, id, {
+      [axis]: clamp(moved, places.first[axis], places.last[axis]),
+    })
   })
 }
 
@@ -251,14 +263,11 @@ const isApart = (a: Area, b: Area) =>
 /** Custom elements may cover the others, but new elements still look for a free place. */
 const withCustomInTheWay = (model: ElementModel): ElementModel => ({
   ...model,
-  background: new Set([...model.background].filter((id) => !model.custom?.ids.has(id))),
+  background: new Set([...model.background].filter((id) => !customOf(model, id))),
 })
 
 /** The shown elements of the screen that were hidden, in another place or with another look. */
 export function changedElements({ model, values, screen }: LayoutScreen, before: Values) {
-  const { custom } = model
-  const isRestyled = custom?.isRestyled(before, values)
-
   const isChanged = (id: string) => {
     const from = model.elementOf(before, screen, id)
     const to = model.elementOf(values, screen, id)
@@ -268,7 +277,7 @@ export function changedElements({ model, values, screen }: LayoutScreen, before:
       from.x !== to.x ||
       from.y !== to.y ||
       from.look !== to.look ||
-      (isRestyled && custom?.ids.has(id))
+      customOf(model, id)?.isRestyled(before, values)
     )
   }
 
@@ -335,7 +344,7 @@ export function enableElement(target: LayoutScreen, id: string): Changes {
  * The outer thirds keep the distance to their edge, and the middle one stays in the middle. The
  * element can get another size.
  */
-export function fitLine(start: number, size: number, from: number, to: number, nextSize = size) {
+export function moveLine(start: number, size: number, from: number, to: number, nextSize = size) {
   const center = start + size / 2
   const change = to - from + size - nextSize
   let shift = change / 2
@@ -346,8 +355,12 @@ export function fitLine(start: number, size: number, from: number, to: number, n
     shift = change
   }
 
-  return Math.max(0, Math.min(to - nextSize, start + Math.round(shift)))
+  return start + Math.round(shift)
 }
+
+/** The same, but the element stays on the screen. */
+export const fitLine = (start: number, size: number, from: number, to: number, nextSize = size) =>
+  Math.max(0, Math.min(to - nextSize, moveLine(start, size, from, to, nextSize)))
 
 /** The grid the elements were placed for, which can be larger than the expected one. */
 export function guessGrid(model: ElementModel, measures: Measures, expected: Grid | null) {

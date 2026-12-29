@@ -1,11 +1,11 @@
 import type { GlyphSet } from '../font/types'
 import type { LogScene } from '../log/scene'
-import type { Cell, Display } from '../osd/display'
+import { PICTURE, type Area, type Cell, type Display } from '../osd/display'
 import { createHorizonPainter } from '../osd/horizon'
 import { cellSize, createPainter, osdSize, type OsdContext } from '../osd/paint'
 import { createRibbonPainter } from '../osd/ribbon'
 
-import { joinRects, joinTouching, type Rect } from './frame'
+import { joinRects, joinTouching, type Rect, type Size } from './frame'
 import type { Overlay } from './overlay'
 
 export interface OsdScreen {
@@ -18,11 +18,53 @@ type Cells = Map<number, Cell>
 
 const NO_CELLS: Cells = new Map()
 
-/** Paints a screen on a canvas of the size of the OSD. */
-export function createLayerPainter(font: GlyphSet, { display, scene, overlays }: OsdScreen) {
+/**
+ * The cells of the display and the ones around it that the frame also shows. Overlays can go there.
+ * The picture in the goggles is a part of the frame.
+ */
+export function cellsInFrame(display: Display, picture: Rect): Area {
+  const width = PICTURE.width / picture.width
+  const height = PICTURE.height / picture.height
+  const left = -picture.left * width - display.left
+  const top = -picture.top * height - display.top
+
+  const x = Math.min(0, Math.floor(left / display.cellWidth))
+  const y = Math.min(0, Math.floor(top / display.cellHeight))
+  const endX = Math.max(display.columns, Math.ceil((left + width) / display.cellWidth))
+  const endY = Math.max(display.rows, Math.ceil((top + height) / display.cellHeight))
+
+  return { x, y, columns: endX - x, rows: endY - y }
+}
+
+const scaleArea = (area: Area, cellWidth: number, cellHeight: number): Rect => ({
+  left: area.x * cellWidth,
+  top: area.y * cellHeight,
+  width: area.columns * cellWidth,
+  height: area.rows * cellHeight,
+})
+
+/** The size of a canvas with these cells. */
+export function layerSize(font: GlyphSet, display: Display, area: Area): Size {
+  const { cellWidth, cellHeight } = cellSize(font, display)
+  const { width, height } = scaleArea(area, cellWidth, cellHeight)
+
+  return { width, height }
+}
+
+/** Where the canvas is on the picture in the goggles. */
+export function layerPlace({ left, top, cellWidth, cellHeight }: Display, area: Area): Rect {
+  const place = scaleArea(area, cellWidth, cellHeight)
+
+  return { ...place, left: left + place.left, top: top + place.top }
+}
+
+/** Paints a screen on a canvas with these cells. */
+export function createLayerPainter(font: GlyphSet, screen: OsdScreen, area: Area) {
+  const { display, scene, overlays } = screen
   const { frameAt, cellsAt, horizonAt, ribbonsAt } = scene
   const { width, height } = osdSize(font, display)
   const { cellWidth, cellHeight } = cellSize(font, display)
+  const whole = scaleArea(area, cellWidth, cellHeight)
   const paintCells = createPainter(font, display)
   const paintHorizon = createHorizonPainter(font, display)
   const paintRibbon = createRibbonPainter(font, display)
@@ -40,6 +82,12 @@ export function createLayerPainter(font: GlyphSet, { display, scene, overlays }:
     top: Math.floor(position / display.columns) * cellHeight,
     width: cellWidth,
     height: cellHeight,
+  })
+
+  const onCanvas = (rect: Rect): Rect => ({
+    ...rect,
+    left: rect.left - whole.left,
+    top: rect.top - whole.top,
   })
 
   /** Paints the cells when they are new and returns where they differ. */
@@ -61,25 +109,32 @@ export function createLayerPainter(font: GlyphSet, { display, scene, overlays }:
       .reduce(joinRects, null)
   }
 
-  const paintOverlay = (context: OsdContext, { area, paint }: Overlay, time: number): Rect => {
-    const left = area.x * cellWidth
-    const top = area.y * cellHeight
+  const paintOverlay = (context: OsdContext, overlay: Overlay, time: number): Rect => {
+    const rect = scaleArea(overlay.area, cellWidth, cellHeight)
 
     context.save()
-    context.translate(left, top)
+    context.translate(rect.left, rect.top)
     context.scale(cellWidth / display.cellWidth, cellHeight / display.cellHeight)
-    paint(context, time)
+    overlay.paint(context, time)
     context.restore()
 
-    return { left, top, width: area.columns * cellWidth, height: area.rows * cellHeight }
+    return rect
   }
 
   /** Paints what moves smoothly under the cells and returns where it is. */
   const paintSmooth = (context: OsdContext, time: number) => {
+    // Goggles show nothing of it around the display.
+    context.save()
+    context.beginPath()
+    context.rect(0, 0, width, height)
+    context.clip()
+
     const areas = [
       horizonAt && paintHorizon(context, horizonAt(time), cells),
       ...(ribbonsAt?.(time) ?? []).map((ribbon) => paintRibbon(context, ribbon, cells)),
     ]
+
+    context.restore()
 
     return areas.filter((area) => area !== null)
   }
@@ -98,7 +153,9 @@ export function createLayerPainter(font: GlyphSet, { display, scene, overlays }:
       return null
     }
 
-    context.clearRect(0, 0, width, height)
+    context.save()
+    context.translate(-whole.left, -whole.top)
+    context.clearRect(whole.left, whole.top, whole.width, whole.height)
 
     const previousAreas = movingAreas
     const smoothAreas = isMoving ? paintSmooth(context, time) : []
@@ -109,9 +166,12 @@ export function createLayerPainter(font: GlyphSet, { display, scene, overlays }:
       ? overlays.map((overlay) => paintOverlay(context, overlay, time))
       : []
 
+    context.restore()
     movingAreas = [...smoothAreas, ...overlayAreas]
 
-    return [...previousAreas, ...movingAreas].reduce(joinRects, changed)
+    const painted = [...previousAreas, ...movingAreas].reduce<Rect | null>(joinRects, changed)
+
+    return painted && onCanvas(painted)
   }
 
   return {
@@ -121,6 +181,6 @@ export function createLayerPainter(font: GlyphSet, { display, scene, overlays }:
      */
     paint,
     /** The areas that are not empty. They do not touch each other. */
-    filledAreas: () => joinTouching([...cellAreas, ...movingAreas]),
+    filledAreas: () => joinTouching([...cellAreas, ...movingAreas]).map(onCanvas),
   }
 }

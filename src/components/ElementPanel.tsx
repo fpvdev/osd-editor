@@ -29,7 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
-import type { Measure } from '@/lib/osd/layout'
+import { customOf, placesOf, type Measure } from '@/lib/osd/layout'
 import type { ElementModel } from '@/lib/osd/model'
 import { cn } from '@/lib/utils'
 
@@ -90,14 +90,15 @@ export function ElementPanel(props: ElementPanelProps) {
 
   const selected = model.elements.filter((id) => selection.has(id))
   const single = selected.length === 1 ? elementOf(values, screen, selected[0]) : null
+  const places = single && placesOf(model, values, selected[0])
   const problem =
     single && measures.has(selected[0]) && problemOf(measures.get(selected[0])!, labels)
 
   /** The list below stays in place when an element with looks is selected. */
   const hasLooks = Object.keys(model.looks).length > 0
   const looks = single && model.looks[selected[0]]
-  const isCustom = selected.length > 0 && selected.every((id) => model.custom?.ids.has(id))
-  const custom = isCustom && model.custom?.settings(values)
+  const group = selected.length > 0 ? customOf(model, selected[0]) : undefined
+  const custom = group && selected.every((id) => group.ids.has(id)) && group.settings(values)
   const isMovable = selected.some((id) => !model.fixed.has(id))
 
   const hasMissing = model.elements.some((id) => missing?.has(id))
@@ -135,7 +136,7 @@ export function ElementPanel(props: ElementPanelProps) {
                 </h2>
                 <p className="truncate text-xs text-muted-foreground">
                   {single ? (
-                    <span className={cn(!isCustom && 'font-mono')}>
+                    <span className={cn(!custom && 'font-mono')}>
                       {nameOf(screen, selected[0])}
                     </span>
                   ) : (
@@ -181,12 +182,12 @@ export function ElementPanel(props: ElementPanelProps) {
                       />
                       <label className={SEGMENT_FIELD}>
                         {name}
-                        {single && (
+                        {single && places && (
                           <NumberField
                             label={label}
                             value={single[axis]}
-                            min={0}
-                            max={axis === 'x' ? model.maxColumn : model.maxRow}
+                            min={places.first[axis]}
+                            max={places.last[axis]}
                             className={SEGMENT_INPUT}
                             onChange={(value) => elements.place(selected[0], axis, value)}
                           />

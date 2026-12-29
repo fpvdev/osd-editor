@@ -1,5 +1,7 @@
-import { clamp } from '../numbers'
-import type { OsdContext } from '../osd/paint'
+import { clamp } from '../../numbers'
+import type { OsdContext } from '../../osd/paint'
+
+import { createPixelLayer } from './pixelLayer'
 
 export const STICK_STYLES = [
   { id: 'square', label: 'Square' },
@@ -46,7 +48,7 @@ const TRAIL_STEPS = 60
 /** Right behind the stick. */
 const TRAIL_OPACITY = 0.9
 
-const translucent = (color: string, percent: number) =>
+export const translucent = (color: string, percent: number) =>
   `color-mix(in srgb, ${color} ${percent}%, transparent)`
 
 function paintFrame(context: OsdContext, { style, lines, background, opacity }: StickLook) {
@@ -132,28 +134,15 @@ function paintParts(context: OsdContext, places: Place[]) {
 
 /** The older parts are thinner and more transparent. They need a canvas without the frame. */
 function createTrailPainter(color: string) {
-  const canvas = new OffscreenCanvas(1, 1)
-  const trail = canvas.getContext('2d')!
+  const layer = createPixelLayer({ left: -SIZE / 2, top: -SIZE / 2, width: SIZE, height: SIZE })
 
   return (context: OsdContext, places: Place[]) => {
-    const { a: scaleX, d: scaleY, e: x, f: y } = context.getTransform()
-    const left = Math.floor(x - (SIZE / 2) * scaleX)
-    const top = Math.floor(y - (SIZE / 2) * scaleY)
-
-    // This clears the canvas too.
-    canvas.width = Math.ceil(SIZE * scaleX) + 1
-    canvas.height = Math.ceil(SIZE * scaleY) + 1
-
-    // Both have the same pixels, so the trail stays sharp.
-    trail.setTransform(scaleX, 0, 0, scaleY, x - left, y - top)
-    trail.lineCap = 'round'
-    trail.strokeStyle = color
-    paintParts(trail, places)
-
-    context.save()
-    context.resetTransform()
-    context.drawImage(canvas, left, top)
-    context.restore()
+    layer.fit(context)
+    layer.clear()
+    layer.context.lineCap = 'round'
+    layer.context.strokeStyle = color
+    paintParts(layer.context, places)
+    layer.drawOn(context)
   }
 }
 

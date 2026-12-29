@@ -1,3 +1,4 @@
+import type { FlightLog } from '../../log/flightLog'
 import type { LogTable } from '../../log/series'
 import { shorten } from '../../mavlink/paramFile'
 import { ParamsError } from '../../values'
@@ -6,7 +7,7 @@ import type { Params } from '../params'
 
 import { readTables } from './dataflash'
 import { firmwareText } from './messages'
-import { vehicleOf, type Vehicle } from './modes'
+import { aircraftOf, vehicleOf, type Vehicle } from './modes'
 import { instanceOf, tableOf } from './tables'
 
 const MESSAGES = [
@@ -52,6 +53,7 @@ export interface LogSource {
   setting: (name: string) => number
   vehicle: Vehicle
   isPlane: boolean
+  aircraft: FlightLog['aircraft']
   /** Seconds since the flight controller started. */
   start: number
   end: number
@@ -83,7 +85,8 @@ export function readSource(buffer: ArrayBuffer): LogSource {
 
   checkScreens(params)
 
-  const vehicle = vehicleOf(firmwareText(table('MSG')))
+  const firmware = firmwareText(table('MSG'))
+  const vehicle = vehicleOf(firmware)
   const edges = [...tables.values()].flatMap(({ times }) => [times[0], times.at(-1)])
 
   return {
@@ -93,6 +96,7 @@ export function readSource(buffer: ArrayBuffer): LogSource {
     setting: (name) => params.get(name) ?? 0,
     vehicle,
     isPlane: vehicle === 'plane',
+    aircraft: aircraftOf(firmware),
     start: table('ATT').times[0],
     end: Math.max(...edges.filter((time) => time !== undefined)),
   }

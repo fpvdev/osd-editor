@@ -10,7 +10,7 @@ import { readSource } from './logSource'
 import { readAir } from './readers/air'
 import { readFlights } from './readers/flights'
 import { readGps } from './readers/gps'
-import { readAttitude, readPosition, readVelocity } from './readers/motion'
+import { readAttitude, readPlaces, readPosition, readVelocity } from './readers/motion'
 import { readNavigation } from './readers/navigation'
 import { readBatteries, readFlap, readMotors } from './readers/power'
 import { readChannels, readMessages, readRadio } from './readers/radio'
@@ -28,6 +28,7 @@ const ALTITUDE_SLACK = 0.1
 /** What the OSD of ArduPilot needs from a log. */
 export interface ArdupilotLog extends Pick<
   FlightLog,
+  | 'aircraft'
   | 'start'
   | 'end'
   | 'clockRate'
@@ -36,7 +37,9 @@ export interface ArdupilotLog extends Pick<
   | 'waypoints'
   | 'armedFrom'
   | 'rollAt'
+  | 'headingAt'
   | 'sticksAt'
+  | 'positions'
 > {
   params: Params
   isArmedAt: (time: number) => boolean
@@ -113,6 +116,7 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
     createSteady({ valueAt, start, end, slack })
 
   return {
+    aircraft: log.aircraft,
     params,
     start,
     end,
@@ -125,8 +129,10 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
     highestVoltage,
     channelAt: readChannels(log),
     sticksAt: readSticks(log),
+    positions: readPlaces(log),
     sensorsAt,
     rollAt,
+    headingAt: yawAt,
     steadyAttitude: steadyAttitude({ rollAt, pitchAt, yawAt }, start, end),
     steadyAirspeedAt: steady(knownAirspeedAt, AIRSPEED_SLACK),
     steadyAltitudeAt: steady((time) => positionAt(time).altitude, ALTITUDE_SLACK),

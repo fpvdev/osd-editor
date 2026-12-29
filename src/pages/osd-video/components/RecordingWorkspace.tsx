@@ -184,6 +184,7 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
               <LogCanvas
                 font={font}
                 screen={shownScreen}
+                picture={frame.picture}
                 getTime={() => osdAt(clip, playback.now())?.logTime ?? null}
               />
             )}
