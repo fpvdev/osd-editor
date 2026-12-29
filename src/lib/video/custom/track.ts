@@ -32,7 +32,7 @@ const SHADOW = 'CUSTOM_TRACK_SHADOW'
 /** What a reset gives back. The size stays. */
 const USUAL_LOOK = {
   [AIRCRAFT_ICON]: AS_IN_LOG,
-  [COLOR]: 0x6fdc5a,
+  [COLOR]: 0xffffff,
   [FLOWN]: 0x6fdc5a,
   [REST]: 0xffffff,
   [REST_OPACITY]: 50,

@@ -48,7 +48,7 @@ const USUAL_LOOK = {
   [SCALE]: 500,
   [ROUND]: 1,
   [TURNING]: 0,
-  [COLOR]: 0x6fdc5a,
+  [COLOR]: 0xffffff,
   [PATH]: 1,
   [FLOWN]: 0x6fdc5a,
   [FLOWN_OPACITY]: 50,
