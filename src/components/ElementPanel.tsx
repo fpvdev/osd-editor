@@ -270,7 +270,7 @@ export function ElementPanel(props: ElementPanelProps) {
         {groups.map(({ label, ids }) => (
           <section key={label}>
             <h3 className="pb-1 text-xs text-muted-foreground">{label}</h3>
-            <ul className="@md:grid @md:grid-cols-2 @md:gap-x-4">
+            <ul className="@min-[26rem]:grid @min-[26rem]:grid-cols-2 @min-[26rem]:gap-x-4">
               {ids.map((id) => {
                 const { isEnabled } = elementOf(values, screen, id)
                 const isMissing = missing?.has(id)
