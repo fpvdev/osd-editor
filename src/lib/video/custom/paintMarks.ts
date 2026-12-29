@@ -62,15 +62,19 @@ export const SHAPES: Record<AircraftId, string> = {
 /** A house around the origin. */
 const HOUSE = 'M0 -11L12 0H8V10H-8V0H-12Z'
 
-const LINE_ENDS = { lineCap: 'round', lineJoin: 'round' } as const
-
 export interface Stroke {
   color: string
   width: number
 }
 
-export function stroke(context: OsdContext, line: Path2D, { color, width }: Stroke) {
-  Object.assign(context, LINE_ENDS)
+export function stroke(
+  context: OsdContext,
+  line: Path2D,
+  { color, width }: Stroke,
+  ends: CanvasLineCap = 'round',
+) {
+  context.lineCap = ends
+  context.lineJoin = 'round'
   context.strokeStyle = color
   context.lineWidth = width
   context.stroke(line)

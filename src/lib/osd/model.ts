@@ -52,17 +52,21 @@ export interface NumberSetting extends Setting<number> {
 
 export type CheckSetting = Setting<boolean>
 
-/** The color is written as #rrggbb. */
-export interface ColorSetting extends Setting<string> {
-  /** What of the element has the color. */
-  part: 'dot' | 'frame' | 'path' | 'home' | 'waypoint' | 'background' | 'outline'
+/** The look of one part of an element. */
+export interface PartSetting {
+  name: string
+  label: string
+  part: 'dot' | 'frame' | 'path' | 'home' | 'waypoint' | 'background' | 'map' | 'outline'
   /** Percent. */
   opacity?: NumberSetting
   /** Pixels of the picture. */
   width?: NumberSetting
-  /** Nothing has the color now. */
+  /** The part is not shown now. */
   isDisabled?: boolean
 }
+
+/** The color is written as #rrggbb. */
+export type ColorSetting = PartSetting & Setting<string>
 
 export interface OsdSettings {
   choices: ChoiceSetting[]
@@ -77,7 +81,8 @@ export interface CustomSettings {
   icons: IconSetting[]
   checks: CheckSetting[]
   size: NumberSetting
-  colors: ColorSetting[]
+  /** A map has its own colors, so only its opacity can be chosen. */
+  colors: (ColorSetting | PartSetting)[]
   /** Shown as icons. */
   toggles: CheckSetting[]
 }

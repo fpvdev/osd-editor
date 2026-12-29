@@ -6,14 +6,14 @@ import { Hint } from '@/components/Hint'
 import { SEGMENT_BUTTON } from '@/components/segments'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type { ColorSetting } from '@/lib/osd/model'
+import type { ColorSetting, PartSetting } from '@/lib/osd/model'
 import { cn } from '@/lib/utils'
 import type { Changes } from '@/lib/values'
 
 const SQUARE = { x: 2, y: 2, width: 14, height: 14, rx: 3 }
 
 /** Each part of an element is drawn in its color. */
-const ICONS: Record<ColorSetting['part'], ReactNode> = {
+const ICONS: Record<PartSetting['part'], ReactNode> = {
   dot: <circle cx={9} cy={9} r={6} fill="currentColor" />,
   frame: (
     <g stroke="currentColor" strokeWidth={1.5}>
@@ -38,19 +38,31 @@ const ICONS: Record<ColorSetting['part'], ReactNode> = {
     />
   ),
   background: <rect {...SQUARE} fill="currentColor" />,
+  map: (
+    <path
+      d="m2 4.5 4.7-2 4.6 2 4.7-2v11l-4.7 2-4.6-2-4.7 2ZM6.7 2.5v11M11.3 4.5v11"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinejoin="round"
+    />
+  ),
   outline: <circle cx={9} cy={9} r={6.5} stroke="currentColor" strokeWidth={2.5} />,
 }
 
+/** They would not be seen with a low opacity. */
+const FAINT_PARTS: PartSetting['part'][] = ['path', 'map', 'outline']
+
 interface ColorSelectProps {
-  setting: ColorSetting
+  setting: ColorSetting | PartSetting
   /** Changes with the same key become one step of the history. */
   onApply: (changes: Changes, mergeKey?: string) => void
 }
 
-/** A segment that shows a color and opens the choice of colors. */
+/** A segment that shows the look of a part and opens its settings. */
 export function ColorSelect({ setting, onApply }: ColorSelectProps) {
-  const { name, label, part, value, opacity, width, isDisabled, change } = setting
-  const shown = `color-mix(in srgb, ${value} ${opacity?.value ?? 100}%, transparent)`
+  const { name, label, part, opacity, width, isDisabled } = setting
+  const color = 'value' in setting ? setting : null
+  const shown = `color-mix(in srgb, ${color?.value ?? 'currentColor'} ${opacity?.value ?? 100}%, transparent)`
 
   const sliders = [
     { slider: opacity, step: 5, unit: '%' },
@@ -68,7 +80,7 @@ export function ColorSelect({ setting, onApply }: ColorSelectProps) {
             className={cn(SEGMENT_BUTTON, 'flex-1')}
           >
             <svg aria-hidden viewBox="0 0 18 18" fill="none" className="size-4.5">
-              {part === 'outline' && <g opacity={0.3}>{ICONS.outline}</g>}
+              {FAINT_PARTS.includes(part) && <g opacity={0.3}>{ICONS[part]}</g>}
               <g style={{ color: shown }}>{ICONS[part]}</g>
               {part === 'background' && (
                 <rect {...SQUARE} stroke="currentColor" strokeOpacity={0.6} />
@@ -77,12 +89,16 @@ export function ColorSelect({ setting, onApply }: ColorSelectProps) {
           </Button>
         </PopoverTrigger>
       </Hint>
-      <PopoverContent align="end" className="w-auto gap-3 p-3">
+      <PopoverContent align="end" className="w-auto min-w-56 gap-3 p-3">
         <p className="font-medium">{label}</p>
-        <ColorSwatches
-          value={value}
-          onChange={(color, isDragged) => onApply(change(color), isDragged ? name : undefined)}
-        />
+        {color && (
+          <ColorSwatches
+            value={color.value}
+            onChange={(next, isDragged) =>
+              onApply(color.change(next), isDragged ? name : undefined)
+            }
+          />
+        )}
         {sliders.map(
           ({ slider, step, unit }) =>
             slider && (

@@ -8,6 +8,9 @@ import { EQUATOR, loadTiles, pictureOf, TILE, tilesVersion, type Tile } from './
 const RADIANS_PER_UNIT = Math.PI / 180 / 1e7
 const FULL_TURN = 360e7
 
+/** Shown where a map has no picture or is not loaded yet. */
+const NO_PICTURE = 'black'
+
 /** Where a place is on the map of the whole world, from 0 to 1. */
 export const worldPoint = ({ latitude, longitude }: Place) => ({
   x: longitude / FULL_TURN + 0.5,
@@ -22,11 +25,13 @@ interface PictureOptions {
   /** Pixels of the picture from the middle to the furthest point. */
   reach: number
   metersPerPixel: number
+  /** From 0 to 1. */
+  opacity: number
 }
 
 /** Draws the part of a map around a place. */
 export function createMapPicture(style: MapStyle, options: PictureOptions) {
-  const { start, reach: shownReach, metersPerPixel } = options
+  const { start, reach: shownReach, metersPerPixel, opacity } = options
   const usualZoom = Math.round(Math.log2(worldWidth(start) / metersPerPixel / TILE))
   const zoom = clamp(usualZoom, 0, style.maxZoom)
   const size = 2 ** zoom
@@ -87,6 +92,8 @@ export function createMapPicture(style: MapStyle, options: PictureOptions) {
     shown = next
     canvas.width = columns * TILE
     canvas.height = rows * TILE
+    joined.fillStyle = NO_PICTURE
+    joined.fillRect(0, 0, canvas.width, canvas.height)
 
     for (const { left, top, picture } of pictures) {
       if (picture) {
@@ -104,7 +111,9 @@ export function createMapPicture(style: MapStyle, options: PictureOptions) {
       join(around)
       context.imageSmoothingEnabled = true
       context.imageSmoothingQuality = 'high'
+      context.globalAlpha = opacity
       context.drawImage(canvas, left * scale, top * scale, columns * scale, rows * scale)
+      context.globalAlpha = 1
     },
     /** The margin is how far the shown places can be from these places. */
     load: (places: Place[], margin: number, signal: AbortSignal) =>

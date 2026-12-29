@@ -364,7 +364,9 @@ export function ScreenStage(props: ScreenStageProps) {
                   <div
                     className={cn(
                       'absolute rounded-[3px] border',
-                      isSelected && 'border-primary bg-primary/10',
+                      isSelected && 'border-primary',
+                      // Custom elements have colors that a tint would change.
+                      isSelected && !elements.canResize(id) && 'bg-primary/10',
                       !isSelected && overlaps.size > 0 && 'border-dashed border-destructive',
                       !isSelected && overlaps.size === 0 && 'border-white/70',
                       isEmpty && 'border-dashed',

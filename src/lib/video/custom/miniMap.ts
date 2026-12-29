@@ -27,11 +27,13 @@ const TURNING = 'CUSTOM_MAP_TURNING'
 const COLOR = 'CUSTOM_MAP_COLOR'
 const PATH = 'CUSTOM_MAP_PATH'
 const FLOWN = 'CUSTOM_MAP_FLOWN'
+const FLOWN_OPACITY = 'CUSTOM_MAP_FLOWN_OPACITY'
 const HOME = 'CUSTOM_MAP_HOME'
 const WAYPOINTS = 'CUSTOM_MAP_WAYPOINTS'
 const WAYPOINT_COLOR = 'CUSTOM_MAP_WAYPOINT_COLOR'
 const BACKGROUND = 'CUSTOM_MAP_BACKGROUND'
 const OPACITY = 'CUSTOM_MAP_OPACITY'
+const STYLE_OPACITY = 'CUSTOM_MAP_STYLE_OPACITY'
 const OUTLINE = 'CUSTOM_MAP_OUTLINE'
 const OUTLINE_OPACITY = 'CUSTOM_MAP_OUTLINE_OPACITY'
 const OUTLINE_WIDTH = 'CUSTOM_MAP_OUTLINE_WIDTH'
@@ -49,11 +51,13 @@ const USUAL_LOOK = {
   [COLOR]: 0x6fdc5a,
   [PATH]: 1,
   [FLOWN]: 0x6fdc5a,
+  [FLOWN_OPACITY]: 50,
   [HOME]: 0xffffff,
   [WAYPOINTS]: 1,
   [WAYPOINT_COLOR]: 0xffd60a,
   [BACKGROUND]: 0x000000,
   [OPACITY]: 50,
+  [STYLE_OPACITY]: 100,
   [OUTLINE]: 0xffffff,
   [OUTLINE_OPACITY]: 75,
   [OUTLINE_WIDTH]: 2,
@@ -103,10 +107,12 @@ function readLook(values: Values, flight: FlightLog) {
     color: readColor(read(COLOR)),
     hasPath: read(PATH) === 1,
     flown: readColor(read(FLOWN)),
+    flownOpacity: read(FLOWN_OPACITY),
     home: readColor(read(HOME)),
     hasWaypoints: read(WAYPOINTS) === 1,
     waypointColor: readColor(read(WAYPOINT_COLOR)),
     style: readStyle(values),
+    styleOpacity: read(STYLE_OPACITY),
     background: readColor(read(BACKGROUND)),
     opacity: read(OPACITY),
     outline: {
@@ -190,6 +196,7 @@ export const MINI_MAP: CustomGroup = {
           name: 'Color of the flown path',
           label: 'Flown path',
           value: look.flown,
+          opacity: opacitySetting(FLOWN_OPACITY, 'Opacity of the flown path', look.flownOpacity),
           isDisabled: !look.hasPath,
         }),
         ...waypoints.colors,
@@ -205,13 +212,17 @@ export const MINI_MAP: CustomGroup = {
           label: 'Home',
           value: look.home,
         }),
-        {
-          ...backgroundSetting(
-            { color: BACKGROUND, opacity: OPACITY },
-            { color: look.background, opacity: look.opacity },
-          ),
-          isDisabled: look.style !== null,
-        },
+        look.style
+          ? {
+              part: 'map',
+              name: 'Opacity of the map',
+              label: 'Map',
+              opacity: opacitySetting(STYLE_OPACITY, 'Opacity of the map', look.styleOpacity),
+            }
+          : backgroundSetting(
+              { color: BACKGROUND, opacity: OPACITY },
+              { color: look.background, opacity: look.opacity },
+            ),
         {
           ...colorSetting(OUTLINE, {
             part: 'outline',

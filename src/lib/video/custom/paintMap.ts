@@ -5,19 +5,18 @@ import type { Overlay } from '../overlay'
 import { createMapPicture } from './mapPicture'
 import type { MapStyle } from './mapStyles'
 import { tilesVersion } from './mapTiles'
+import { createFlownPathPainter } from './paintFlownPath'
 import {
   createAircraftPainter,
   MIN_STEP,
   paintArrow,
   paintHouse,
   SHADOW,
-  SHADOW_EDGE,
   stroke,
   thinOut,
   type AircraftId,
   type Point,
   type Stroke,
-  type TimedPoint,
 } from './paintMarks'
 import { translucent } from './paintStick'
 import { createWaypointPainter } from './paintWaypoints'
@@ -28,11 +27,16 @@ export interface MapLook {
   color: string
   hasPath: boolean
   flown: string
+  /** Of a place where the aircraft was once, in percent. */
+  flownOpacity: number
   home: string
   hasWaypoints: boolean
   waypointColor: string
   /** Null without a map from the internet. */
   style: MapStyle | null
+  /** Percent. */
+  styleOpacity: number
+  /** It is shown only without a map. */
   background: string
   /** Of the background, in percent. */
   opacity: number
@@ -56,7 +60,6 @@ interface MapOptions {
 
 /** Pixels of the picture. */
 const CORNER = 16
-const LINE = 3
 /** How far the marks stay away from the outline. */
 const INSET = 18
 
@@ -77,52 +80,6 @@ function shapeOf(side: number, isRound: boolean, inset = 0) {
   }
 
   return shape
-}
-
-/** How many points are looked at together. */
-const CHUNK = 64
-
-/** Finds the flown path next to the aircraft, as the whole path would take long to draw. */
-function createNearPath(points: TimedPoint[], reach: number) {
-  const chunks = Array.from({ length: Math.ceil(points.length / CHUNK) }, (_, i) => {
-    // Each part begins where the previous one ends.
-    const part = points.slice(Math.max(0, i * CHUNK - 1), (i + 1) * CHUNK)
-    const columns = part.map(({ x }) => x)
-    const rows = part.map(({ y }) => y)
-
-    return {
-      part,
-      left: Math.min(...columns),
-      right: Math.max(...columns),
-      top: Math.min(...rows),
-      bottom: Math.max(...rows),
-    }
-  })
-
-  return ({ x, y }: Point, time: number) => {
-    const line = new Path2D()
-    const flown = chunks.filter(({ part }) => part[0].time <= time)
-
-    const near = flown.filter(
-      ({ left, right, top, bottom }, i) =>
-        i === flown.length - 1 ||
-        (left < x + reach && right > x - reach && top < y + reach && bottom > y - reach),
-    )
-
-    for (const { part } of near) {
-      line.moveTo(part[0].x, part[0].y)
-
-      for (const point of part) {
-        if (point.time <= time) {
-          line.lineTo(point.x, point.y)
-        }
-      }
-    }
-
-    line.lineTo(x, y)
-
-    return line
-  }
 }
 
 function paintGrid(context: OsdContext, { x, y }: Point, side: number) {
@@ -171,7 +128,15 @@ export function createMapPainter(options: MapOptions): Omit<Overlay, 'area'> {
   })
 
   const points = path.points.map((point) => ({ ...place(point), time: point.time }))
-  const nearPath = createNearPath(thinOut(points, MIN_STEP), reach)
+
+  const paintFlown = createFlownPathPainter({
+    points: thinOut(points, MIN_STEP),
+    reach,
+    side,
+    color: flown,
+    opacity: look.flownOpacity,
+  })
+
   const homePoint = path.home && place(path.home)
 
   const waypoints =
@@ -182,7 +147,18 @@ export function createMapPainter(options: MapOptions): Omit<Overlay, 'area'> {
     )
 
   const map =
-    style && createMapPicture(style, { start: path.placeAt(points[0].time), reach, metersPerPixel })
+    style &&
+    createMapPicture(style, {
+      start: path.placeAt(points[0].time),
+      reach,
+      metersPerPixel,
+      opacity: look.styleOpacity / 100,
+    })
+
+  const turnMap = (context: OsdContext, turn: number) => {
+    context.translate(middle, middle)
+    context.rotate(-turn)
+  }
 
   /** Shows the home, or an arrow to it at the edge. */
   const paintHome = (context: OsdContext, { x, y }: Point, turn: number) => {
@@ -219,12 +195,21 @@ export function createMapPainter(options: MapOptions): Omit<Overlay, 'area'> {
     const heading = headingAt(time)
     const turn = turnAt?.(time) ?? 0
 
+    const goToStart = (target: OsdContext) => {
+      turnMap(target, turn)
+      target.translate(-position.x, -position.y)
+    }
+
     context.save()
     context.clip(shape)
-    context.fillStyle = translucent(background, style ? 100 : opacity)
-    context.fill(shape)
-    context.translate(middle, middle)
-    context.rotate(-turn)
+
+    if (!map) {
+      context.fillStyle = translucent(background, opacity)
+      context.fill(shape)
+    }
+
+    context.save()
+    turnMap(context, turn)
 
     if (map) {
       map.drawOn(context, path.placeAt(time))
@@ -239,14 +224,14 @@ export function createMapPainter(options: MapOptions): Omit<Overlay, 'area'> {
       waypoints.paintWay(context)
     }
 
-    if (hasPath) {
-      const line = nearPath(position, time)
+    context.restore()
 
-      stroke(context, line, { color: SHADOW, width: LINE + 2 * SHADOW_EDGE })
-      stroke(context, line, { color: flown, width: LINE })
+    if (hasPath) {
+      paintFlown(context, position, time, goToStart)
     }
 
     if (waypoints) {
+      goToStart(context)
       waypoints.paintMarks(context, turn)
     }
 
