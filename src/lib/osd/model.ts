@@ -22,6 +22,13 @@ export interface Option {
   label: string
 }
 
+/** A choice of a few options that are easier to see than to read. */
+export interface IconSetting extends Setting<string> {
+  options: readonly (Option & { icon: OptionIcon })[]
+}
+
+export type OptionIcon = 'dot' | 'plane' | 'quad' | 'round' | 'square' | 'north' | 'heading'
+
 interface Setting<T> {
   /** The name in the firmware. */
   name: string
@@ -48,9 +55,13 @@ export type CheckSetting = Setting<boolean>
 /** The color is written as #rrggbb. */
 export interface ColorSetting extends Setting<string> {
   /** What of the element has the color. */
-  part: 'dot' | 'frame' | 'path' | 'home' | 'background'
+  part: 'dot' | 'frame' | 'path' | 'home' | 'background' | 'outline'
   /** Percent. */
   opacity?: NumberSetting
+  /** Pixels of the picture. */
+  width?: NumberSetting
+  /** Nothing has the color now. */
+  isDisabled?: boolean
 }
 
 export interface OsdSettings {
@@ -63,6 +74,7 @@ export interface CustomSettings {
   /** Null when nothing is changed. */
   reset: Changes | null
   choices: ChoiceSetting[]
+  icons: IconSetting[]
   checks: CheckSetting[]
   size: NumberSetting
   colors: ColorSetting[]

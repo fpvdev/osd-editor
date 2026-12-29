@@ -1,11 +1,10 @@
 import type { FlightLog } from '../../log/flightLog'
-import { courseOf, flownSpan, readPath, type FlightPath, type LogSpan } from '../../log/flightPath'
-import type { Positions } from '../../log/positions'
 import type { Display } from '../../osd/display'
 import type { Values } from '../../values'
 
+import { AS_IN_LOG, aircraftOf, aircraftSetting, pathOf } from './aircraft'
 import { lastPlace, MIN_SIZE, resizeGroup, squareGrid, type CustomGroup } from './customGroup'
-import { AIRCRAFT, createTrackPainter } from './paintTrack'
+import { createTrackPainter } from './paintTrack'
 import {
   backgroundSetting,
   checkSetting,
@@ -26,9 +25,6 @@ const REST_OPACITY = 'CUSTOM_TRACK_REST_OPACITY'
 const BACKGROUND = 'CUSTOM_TRACK_BACKGROUND'
 const OPACITY = 'CUSTOM_TRACK_OPACITY'
 const SHADOW = 'CUSTOM_TRACK_SHADOW'
-
-/** Instead of the number of an icon. */
-const AS_IN_LOG = -1
 
 /** What a reset gives back. The size stays. */
 const USUAL_LOOK = {
@@ -55,7 +51,7 @@ function readLook(values: Values, flight: FlightLog) {
   const read = (name: keyof typeof USUAL_LOOK) => values.get(name) ?? USUAL_LOOK[name]
 
   return {
-    aircraft: AIRCRAFT[read(AIRCRAFT_ICON)]?.id ?? flight.aircraft ?? 'dot',
+    aircraft: aircraftOf(read(AIRCRAFT_ICON), flight),
     color: readColor(read(COLOR)),
     flown: readColor(read(FLOWN)),
     rest: readColor(read(REST)),
@@ -64,28 +60,6 @@ function readLook(values: Values, flight: FlightLog) {
     opacity: read(OPACITY),
     hasShadow: read(SHADOW) === 1,
   }
-}
-
-interface KnownPath {
-  span: LogSpan
-  path: FlightPath
-}
-
-/** The look is changed often, and the path stays the same. */
-const lastPaths = new WeakMap<Positions, KnownPath>()
-
-function pathOf(positions: Positions, span: LogSpan) {
-  const last = lastPaths.get(positions)
-
-  if (last && last.span.from === span.from && last.span.to === span.to) {
-    return last.path
-  }
-
-  const path = readPath(positions, span)
-
-  lastPaths.set(positions, { span, path })
-
-  return path
 }
 
 export const TRACK: CustomGroup = {
@@ -105,15 +79,8 @@ export const TRACK: CustomGroup = {
 
     return {
       reset: resetLook(values, USUAL_LOOK),
-      choices: [
-        {
-          name: 'Aircraft',
-          label: 'Aircraft',
-          options: AIRCRAFT,
-          value: look.aircraft,
-          change: (id) => [[AIRCRAFT_ICON, AIRCRAFT.findIndex((option) => option.id === id)]],
-        },
-      ],
+      choices: [],
+      icons: [aircraftSetting(AIRCRAFT_ICON, look.aircraft)],
       checks: [],
       size: {
         name: 'Rows',
@@ -154,17 +121,12 @@ export const TRACK: CustomGroup = {
 
   isInLog: ({ positions }) => positions !== null,
 
-  createPaint(values, _, display, { flight, span }) {
+  createPainter(values, _, display, part) {
     const { rows, columns } = sizeOf(values, display)
     const size = { width: columns * display.cellWidth, height: rows * display.cellHeight }
 
-    const path = pathOf(flight.positions!, flownSpan(flight, span))
+    const { path, headingAt } = pathOf(part)
 
-    return createTrackPainter(
-      readLook(values, flight),
-      size,
-      path,
-      flight.headingAt ?? courseOf(path),
-    )
+    return { paint: createTrackPainter(readLook(values, part.flight), size, path, headingAt) }
   },
 }

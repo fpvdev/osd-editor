@@ -7,4 +7,8 @@ export interface Overlay {
   area: Area
   /** Draws from the corner of the area, in the pixels of the picture. */
   paint: (context: OsdContext, time: number) => void
+  /** Changes when it looks different at the same time. */
+  version?: () => number
+  /** Loads all that it can show, so that nothing is missing in a saved video. */
+  load?: (signal: AbortSignal) => Promise<void>
 }

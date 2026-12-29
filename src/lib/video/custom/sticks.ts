@@ -115,6 +115,7 @@ export const STICKS: CustomGroup = {
           change: (id) => [[MODE, Number(id)]],
         },
       ],
+      icons: [],
       checks: [checkSetting(TRAIL, 'Trail', look.hasTrail)],
       size: {
         name: 'Rows',
@@ -145,7 +146,7 @@ export const STICKS: CustomGroup = {
 
   isInLog: ({ sticksAt }) => sticksAt !== null,
 
-  createPaint(values, id, display, { flight }) {
+  createPainter(values, id, display, { flight }) {
     const { mode, ...look } = readLook(values)
     const { rows, columns } = sizeOf(values, display)
     const height = rows * display.cellHeight
@@ -158,9 +159,11 @@ export const STICKS: CustomGroup = {
       return { x: sticks[horizontal], y: sticks[vertical] }
     }
 
-    return (context, time) => {
-      context.translate((columns * display.cellWidth) / 2, height / 2)
-      paintStick(context, positionAt, time)
+    return {
+      paint: (context, time) => {
+        context.translate((columns * display.cellWidth) / 2, height / 2)
+        paintStick(context, positionAt, time)
+      },
     }
   },
 }

@@ -17,9 +17,9 @@ import { screenWarnings } from '@/lib/osd/warnings'
 import { SECTIONS } from '@/lib/sections'
 import { modesInClips } from '@/lib/video/clipModes'
 import { startOf, type Clip } from '@/lib/video/clips'
-import { missingElements, withCustomElements } from '@/lib/video/customElements'
+import { loadCustom, missingElements, withCustomElements } from '@/lib/video/customElements'
 import { layoutFrame } from '@/lib/video/frame'
-import { cutClips } from '@/lib/video/pieces'
+import { cutClips, type ClipCut } from '@/lib/video/pieces'
 import { placeRecording, spanOf, type Timing } from '@/lib/video/recording'
 
 import { useChosenPlayback } from '../hooks/useChosenPlayback'
@@ -151,6 +151,8 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
 
     return shown === null ? null : { screen: screenAt(shown), logTime: shown }
   }
+
+  const partOf = (cuts: ClipCut[]) => ({ flight, span: spanOf(recording, cuts) })
 
   const warnings = screenWarnings(
     model,
@@ -308,8 +310,9 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           layout={frame}
           osd={{
             font,
-            screenOf: (id, cuts) => createScreen(id, values, spanOf(recording, cuts)),
+            screenOf: (id, cuts) => createScreen(id, values, partOf(cuts).span),
             osdAt,
+            load: (cuts, signal) => loadCustom(values, display, partOf(cuts), signal),
           }}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}
           onClose={closeDialog}

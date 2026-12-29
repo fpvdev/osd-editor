@@ -76,6 +76,7 @@ export function createLayerPainter(font: GlyphSet, screen: OsdScreen, area: Area
   let movingAreas: Rect[] = []
   let shownFrame: number | null = null
   let shownTime: number | null = null
+  let shownVersion = 0
 
   const areaOf = (position: number): Rect => ({
     left: (position % display.columns) * cellWidth,
@@ -140,11 +141,14 @@ export function createLayerPainter(font: GlyphSet, screen: OsdScreen, area: Area
   }
 
   const paint = (context: OsdContext, time: number | null): Rect | null => {
-    if (time === shownTime) {
+    const version = overlays.reduce((sum, overlay) => sum + (overlay.version?.() ?? 0), 0)
+
+    if (time === shownTime && version === shownVersion) {
       return null
     }
 
     shownTime = time
+    shownVersion = version
 
     const changed = updateCells(time === null ? null : frameAt(time))
     const isMoving = time !== null && Boolean(horizonAt ?? ribbonsAt ?? overlays[0])

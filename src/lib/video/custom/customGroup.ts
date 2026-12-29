@@ -26,7 +26,12 @@ export interface CustomGroup {
   settings: (values: Values, display: Display, flight: FlightLog) => CustomSettings
   isInLog: (flight: FlightLog) => boolean
   /** The flight has what the group needs. */
-  createPaint: (values: Values, id: string, display: Display, part: FlightPart) => Overlay['paint']
+  createPainter: (
+    values: Values,
+    id: string,
+    display: Display,
+    part: FlightPart,
+  ) => Omit<Overlay, 'area'>
 }
 
 /** Rows. */

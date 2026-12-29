@@ -12,6 +12,7 @@ import {
   type CustomGroup,
   type FlightPart,
 } from './custom/customGroup'
+import { MINI_MAP } from './custom/miniMap'
 import { STICKS } from './custom/sticks'
 import { TRACK } from './custom/track'
 import type { Overlay } from './overlay'
@@ -20,7 +21,7 @@ import type { Overlay } from './overlay'
 const PREFIX = 'CUSTOM_'
 
 /** The last ones are drawn over the others. */
-const GROUPS = [TRACK, STICKS]
+const GROUPS = [MINI_MAP, TRACK, STICKS]
 
 const LABELS: Record<string, string> = Object.assign({}, ...GROUPS.map(({ labels }) => labels))
 
@@ -100,8 +101,18 @@ export function createOverlays(values: Values, display: Display, part: FlightPar
 
   return shown.map(([id, group]) => ({
     area: areaOf(group, values, id, display),
-    paint: group.createPaint(values, id, display, part),
+    ...group.createPainter(values, id, display, part),
   }))
+}
+
+/** Loads what the elements show from the internet. It is the same on all screens. */
+export async function loadCustom(
+  values: Values,
+  display: Display,
+  part: FlightPart,
+  signal: AbortSignal,
+) {
+  await Promise.all(createOverlays(values, display, part).map(({ load }) => load?.(signal)))
 }
 
 /** The settings of the shown custom elements. When all are hidden, there is nothing to save. */

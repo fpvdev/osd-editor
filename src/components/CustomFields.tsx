@@ -1,5 +1,6 @@
 import { MinusIcon, PlusIcon } from 'lucide-react'
 
+import { ChoiceIcons } from '@/components/ChoiceIcons'
 import { ChoiceSelect } from '@/components/ChoiceSelect'
 import { ColorSelect } from '@/components/ColorSelect'
 import { Hint } from '@/components/Hint'
@@ -26,7 +27,7 @@ interface CustomFieldsProps extends Omit<CustomSettings, 'reset'> {
 
 /** The settings that all custom elements share, for a grid of two columns. */
 export function CustomFields(props: CustomFieldsProps) {
-  const { choices, checks, size, colors, toggles, onChange } = props
+  const { choices, icons, checks, size, colors, toggles, onChange } = props
   const resize = (next: number) => onChange(size.change(next), size.label)
 
   return (
@@ -39,6 +40,13 @@ export function CustomFields(props: CustomFieldsProps) {
           value={value}
           className="w-full"
           onChange={(next) => onChange(change(next))}
+        />
+      ))}
+      {icons.map((setting) => (
+        <ChoiceIcons
+          key={setting.name}
+          setting={setting}
+          onChange={(next) => onChange(setting.change(next))}
         />
       ))}
       <div className={SEGMENTS}>

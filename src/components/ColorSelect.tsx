@@ -31,6 +31,7 @@ const ICONS: Record<ColorSetting['part'], ReactNode> = {
   ),
   home: <path d="M9 1.5 16.5 9H14v7H4V9H1.5Z" fill="currentColor" />,
   background: <rect {...SQUARE} fill="currentColor" />,
+  outline: <circle cx={9} cy={9} r={6.5} stroke="currentColor" strokeWidth={2.5} />,
 }
 
 interface ColorSelectProps {
@@ -41,15 +42,26 @@ interface ColorSelectProps {
 
 /** A segment that shows a color and opens the choice of colors. */
 export function ColorSelect({ setting, onApply }: ColorSelectProps) {
-  const { name, label, part, value, opacity, change } = setting
+  const { name, label, part, value, opacity, width, isDisabled, change } = setting
   const shown = `color-mix(in srgb, ${value} ${opacity?.value ?? 100}%, transparent)`
+
+  const sliders = [
+    { slider: opacity, step: 5, unit: '%' },
+    { slider: width, step: 1, unit: ' px' },
+  ]
 
   return (
     <Popover>
       <Hint text={name}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" aria-label={name} className={cn(SEGMENT_BUTTON, 'flex-1')}>
+          <Button
+            variant="ghost"
+            aria-label={name}
+            disabled={isDisabled}
+            className={cn(SEGMENT_BUTTON, 'flex-1')}
+          >
             <svg aria-hidden viewBox="0 0 18 18" fill="none" className="size-4.5">
+              {part === 'outline' && <g opacity={0.3}>{ICONS.outline}</g>}
               <g style={{ color: shown }}>{ICONS[part]}</g>
               {part === 'background' && (
                 <rect {...SQUARE} stroke="currentColor" strokeOpacity={0.6} />
@@ -64,17 +76,21 @@ export function ColorSelect({ setting, onApply }: ColorSelectProps) {
           value={value}
           onChange={(color, isDragged) => onApply(change(color), isDragged ? name : undefined)}
         />
-        {opacity && (
-          <SliderField
-            label={opacity.label}
-            value={opacity.value}
-            min={opacity.min}
-            max={opacity.max}
-            step={5}
-            format={(percent) => `${percent}%`}
-            className="grid-cols-[auto_minmax(0,1fr)_2.5rem]"
-            onChange={(percent) => onApply(opacity.change(percent), opacity.name)}
-          />
+        {sliders.map(
+          ({ slider, step, unit }) =>
+            slider && (
+              <SliderField
+                key={slider.name}
+                label={slider.label}
+                value={slider.value}
+                min={slider.min}
+                max={slider.max}
+                step={step}
+                format={(next) => `${next}${unit}`}
+                className="grid-cols-[3.5rem_minmax(0,1fr)_2.5rem]"
+                onChange={(next) => onApply(slider.change(next), slider.name)}
+              />
+            ),
         )}
       </PopoverContent>
     </Popover>

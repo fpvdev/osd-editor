@@ -17,6 +17,7 @@ export interface FlightPath {
   home: Meters | null
   /** Before and after the part it is one of the ends of the path. */
   pointAt: (time: number) => Meters
+  placeAt: (time: number) => Place
 }
 
 /** Leaves out the time before and after the flights, when the GPS only drifts. */
@@ -44,6 +45,7 @@ export function readPath(positions: Positions, { from, to }: LogSpan): FlightPat
     points: inside.map((time) => ({ ...toMeters(placeAt(time)), time })),
     home: home && toMeters(home),
     pointAt: (time) => toMeters(placeAt(clamp(time, from, to))),
+    placeAt: (time) => placeAt(clamp(time, from, to)),
   }
 }
 

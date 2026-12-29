@@ -20,6 +20,8 @@ export type ClipsOsd = Pick<OsdSource, 'font'> & {
   /** The cuts are all that is in the file. */
   screenOf: (id: number, cuts: ClipCut[]) => OsdScreen
   osdAt: (clip: Clip, time: number) => ReturnType<OsdSource['osdAt']>
+  /** Loads what the screens show from the internet. */
+  load?: (cuts: ClipCut[], signal: AbortSignal) => Promise<void>
 }
 
 interface SavedFileOptions {
@@ -61,9 +63,12 @@ export function createSavedFile(options: SavedFileOptions): SavedFile {
   return {
     name: `${name}_osd`,
     duration: range.to - range.from,
-    write: (job) =>
-      format
+    write: async (job) => {
+      await osd.load?.(cuts, job.signal)
+
+      return format
         ? exportVideo({ ...job, pieces, format })
-        : exportOsd({ ...job, pieces, size, framerate }),
+        : exportOsd({ ...job, pieces, size, framerate })
+    },
   }
 }
