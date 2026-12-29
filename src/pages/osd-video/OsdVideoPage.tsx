@@ -4,6 +4,7 @@ import { SECTIONS } from '@/lib/sections'
 
 import { LeaveAlert } from './components/LeaveAlert'
 import { LogEditor } from './components/LogEditor'
+import { RecordedVideoEditor, RecordingEditor } from './components/RecordingEditor'
 import { VideoEditor } from './components/VideoEditor'
 import { VideoStart } from './components/VideoStart'
 import { useLeaveGuard } from './hooks/useLeaveGuard'
@@ -15,22 +16,31 @@ interface OpenedFilesProps {
 }
 
 function OpenedFiles({ files, onLeave }: OpenedFilesProps) {
-  const { clips, log, isOnlyLog } = files
+  const { clips, osd, isWithoutVideo } = files
+  const hasVideo = clips.length > 0
 
-  if (log && clips.length > 0) {
-    return <VideoEditor clips={clips} log={log} onLeave={onLeave} />
+  if (!osd || (!hasVideo && !isWithoutVideo)) {
+    return <VideoStart section={SECTIONS.video} files={files} />
   }
 
-  if (log && isOnlyLog) {
-    return <LogEditor log={log} onLeave={onLeave} />
+  if (osd.kind === 'log') {
+    return hasVideo ? (
+      <VideoEditor clips={clips} log={osd.log} onLeave={onLeave} />
+    ) : (
+      <LogEditor log={osd.log} onLeave={onLeave} />
+    )
   }
 
-  return <VideoStart section={SECTIONS.video} files={files} />
+  return hasVideo ? (
+    <RecordedVideoEditor clips={clips} recordings={osd.recordings} onLeave={onLeave} />
+  ) : (
+    <RecordingEditor recordings={osd.recordings} onLeave={onLeave} />
+  )
 }
 
 export function OsdVideoPage() {
   const files = useVideoFiles()
-  const isEditorOpen = files.log !== null && (files.clips.length > 0 || files.isOnlyLog)
+  const isEditorOpen = files.osd !== null && (files.clips.length > 0 || files.isWithoutVideo)
   const guard = useLeaveGuard(isEditorOpen, files.close)
 
   return (

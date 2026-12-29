@@ -8,15 +8,33 @@ import type { Section } from '@/lib/sections'
 import { formatTime } from '@/lib/time'
 import type { Clip } from '@/lib/video/clips'
 
-import { LOG_FILES, VIDEO_FILES, type VideoFiles } from '../hooks/useVideoFiles'
+import { OSD_FILES, VIDEO_FILES, type OpenedOsd, type VideoFiles } from '../hooks/useVideoFiles'
 
-const LOG_HINT = 'BIN of ArduPilot, or blackbox of INAV or Betaflight'
+const OSD_HINT = 'ArduPilot BIN, INAV or Betaflight blackbox, or .osd of the goggles'
 const VIDEO_HINT = 'MP4 or MOV, all parts at once'
 
-function describeClips(clips: Clip[]) {
-  const duration = formatTime(clips.reduce((sum, { video }) => sum + video.duration, 0))
+const describeParts = (count: number, seconds: number) =>
+  count > 1 ? `${count} parts, ${formatTime(seconds)}` : formatTime(seconds)
 
-  return clips.length > 1 ? `${clips.length} parts, ${duration}` : duration
+/** The name of the first file, and how long all of them are. */
+function describeOsd(osd: OpenedOsd) {
+  if (osd.kind === 'log') {
+    const { name, flight } = osd.log
+
+    return { name, hint: formatTime(flight.end - flight.start) }
+  }
+
+  const { recordings } = osd
+  const seconds = recordings.reduce((sum, { recording }) => sum + recording.times.at(-1)!, 0)
+
+  return { name: recordings[0].name, hint: describeParts(recordings.length, seconds) }
+}
+
+function describeClips(clips: Clip[]) {
+  return describeParts(
+    clips.length,
+    clips.reduce((sum, { video }) => sum + video.duration, 0),
+  )
 }
 
 interface VideoStartProps {
@@ -24,9 +42,10 @@ interface VideoStartProps {
   files: VideoFiles
 }
 
-/** Asks for the log and the video. The editor opens when both are there. */
+/** Asks for the OSD and the video. The editor opens when both are there. */
 export function VideoStart({ section, files }: VideoStartProps) {
-  const { clips, log, error, isReading } = files
+  const { clips, osd, error, isReading } = files
+  const openedOsd = osd && describeOsd(osd)
 
   const drop = {
     disabled: isReading,
@@ -41,8 +60,8 @@ export function VideoStart({ section, files }: VideoStartProps) {
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">Put the OSD over your video</h1>
           <p className="text-pretty text-muted-foreground">
-            Choose the log and the video of the same flight, or drop them anywhere on the page. The
-            files stay on your computer.
+            Choose the video and the flight log, or the .osd file that the goggles saved next to the
+            video. You can also drop them anywhere on the page. The files stay on your computer.
           </p>
         </div>
         {error && (
@@ -55,11 +74,12 @@ export function VideoStart({ section, files }: VideoStartProps) {
         <div className="grid gap-4 sm:grid-cols-2">
           <FileDrop
             {...drop}
-            accept={LOG_FILES}
-            chosen={log?.name}
-            hint={log ? formatTime(log.flight.end - log.flight.start) : LOG_HINT}
+            accept={OSD_FILES}
+            multiple
+            chosen={openedOsd?.name}
+            hint={openedOsd?.hint ?? OSD_HINT}
           >
-            Flight log
+            Flight log or OSD file
           </FileDrop>
           <FileDrop
             {...drop}
@@ -68,19 +88,19 @@ export function VideoStart({ section, files }: VideoStartProps) {
             chosen={clips[0]?.video.file.name}
             hint={clips.length > 0 ? describeClips(clips) : VIDEO_HINT}
           >
-            Video of the air unit
+            Video without the OSD
           </FileDrop>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-6">
           <div className="space-y-0.5">
             <h2 className="font-medium">No video?</h2>
             <p className="text-sm text-pretty text-muted-foreground">
-              Save only the OSD with a transparent background from the log.
+              Save only the OSD with a transparent background.
             </p>
           </div>
           <Button
-            variant={log ? 'default' : 'outline'}
-            disabled={!log || isReading}
+            variant={osd ? 'default' : 'outline'}
+            disabled={!osd || isReading}
             onClick={files.skipVideo}
           >
             Continue without a video

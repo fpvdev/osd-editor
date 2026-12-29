@@ -1,5 +1,5 @@
 import type { GlyphSet } from '../font/types'
-import { osdFrameAt, type LogScene } from '../log/scene'
+import type { LogScene } from '../log/scene'
 import type { Cell, Display } from '../osd/display'
 import { createHorizonPainter } from '../osd/horizon'
 import { cellSize, createPainter, osdSize, type OsdContext } from '../osd/paint'
@@ -20,7 +20,7 @@ const NO_CELLS: Cells = new Map()
 
 /** Paints a screen on a canvas of the size of the OSD. */
 export function createLayerPainter(font: GlyphSet, { display, scene, overlays }: OsdScreen) {
-  const { cellsAt, horizonAt, ribbonsAt } = scene
+  const { frameAt, cellsAt, horizonAt, ribbonsAt } = scene
   const { width, height } = osdSize(font, display)
   const { cellWidth, cellHeight } = cellSize(font, display)
   const paintCells = createPainter(font, display)
@@ -91,7 +91,7 @@ export function createLayerPainter(font: GlyphSet, { display, scene, overlays }:
 
     shownTime = time
 
-    const changed = updateCells(time === null ? null : osdFrameAt(time))
+    const changed = updateCells(time === null ? null : frameAt(time))
     const isMoving = time !== null && Boolean(horizonAt ?? ribbonsAt ?? overlays[0])
 
     if (!changed && !isMoving && movingAreas.length === 0) {

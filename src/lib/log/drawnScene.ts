@@ -3,7 +3,7 @@ import { writtenGlyphs, type Display, type DrawnElement } from '../osd/display'
 import type { Attitude } from './attitude'
 import { createCells } from './cells'
 import { COMPASS_MIDDLE, COMPASS_TURN, createCompass } from './compass'
-import { FRAMES_PER_SECOND, type LogScene } from './scene'
+import { FRAMES_PER_SECOND, osdFrameAt, type LogScene } from './scene'
 
 const HORIZON = 'ARTIFICIAL_HORIZON'
 
@@ -67,6 +67,7 @@ export function createDrawnScene(options: DrawnSceneOptions): LogScene {
   }, display)
 
   return {
+    frameAt: osdFrameAt,
     cellsAt,
     horizonAt:
       isSmooth && glyph !== undefined

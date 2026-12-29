@@ -121,15 +121,9 @@ export interface ScreenState {
   isAnalog: boolean
 }
 
-/** Everything the editor has to know about the OSD of a firmware and an opened file. */
-export interface OsdModel {
-  firmware: Firmware
-  format: ValueFormat
+/** The elements of an OSD and what can be changed in them. */
+export interface ElementModel {
   screens: ScreenInfo[]
-  isScreenOn: (values: Values, screen: number) => boolean
-  turnOn: (screen: number) => Changes
-  /** Makes a screen ready for the elements of another layout. */
-  prepareScreen: (values: Values, screen: number) => Changes
   /** The largest position that the firmware takes. */
   maxColumn: number
   maxRow: number
@@ -145,6 +139,8 @@ export interface OsdModel {
   hasSharedPositions: boolean
   /** The elements that the firmware of the file has. */
   elements: string[]
+  /** The ids say nothing to the user, so the search leaves them out. */
+  hasInternalIds?: boolean
   custom?: CustomElements
   nameOf: (screen: number, id: string) => string
   elementOf: (values: Values, screen: number, id: string) => ElementState
@@ -154,9 +150,19 @@ export interface OsdModel {
     id: string,
     change: Partial<ElementState>,
   ) => Changes
-  copyScreen: (values: Values, from: number, to: number) => Changes
   /** Moments of the flight, which together show how large the elements become. */
   drawSamples: (values: Values, screen: number, display: Display) => Iterable<DrawnElement[]>
+}
+
+/** Everything the editor has to know about the OSD of a firmware and an opened file. */
+export interface OsdModel extends ElementModel {
+  firmware: Firmware
+  format: ValueFormat
+  isScreenOn: (values: Values, screen: number) => boolean
+  turnOn: (screen: number) => Changes
+  /** Makes a screen ready for the elements of another layout. */
+  prepareScreen: (values: Values, screen: number) => Changes
+  copyScreen: (values: Values, from: number, to: number) => Changes
   createScene: (values: Values, screen: number, scene: SceneId, display: Display) => Scene
   goggles: GogglesOptions
   /** Returns null when the goggles do not support the grid of the screen. */

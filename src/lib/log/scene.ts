@@ -11,6 +11,8 @@ export const osdFrameAt = (time: number) => Math.floor(time * FRAMES_PER_SECOND)
 
 /** The OSD of a flight. */
 export interface LogScene {
+  /** The number of the frame that is shown at a time. */
+  frameAt: (time: number) => number
   /** Frames in a row carry their averages on, as in the firmware. */
   cellsAt: (frame: number) => Map<number, Cell>
   /** Without them everything is in the cells, as in the goggles. */

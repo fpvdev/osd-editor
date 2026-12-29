@@ -36,7 +36,7 @@ export const SECTIONS = {
     path: '/overlay',
     title: 'OSD Overlay for FPV Video from a Flight Log - FPVdev',
     description:
-      'Add the OSD to a clean FPV video from an ArduPilot, INAV or Betaflight log. Matched automatically, with stick overlays. Save an MP4 or a transparent OSD.',
+      'Add the OSD to a clean FPV video from an ArduPilot, INAV or Betaflight log, or an .osd file of the goggles. Save an MP4 or a transparent OSD.',
   },
   params: {
     label: 'ArduPilot Parameter Editor',

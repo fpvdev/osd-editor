@@ -26,18 +26,19 @@ interface PictureOptionsProps {
   /** Null without a video. */
   frame: FrameChoice | null
   options: Options
-  screens: LogScreens
+  /** Null for a recorded OSD, which is not drawn from a log. */
+  screens: LogScreens | null
   guides: Guides
   chosenTime: ChosenTime
   duration: number
-  /** The log has the shown moment. */
-  isInLog: boolean
+  /** Tells that there is no OSD for the shown moment. */
+  emptyNote: string | null
   onCrop: () => void
 }
 
 /** The row under the player. */
 export function PictureOptions(props: PictureOptionsProps) {
-  const { parts, frame, options, screens, guides, chosenTime, duration, isInLog, onCrop } = props
+  const { parts, frame, options, screens, guides, chosenTime, duration, emptyNote, onCrop } = props
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -57,8 +58,8 @@ export function PictureOptions(props: PictureOptionsProps) {
           </Button>
         </Hint>
       )}
-      <OsdOptions options={options} />
-      {screens.hasSeveral && (
+      <OsdOptions options={options} isRecorded={screens === null} />
+      {screens?.hasSeveral && (
         <ChoiceSelect
           label="Screen"
           options={screens.choices}
@@ -68,9 +69,7 @@ export function PictureOptions(props: PictureOptionsProps) {
       )}
       <GuideToggles guides={guides} />
       {chosenTime.isChosen && <ChosenTimeFields chosenTime={chosenTime} duration={duration} />}
-      {!isInLog && (
-        <span className="ml-auto text-sm text-amber-400">The log has nothing for this moment</span>
-      )}
+      {emptyNote && <span className="ml-auto text-sm text-amber-400">{emptyNote}</span>}
     </div>
   )
 }

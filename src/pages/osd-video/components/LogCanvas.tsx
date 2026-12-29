@@ -9,7 +9,7 @@ import { createLayerPainter, type OsdScreen } from '@/lib/video/layer'
 interface LogCanvasProps {
   font: GlyphSet
   screen: OsdScreen
-  /** The time of the log that is shown now, or null when the log has nothing. */
+  /** The time of the OSD that is shown now, or null when there is nothing for it. */
   getTime: () => number | null
 }
 
@@ -43,7 +43,7 @@ export function LogCanvas({ font, screen, getTime }: LogCanvasProps) {
     <canvas
       ref={ref}
       role="img"
-      aria-label="OSD from the log"
+      aria-label="OSD of the flight"
       {...osdSize(font, display)}
       className="absolute"
       style={{

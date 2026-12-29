@@ -3,8 +3,8 @@ import { useRef, useState } from 'react'
 import { startOf, type Clip } from '@/lib/video/clips'
 import type { Range } from '@/lib/video/pieces'
 
+import type { PictureEdits } from './usePictureEdits'
 import { exactTime, type Playback } from './usePlayback'
-import type { VideoEdits } from './useVideoEdits'
 
 export type Edge = keyof Range
 
@@ -24,7 +24,7 @@ interface Drag {
 export function useChosenTime(
   clips: Clip[],
   playback: Playback,
-  { chosenTime: stored, chooseTime }: VideoEdits,
+  { chosenTime: stored, chooseTime }: Pick<PictureEdits, 'chosenTime' | 'chooseTime'>,
 ) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const latestDrag = useRef<Drag | null>(null)

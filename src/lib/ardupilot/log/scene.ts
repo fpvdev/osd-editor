@@ -245,6 +245,7 @@ export function createLogScene(options: LogSceneOptions): LogScene {
   }
 
   return {
+    frameAt: osdFrameAt,
     horizonAt,
     ribbonsAt: isSmooth ? ribbonsAt : null,
     cellsAt: createCells(start, display),

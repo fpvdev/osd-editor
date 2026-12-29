@@ -6,6 +6,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { fitScreen, guessGrid, type LayoutScreen, type Measures } from '@/lib/osd/layout'
+import type { OsdModel } from '@/lib/osd/model'
 import { gridLabel, GRIDS } from '@/lib/osd/model'
 import type { Changes } from '@/lib/values'
 
@@ -14,7 +15,7 @@ import { CheckSettingField, ChoiceSettingField } from './SettingFields'
 const GRID_OPTIONS = GRIDS.map((grid) => ({ id: gridLabel(grid), label: gridLabel(grid) }))
 
 interface ScreenOptionsProps {
-  target: LayoutScreen
+  target: LayoutScreen<OsdModel>
   measures: Measures
   isAnalog: boolean
   onApply: (changes: Changes) => void

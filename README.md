@@ -22,10 +22,11 @@ Free browser tools for FPV OSD with Betaflight, INAV and ArduPilot. Your files s
 ### [OSD Overlay](https://fpvdev.github.io/osd-editor/overlay/)
 
 - Put the OSD from an ArduPilot `.bin` log, or a blackbox log of INAV or Betaflight, over the clean video of the air unit
+- Or use the `.osd` file that the goggles saved (Walksnail, DJI with wtfos, OpenIPC), and move or hide its elements
 - Match the log with the video automatically by the turns of the aircraft
 - Move, add and remove elements, show the sticks of the radio, use your own font and crop the video
 - Save an MP4, or only the OSD with a transparent background for a video editor
-- Open only the log to save its OSD without a video
+- Open only the log or the `.osd` file to save its OSD without a video
 
 ### [ArduPilot Parameter Editor](https://fpvdev.github.io/osd-editor/params/)
 

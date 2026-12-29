@@ -36,7 +36,7 @@ export function useFlightFont(
     viewFont,
     values,
     choose: (next: LoadedFont | null) => {
-      if (!next?.recent || next.recent.id !== viewFont.recentId) {
+      if (!viewFont.isShown(next)) {
         chooseFont(next)
       }
     },

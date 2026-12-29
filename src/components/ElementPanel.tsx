@@ -30,7 +30,7 @@ import { Input } from '@/components/ui/input'
 import type { Elements } from '@/hooks/useElements'
 import { INSIDE } from '@/hooks/useOutsideClick'
 import type { Measure } from '@/lib/osd/layout'
-import type { OsdModel } from '@/lib/osd/model'
+import type { ElementModel } from '@/lib/osd/model'
 import { cn } from '@/lib/utils'
 
 const AXES = [
@@ -73,7 +73,7 @@ function problemOf({ isCut, overlaps }: Measure, labels: Record<string, string>)
 const NOT_IN_LOG = 'Not in the log, so it is not shown'
 
 interface ElementPanelProps {
-  model: OsdModel
+  model: ElementModel
   screen: number
   elements: Elements
   /** Elements that the log has no data for. */
@@ -103,10 +103,12 @@ export function ElementPanel(props: ElementPanelProps) {
   const hasMissing = model.elements.some((id) => missing?.has(id))
   const isMissingHidden = hasMissing && !isMissingShown
 
+  const searchedText = (id: string) => (model.hasInternalIds ? labels[id] : `${labels[id]} ${id}`)
+
   const isListed = (id: string) =>
     model.elements.includes(id) &&
     !(isMissingHidden && missing?.has(id)) &&
-    `${labels[id]} ${id}`.toLowerCase().includes(search)
+    searchedText(id).toLowerCase().includes(search)
 
   const groups = model.groups
     .map(({ label, ids }) => ({ label, ids: ids.filter(isListed) }))

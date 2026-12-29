@@ -50,11 +50,14 @@ export function useViewFont(firmware: Firmware, layoutFirmware: Firmware, chosen
     })
   }, [key, lastId, chosen])
 
+  /** Its place in the recent list. */
+  const recentId = added && added.font === shown ? added.id : (shown?.recent?.id ?? null)
+
   return {
     font: shown?.font ?? (shown === undefined ? null : initial),
     name: shown?.name ?? null,
-    /** Its place in the recent list. */
-    recentId: added && added.font === shown ? added.id : (shown?.recent?.id ?? null),
+    /** The same font was chosen from the recent list again. */
+    isShown: (next: LoadedFont | null) => Boolean(next?.recent && next.recent.id === recentId),
     /** The symbols of the font, unless it is the default one. */
     firmware: shown ? (shown.firmware ?? guessFirmware(shown.name, shown.font)) : null,
   }

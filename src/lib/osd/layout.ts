@@ -11,11 +11,11 @@ import {
   type DrawnElement,
   type Grid,
 } from './display'
-import { GRIDS, type OsdModel } from './model'
+import { GRIDS, type ElementModel } from './model'
 
 /** What is edited and how the goggles show it. */
-export interface LayoutScreen {
-  model: OsdModel
+export interface LayoutScreen<Model extends ElementModel = ElementModel> {
+  model: Model
   values: Values
   screen: number
   display: Display
@@ -249,7 +249,7 @@ const isApart = (a: Area, b: Area) =>
   a.x + a.columns <= b.x || b.x + b.columns <= a.x || a.y + a.rows <= b.y || b.y + b.rows <= a.y
 
 /** Custom elements may cover the others, but new elements still look for a free place. */
-const withCustomInTheWay = (model: OsdModel): OsdModel => ({
+const withCustomInTheWay = (model: ElementModel): ElementModel => ({
   ...model,
   background: new Set([...model.background].filter((id) => !model.custom?.ids.has(id))),
 })
@@ -350,7 +350,7 @@ export function fitLine(start: number, size: number, from: number, to: number, n
 }
 
 /** The grid the elements were placed for, which can be larger than the expected one. */
-export function guessGrid(model: OsdModel, measures: Measures, expected: Grid | null) {
+export function guessGrid(model: ElementModel, measures: Measures, expected: Grid | null) {
   const areas = [...measures].filter(([id]) => !model.fixed.has(id)).map(([, { area }]) => area)
 
   const isEnough = ({ columns, rows }: Grid) =>

@@ -47,14 +47,23 @@ export function arrowAngle(firmware: Firmware, code: number): number | null {
   return offset >= 0 && offset < 16 ? step(offset) * 22.5 : null
 }
 
-export function symbolByName(firmware: Firmware, name: string): number {
+function findSymbol(firmware: Firmware, name: string) {
   const symbol = firmwareSymbols[firmware].find((candidate) => candidate.name === name)
 
   if (!symbol) {
     throw new Error(`${name} does not exist in ${firmware}.`)
   }
 
-  return symbol.code
+  return symbol
+}
+
+export const symbolByName = (firmware: Firmware, name: string) => findSymbol(firmware, name).code
+
+/** All glyphs of a symbol that has several. */
+export function symbolCodes(firmware: Firmware, name: string) {
+  const { code, count } = findSymbol(firmware, name)
+
+  return Array.from({ length: count }, (_, i) => code + i)
 }
 
 function toMap(firmware: Firmware) {

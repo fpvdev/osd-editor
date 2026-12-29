@@ -28,18 +28,19 @@ import { useFlightFont } from '../hooks/useFlightFont'
 import { useFrameChoice } from '../hooks/useFrameChoice'
 import { useLogScreens } from '../hooks/useLogScreens'
 import type { MatchState, MotionMatch } from '../hooks/useMotionMatch'
+import type { OpenedClips } from '../hooks/useOpenedClips'
 import { unsavedNote, useOpenedLayout } from '../hooks/useOpenedLayout'
 import { useOsdOptions } from '../hooks/useOsdOptions'
-import type { Playback, VideoPlayer } from '../hooks/usePlayback'
 import { useSeekKeys } from '../hooks/useSeekKeys'
 import { useSpaceKey } from '../hooks/useSpaceKey'
 import { useVideoEdits } from '../hooks/useVideoEdits'
 import type { OpenedLog } from '../hooks/useVideoFiles'
 
 import { CropDialog } from './CropDialog'
+import { EditorColumns } from './EditorColumns'
 import { LayoutDialog } from './LayoutDialog'
 import { LogCanvas } from './LogCanvas'
-import { PictureOptions, type PartChoice } from './PictureOptions'
+import { PictureOptions } from './PictureOptions'
 import { PlaybackBar } from './PlaybackBar'
 import { SaveVideoDialog } from './SaveVideoDialog'
 import { TimeShift } from './TimeShift'
@@ -50,9 +51,6 @@ const SPACE_BELOW = '19.5rem'
 /** There is no time shift without a video. */
 const SPACE_BELOW_LOG = '12rem'
 
-/** Controls next to a tall picture need more place than the picture. */
-const MIN_COLUMN = '28rem'
-
 /** Quick shifts are one step of the history. */
 const SHIFT = 'shift'
 const MATCH_TOLERANCE = 0.001
@@ -60,36 +58,27 @@ const MATCH_TOLERANCE = 0.001
 type OpenDialog = 'font' | 'layout' | 'crop' | 'save'
 
 interface VideoWorkspaceProps {
-  name: string
-  clips: Clip[]
-  /** The one that is played now. */
-  clip: Clip
-  /** They are played in a row. */
-  shownClips: Clip[]
-  /** Chooses the shown clips. */
-  parts: PartChoice | null
-  playback: Playback
-  /** Without it only the OSD is shown. */
-  video: { player: VideoPlayer; match: MotionMatch } | null
+  opened: OpenedClips
+  /** Null without a video. */
+  match: MotionMatch | null
   log: OpenedLog
   /** The time of the log when the first clip is expected to begin. */
   expectedStart: number
   /** It was found by the video, and is used until another one is chosen. */
   matchedTiming: Timing
-  onRename: (name: string) => void
   onLeave: (event: MouseEvent, path: string) => void
 }
 
 /** Shows the OSD of the log and changes its elements. */
 export function VideoWorkspace(props: VideoWorkspaceProps) {
-  const { name, clips, clip, shownClips, parts, video } = props
-  const { log, expectedStart, matchedTiming, onRename, onLeave } = props
+  const { opened, match, log, expectedStart, matchedTiming, onLeave } = props
+  const { name, rename, clips, clip, shownClips, parts, player } = opened
   const { flight } = log
   const firstLayout = useFirstLayout(log)
   const edits = useVideoEdits(firstLayout, OSD_FIRMWARES[flight.firmware].format)
   const { layout, params, videoSettings, apply, setTiming, step, canUndo, canRedo } = edits
-  const chosenTime = useChosenTime(shownClips, props.playback, edits)
-  const playback = useChosenPlayback(props.playback, chosenTime)
+  const chosenTime = useChosenTime(shownClips, opened.playback, edits)
+  const playback = useChosenPlayback(opened.playback, chosenTime)
   const model = useMemo(() => createModel(layout.source), [layout.source])
   const openedLayout = useOpenedLayout(firstLayout, model, edits)
   const timing = edits.timing ?? matchedTiming
@@ -164,7 +153,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
   )
 
   const frame = layoutFrame({
-    id: video ? frameChoice.id : 'video',
+    id: player ? frameChoice.id : 'video',
     size,
     margin: options.margin / 100,
     crop: frameChoice.crop,
@@ -188,7 +177,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
         section={SECTIONS.video}
         title={name}
         badge={gridLabel(display)}
-        onRename={onRename}
+        onRename={rename}
         onLeave={onLeave}
         isWide
       >
@@ -201,87 +190,76 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           onClick={() => openDialog('layout')}
         />
         <HeaderButton
-          label={video ? 'Save video' : 'Save OSD'}
+          label={player ? 'Save video' : 'Save OSD'}
           icon={<DownloadIcon />}
           variant="default"
           onClick={() => openDialog('save')}
         />
       </AppHeader>
 
-      <main
-        className="mx-auto px-4 py-4 sm:px-6 lg:max-w-[calc(var(--column)+38.5rem)]"
-        style={
-          {
-            '--picture': `max(${MIN_COLUMN} * ${Math.min(1, frame.aspect)}, (100svh - ${video ? SPACE_BELOW : SPACE_BELOW_LOG}) * ${frame.aspect})`,
-            '--column': `max(${MIN_COLUMN}, var(--picture))`,
-          } as React.CSSProperties
+      <EditorColumns
+        aspect={frame.aspect}
+        spaceBelow={player ? SPACE_BELOW : SPACE_BELOW_LOG}
+        panel={
+          <ElementPanel model={videoModel} screen={screen} elements={elements} missing={missing} />
         }
       >
-        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,var(--column))_minmax(19rem,1fr)] lg:items-start lg:gap-6">
-          <div className="space-y-3">
-            <VideoPicture layout={frame} player={video?.player ?? null}>
-              <ScreenStage
-                display={display}
-                hasGrid={hasGrid}
-                hasCenter={hasCenter}
-                labels={videoModel.labels}
-                elements={elements}
-              >
-                {font && (
-                  <LogCanvas
-                    font={font}
-                    screen={shownScreen}
-                    getTime={() => logTimeIn(clip, playback.now())}
-                  />
-                )}
-              </ScreenStage>
-            </VideoPicture>
-            <PlaybackBar
-              playback={playback}
-              duration={duration}
-              modes={modes}
-              chosenTime={chosenTime}
-            />
-            <PictureOptions
-              parts={parts}
-              frame={video && frameChoice}
-              options={options}
-              screens={screens}
-              guides={{ hasGrid, hasCenter, showGrid, showCenter }}
-              chosenTime={chosenTime}
-              duration={duration}
-              isInLog={logTimeIn(clip, playback.clipTime) !== null}
-              onCrop={() => openDialog('crop')}
-            />
-            {video && (
-              <TimeShift
-                log={flight}
-                shift={shift}
-                maxShift={flight.end - flight.start}
-                state={isOutdated(video.match.state) ? { status: 'idle' } : video.match.state}
-                onMatch={() =>
-                  video.match.start(clip, (found) =>
-                    setTiming({ shift: expectedStart - found.recordingStart, drift: found.drift }),
-                  )
-                }
-                onCancel={video.match.cancel}
-                onShift={moveOsd}
-                onMoment={(time) => moveOsd(shift + logTime - time)}
+        <VideoPicture layout={frame} player={player}>
+          <ScreenStage
+            display={display}
+            hasGrid={hasGrid}
+            hasCenter={hasCenter}
+            labels={videoModel.labels}
+            elements={elements}
+          >
+            {font && (
+              <LogCanvas
+                font={font}
+                screen={shownScreen}
+                getTime={() => logTimeIn(clip, playback.now())}
               />
             )}
-            <ScreenNotes warnings={warnings} note={null} />
-          </div>
-
-          <div className="lg:sticky lg:top-18 lg:flex lg:h-[calc(100svh-5.5rem-1px)] lg:flex-col [&>*]:lg:h-full">
-            <ElementPanel
-              model={videoModel}
-              screen={screen}
-              elements={elements}
-              missing={missing}
-            />
-          </div>
-        </div>
-      </main>
+          </ScreenStage>
+        </VideoPicture>
+        <PlaybackBar
+          playback={playback}
+          duration={duration}
+          modes={modes}
+          chosenTime={chosenTime}
+        />
+        <PictureOptions
+          parts={parts}
+          frame={player && frameChoice}
+          options={options}
+          screens={screens}
+          guides={{ hasGrid, hasCenter, showGrid, showCenter }}
+          chosenTime={chosenTime}
+          duration={duration}
+          emptyNote={
+            logTimeIn(clip, playback.clipTime) === null
+              ? 'The log has nothing for this moment'
+              : null
+          }
+          onCrop={() => openDialog('crop')}
+        />
+        {match && (
+          <TimeShift
+            log={flight}
+            shift={shift}
+            maxShift={flight.end - flight.start}
+            state={isOutdated(match.state) ? { status: 'idle' } : match.state}
+            onMatch={() =>
+              match.start(clip, (found) =>
+                setTiming({ shift: expectedStart - found.recordingStart, drift: found.drift }),
+              )
+            }
+            onCancel={match.cancel}
+            onShift={moveOsd}
+            onMoment={(time) => moveOsd(shift + logTime - time)}
+          />
+        )}
+        <ScreenNotes warnings={warnings} note={null} />
+      </EditorColumns>
 
       {dialog === 'font' && (
         <ViewFontDialog current={viewFont.name} onChoose={chooseFont} onClose={closeDialog} />
@@ -300,9 +278,9 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           onClose={closeDialog}
         />
       )}
-      {dialog === 'crop' && video && (
+      {dialog === 'crop' && player && (
         <CropDialog
-          video={video.player.ref}
+          video={player.ref}
           size={size}
           crop={frameChoice.crop}
           onChoose={(crop) => {
@@ -318,8 +296,8 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           clips={clips}
           clip={clip}
           isAll={shownClips.length > 1}
-          hasVideo={video !== null}
-          isMatching={video?.match.state.status === 'comparing'}
+          hasVideo={player !== null}
+          isMatching={match?.state.status === 'comparing'}
           layout={frame}
           osd={{ font, screenOf: (id) => createScreen(id, values), osdAt }}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}
