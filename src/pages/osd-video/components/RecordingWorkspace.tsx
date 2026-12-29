@@ -263,6 +263,7 @@ export function RecordingWorkspace({ opened, recordings, onLeave }: RecordingWor
           layout={frame}
           osd={{ font, screenOf: (index) => createRecordedScreen(arranged[index], values), osdAt }}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}
+          logEndIn={null}
           onClose={closeDialog}
         />
       )}

@@ -334,6 +334,7 @@ export function VideoWorkspace(props: VideoWorkspaceProps) {
           }}
           credit={creditOf(values, flight)}
           chosenRange={chosenTime.isChosen ? chosenTime.range : null}
+          logEndIn={player && ((shownClip) => recording.clipTimeOf(shownClip, flight.end))}
           onClose={closeDialog}
         />
       )}

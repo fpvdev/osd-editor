@@ -21,3 +21,15 @@ export function createLogClips(logName: string, { start, end, flights, clockRate
     createClip('Whole log', start, end),
   ]
 }
+
+/** Goes on after the last clip of a video, with the same frame rate. */
+export function createNextClip({ video, start, rate }: Clip, seconds: number): Clip {
+  const { timescale, samples } = video.video
+
+  return {
+    video: createEmptyVideo('', seconds, { timescale, frameLength: samples[0].duration }),
+    label: 'Rest of the log',
+    start: start + video.duration,
+    rate,
+  }
+}

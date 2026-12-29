@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { formatTime } from '@/lib/time'
 import { startOf, type Clip } from '@/lib/video/clips'
 import { CODEC_LABELS, codecLabel } from '@/lib/video/encoder'
 import type { VideoFrameLayout } from '@/lib/video/frame'
+import { createNextClip } from '@/lib/video/logClips'
 import { canJoin, framerateOf, type Range } from '@/lib/video/pieces'
 import {
   bitrateForFrames,
@@ -28,7 +29,10 @@ const FILES = [
 ] as const
 
 type FilesId = (typeof FILES)[number]['id'] | 'current'
-type TimeId = 'whole' | 'chosen'
+type TimeId = 'whole' | 'log' | 'chosen'
+/** A shorter rest of the log is not worth a choice. In seconds. */
+const MIN_REST = 1
+
 export type ContentId = 'video' | 'osd'
 
 interface SaveChoicesOptions {
@@ -41,11 +45,13 @@ interface SaveChoicesOptions {
   layout: VideoFrameLayout
   /** What is chosen on the timeline of the open clips. */
   chosenRange: Range | null
+  /** At which second of a clip the log ends. Null when only the video tells the time. */
+  logEndIn: ((clip: Clip) => number) | null
 }
 
 /** What is saved and how. Each choice has what its field needs. */
 export function useSaveChoices(props: SaveChoicesOptions) {
-  const { clips, clip, isAll, hasVideo, layout, chosenRange } = props
+  const { clips, clip, isAll, hasVideo, layout, chosenRange, logEndIn } = props
   const track = clip.video.video
   const [content, setContent] = useState<ContentId>(hasVideo ? 'video' : 'osd')
   const isVideo = content === 'video'
@@ -53,16 +59,37 @@ export function useSaveChoices(props: SaveChoicesOptions) {
   const hasParts = clips.length > 1 && canJoin(clips)
   const [filesId, setFilesId] = useState<FilesId>(hasParts && isAll ? 'joined' : 'current')
   const chosenClips = filesId === 'current' ? [clip] : clips
+  const lastClip = chosenClips[chosenClips.length - 1]
   const duration = startOf(chosenClips, chosenClips.length)
   const currentPart = { id: 'current', label: `Only ${clip.label.toLowerCase()}` } as const
 
-  const [timeId, setTimeId] = useState<TimeId>(chosenRange ? 'chosen' : 'whole')
+  /** How long the log goes on after the video. */
+  const restLength = logEndIn ? logEndIn(lastClip) - lastClip.video.duration : 0
+  const hasRest = !isVideo && restLength >= MIN_REST
+
+  const [chosenTimeId, setTimeId] = useState<TimeId>(chosenRange ? 'chosen' : 'whole')
+  const timeId = chosenTimeId === 'log' && !hasRest ? 'whole' : chosenTimeId
   // The timeline has the same clips only when what is open is saved.
   const isAsOpen = filesId === (isAll ? 'joined' : 'current')
   const isTrimmed = chosenRange !== null && isAsOpen && timeId === 'chosen'
+  const isToLogEnd = isAsOpen && timeId === 'log'
+
+  const rest = useMemo(
+    () => (isToLogEnd ? createNextClip(lastClip, restLength) : null),
+    [isToLogEnd, lastClip, restLength],
+  )
+  const savedClips = rest ? [...chosenClips, rest] : chosenClips
 
   const times: { id: TimeId; label: string; isDisabled?: boolean }[] = [
     { id: 'whole', label: `${hasVideo ? 'Whole video' : 'Everything'}, ${formatTime(duration)}` },
+    ...(hasRest
+      ? [
+          {
+            id: 'log' as const,
+            label: `To the end of the log, ${formatTime(duration + restLength)}`,
+          },
+        ]
+      : []),
     chosenRange
       ? {
           id: 'chosen',
@@ -122,9 +149,10 @@ export function useSaveChoices(props: SaveChoicesOptions) {
     saved: isVideo
       ? `${format?.label}, ${savedPicture}, ${megabits(bitrate)}`
       : `ProRes 4444, ${savedPicture}`,
-    chosenClips,
+    /** The log can go on after the video. */
+    savedClips,
     isSeparate: filesId === 'separate',
-    range: isTrimmed ? chosenRange : { from: 0, to: duration },
+    range: isTrimmed ? chosenRange : { from: 0, to: startOf(savedClips, savedClips.length) },
     size,
     framerate: frameRate.framerate,
     bitrate,

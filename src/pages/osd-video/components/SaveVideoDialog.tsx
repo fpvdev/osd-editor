@@ -53,14 +53,16 @@ interface SaveVideoDialogProps {
   credit?: string
   /** What is chosen on the timeline of the open clips. */
   chosenRange: Range | null
+  /** At which second of a clip the log ends. Null when only the video tells the time. */
+  logEndIn: ((clip: Clip) => number) | null
   onClose: () => void
 }
 
 export function SaveVideoDialog(props: SaveVideoDialogProps) {
   const { name, clips, clip, isAll, hasVideo, isSyncing, layout, osd, chosenRange } = props
-  const { credit, onClose } = props
-  const choices = useSaveChoices({ clips, clip, isAll, hasVideo, layout, chosenRange })
-  const { isVideo, isSeparate, chosenClips, range, size, framerate, format, bitrate } = choices
+  const { credit, logEndIn, onClose } = props
+  const choices = useSaveChoices({ clips, clip, isAll, hasVideo, layout, chosenRange, logEndIn })
+  const { isVideo, isSeparate, savedClips, range, size, framerate, format, bitrate } = choices
   const saving = useSaveVideo()
   const isSaving = saving.status === 'saving'
   const isDone = saving.status === 'done'
@@ -84,14 +86,14 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
   const describeSample = () => {
     const from = range.from + Math.max(0, length - SAMPLE_LENGTH) / 2
 
-    return describeFile(name, chosenClips, { from, to: Math.min(range.to, from + SAMPLE_LENGTH) })
+    return describeFile(name, savedClips, { from, to: Math.min(range.to, from + SAMPLE_LENGTH) })
   }
 
   const note = hasVideo ? `Original: ${choices.original}` : OSD_NOTE
 
   const settings = [
     ...[choices.content, size.width, size.height, framerate],
-    ...[chosenClips.length, isSeparate, range.from, range.to],
+    ...[savedClips.length, isSeparate, range.from, range.to],
     ...(isVideo ? [format?.label, bitrate] : []),
   ]
 
@@ -113,7 +115,7 @@ export function SaveVideoDialog(props: SaveVideoDialogProps) {
       ? clips.map((item) =>
           describeFile(fileNameOf(item), [item], { from: 0, to: item.video.duration }),
         )
-      : [describeFile(name, chosenClips, range)]
+      : [describeFile(name, savedClips, range)]
 
     void saving.save(files, extension)
   }

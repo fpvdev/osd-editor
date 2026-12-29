@@ -2,19 +2,25 @@ import { PICTURE } from '../osd/display'
 
 import type { Video } from './readVideo'
 
-const FRAMERATE = 60
-const TIMESCALE = 60_000
-const FRAME_TICKS = TIMESCALE / FRAMERATE
+interface FrameTimes {
+  timescale: number
+  /** Ticks. */
+  frameLength: number
+}
+
+/** 60 frames in a second. */
+const USUAL_TIMES: FrameTimes = { timescale: 60_000, frameLength: 1000 }
 
 /** Makes a video with empty frames, for the OSD without a video. */
-export function createEmptyVideo(name: string, seconds: number): Video {
-  const count = Math.max(1, Math.floor(seconds * FRAMERATE))
+export function createEmptyVideo(name: string, seconds: number, times = USUAL_TIMES): Video {
+  const { timescale, frameLength } = times
+  const count = Math.max(1, Math.floor((seconds * timescale) / frameLength))
 
   const samples = Array.from({ length: count }, (_, i) => ({
     offset: 0,
     size: 0,
-    time: i * FRAME_TICKS,
-    duration: FRAME_TICKS,
+    time: i * frameLength,
+    duration: frameLength,
     isKey: true,
   }))
 
@@ -25,12 +31,12 @@ export function createEmptyVideo(name: string, seconds: number): Video {
       ...PICTURE,
       codec: '',
       description: new Uint8Array(),
-      timescale: TIMESCALE,
+      timescale,
       samples,
     },
     audio: null,
     cameraData: null,
-    duration: count / FRAMERATE,
+    duration: (count * frameLength) / timescale,
     createdAt: null,
   }
 }
