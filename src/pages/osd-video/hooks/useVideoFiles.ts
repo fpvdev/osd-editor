@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { compareNames } from '@/lib/fileName'
 import type { FlightLog } from '@/lib/log/flightLog'
 import { readLog } from '@/lib/log/readLog'
 import type { OpenedRecording } from '@/lib/recordedOsd/placeRecordings'
@@ -46,7 +47,7 @@ async function readOsd(files: File[]): Promise<OpenedOsd | null> {
 
     return {
       kind: 'recordings',
-      recordings: recordings.toSorted((a, b) => a.name.localeCompare(b.name)),
+      recordings: recordings.toSorted((a, b) => compareNames(a.name, b.name)),
     }
   }
 

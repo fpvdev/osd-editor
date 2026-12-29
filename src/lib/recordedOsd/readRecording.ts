@@ -4,6 +4,7 @@ import { symbolCode, type Firmware } from '../symbols'
 import { ParamsError } from '../values'
 
 import type { Glyphs } from './groupFrames'
+import { risingTimes } from './risingTimes'
 
 /** The OSD that goggles save next to their video, as it was on the screen. */
 export interface Recording {
@@ -27,6 +28,8 @@ const FIRMWARE_IDS: Record<string, Firmware> = {
 
 const SPACE = 0x20
 const MAX_COLUMNS = 100
+/** No battery lasts longer. */
+const MAX_SECONDS = 5 * 3600
 
 const contains = (grid: Grid, { columns, rows }: Grid) =>
   grid.columns >= columns && grid.rows >= rows
@@ -45,14 +48,16 @@ function readText(view: DataView, start: number, length: number) {
   return String.fromCharCode(...bytes.filter(Boolean))
 }
 
-/** The end of a file is damaged when the goggles lose power. Then the times begin to go back. */
-function withoutDamage(frames: Frames): Frames {
-  const { times, offsets } = frames
-  const end = times.findIndex((time, i) => i > 0 && time < times[i - 1])
+/** Leaves out the frames of a damaged file. Their times do not go on from the others. */
+function withoutDamage({ times, offsets, indexOf }: Frames): Frames {
+  const possible = [...times.keys()].filter((i) => times[i] < MAX_SECONDS)
+  const kept = risingTimes(possible.map((i) => times[i])).map((i) => possible[i])
 
-  return end === -1
-    ? frames
-    : { ...frames, times: times.slice(0, end), offsets: offsets.slice(0, end) }
+  return {
+    times: kept.map((i) => times[i]),
+    offsets: kept.map((i) => offsets[i]),
+    indexOf,
+  }
 }
 
 const readGlyph = (
@@ -100,10 +105,6 @@ function readGogglesRecording(view: DataView): Recording {
   // The last frame is not whole when the goggles are switched off too early.
   const count = Math.floor((view.byteLength - GOGGLES_HEADER) / frameSize)
 
-  if (columns > MAX_COLUMNS || rows > MAX_COLUMNS || count < 1) {
-    throw new ParamsError('This OSD file is damaged or has an unknown format.')
-  }
-
   const starts = Array.from({ length: count }, (_, i) => GOGGLES_HEADER + i * frameSize)
 
   const frames = withoutDamage({
@@ -111,6 +112,10 @@ function readGogglesRecording(view: DataView): Recording {
     offsets: starts.map((start) => start + 4),
     indexOf: (x, y) => y * columns + x,
   })
+
+  if (columns > MAX_COLUMNS || rows > MAX_COLUMNS || frames.times.length === 0) {
+    throw new ParamsError('This OSD file is damaged or has an unknown format.')
+  }
 
   const display =
     USUAL_DISPLAYS.find((usual) => usual.columns === columns && usual.rows === rows) ??

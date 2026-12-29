@@ -1,3 +1,5 @@
+import { compareNames } from '../fileName'
+
 import type { Video } from './readVideo'
 
 /** Cameras write the time in whole seconds and need a moment between two files. */
@@ -29,7 +31,7 @@ function rateOf({ video }: Video) {
 }
 
 const compare = (a: Video, b: Video) =>
-  (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.file.name.localeCompare(b.file.name)
+  (a.createdAt ?? 0) - (b.createdAt ?? 0) || compareNames(a.file.name, b.file.name)
 
 /** Puts the files in order. Air units begin a new file right where the previous one ends. */
 export function joinClips(videos: Video[]): Clip[] {

@@ -77,6 +77,18 @@ describe('readRecording', () => {
     expect(readRecording(view.buffer).times).toEqual([0.1, 0.2])
   })
 
+  it('leaves out only the damaged frames', () => {
+    const frame = 4 + 53 * 20 * 2
+    const written = [100, 200, 0, 300, 9000, 400, 400, 500, 0xffffffff]
+    const view = createFile(40 + frame * written.length, 'BTFL')
+
+    for (const [i, time] of written.entries()) {
+      view.setUint32(40 + frame * i, time, true)
+    }
+
+    expect(readRecording(view.buffer).times).toEqual([0.1, 0.2, 0.3, 0.4, 0.5])
+  })
+
   it.each([1, 2] as const)('reads version %i of msp-osd', (version) => {
     const { firmware, display, times, glyphsOf } = readRecording(createWtfosFile(version, 49, 17))
 
