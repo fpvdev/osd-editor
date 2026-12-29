@@ -24,6 +24,13 @@ export interface Mission {
   waypoints: Waypoint[]
 }
 
+/** Radians. */
+export interface Horizon {
+  rollAt: (time: number) => number
+  /** Up is positive. */
+  pitchAt: (time: number) => number
+}
+
 /** A log of any firmware. The times are in seconds since the flight controller started. */
 export interface FlightLog {
   firmware: Firmware
@@ -44,6 +51,8 @@ export interface FlightLog {
   armedFrom: number
   /** Radians. */
   rollAt: (time: number) => number
+  /** The attitude without small turns, to be drawn. Null when it is not known. */
+  horizon: Horizon | null
   /** Where the nose points, in radians from north. Null when it is not known. */
   headingAt: ((time: number) => number) | null
   /** How fast the aircraft turns to the right, in radians per second. Null when it is not known. */

@@ -43,6 +43,9 @@ export function openLog(log: Blackbox): FlightLog {
     missions: [],
     armedFrom,
     rollAt: flight.attitude.rollAt,
+    horizon: flight.hasAttitude
+      ? { rollAt: attitude.rollAt, pitchAt: (time) => -attitude.pitchAt(time) }
+      : null,
     headingAt: flight.hasHeading ? flight.attitude.yawAt : null,
     gyro: readGyro(log),
     sticksAt: flight.sticksAt,

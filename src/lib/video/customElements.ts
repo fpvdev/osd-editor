@@ -3,6 +3,7 @@ import type { Display } from '../osd/display'
 import type { OsdModel } from '../osd/model'
 import type { Values } from '../values'
 
+import { ATTITUDE } from './custom/attitude'
 import {
   areaOf,
   isShown,
@@ -22,7 +23,7 @@ import type { Overlay } from './overlay'
 const PREFIX = 'CUSTOM_'
 
 /** The last ones are drawn over the others. */
-const GROUPS = [SPEEDOMETERS, MINI_MAP, TRACK, STICKS]
+const GROUPS = [ATTITUDE, SPEEDOMETERS, MINI_MAP, TRACK, STICKS]
 
 const LABELS: Record<string, string> = Object.assign({}, ...GROUPS.map(({ labels }) => labels))
 

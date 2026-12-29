@@ -39,6 +39,7 @@ export interface ArdupilotLog extends Pick<
   | 'missions'
   | 'armedFrom'
   | 'rollAt'
+  | 'horizon'
   | 'headingAt'
   | 'groundSpeedAt'
   | 'airspeedAt'
@@ -124,6 +125,8 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
   const steady = (valueAt: (time: number) => number, slack: number) =>
     createSteady({ valueAt, start, end, slack })
 
+  const attitude = steadyAttitude({ rollAt, pitchAt, yawAt }, start, end)
+
   return {
     aircraft: log.aircraft,
     params,
@@ -142,10 +145,11 @@ export function readLog(buffer: ArrayBuffer): ArdupilotLog {
     positions: readPlaces(log),
     sensorsAt,
     rollAt,
+    horizon: log.table('ATT').times.length > 0 ? attitude : null,
     headingAt: yawAt,
     groundSpeedAt: velocityAt(start).hasVelocity ? groundSpeedAt : null,
     airspeedAt: hasAirspeed(log) ? knownAirspeedAt : null,
-    steadyAttitude: steadyAttitude({ rollAt, pitchAt, yawAt }, start, end),
+    steadyAttitude: attitude,
     steadyAirspeedAt: steady(knownAirspeedAt, AIRSPEED_SLACK),
     steadyAltitudeAt: steady((time) => positionAt(time).altitude, ALTITUDE_SLACK),
   }

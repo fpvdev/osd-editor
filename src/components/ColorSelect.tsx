@@ -60,6 +60,17 @@ const ICONS: Record<PartSetting['part'], ReactNode> = {
       strokeLinecap="round"
     />
   ),
+  wings: (
+    <path
+      d="M1.5 8H6l3 3.5L12 8h4.5"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  ),
+  sky: <path d="M2 8.5a7 7 0 0 1 14 0Z" fill="currentColor" />,
+  ground: <path d="M2 9.5a7 7 0 0 0 14 0Z" fill="currentColor" />,
   outline: <circle cx={9} cy={9} r={6.5} stroke="currentColor" strokeWidth={2.5} />,
 }
 

@@ -68,6 +68,9 @@ export interface PartSetting {
     | 'outline'
     | 'needle'
     | 'ticks'
+    | 'wings'
+    | 'sky'
+    | 'ground'
   /** Percent. */
   opacity?: NumberSetting
   /** Pixels of the picture. */

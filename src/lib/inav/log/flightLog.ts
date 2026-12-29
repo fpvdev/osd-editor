@@ -75,6 +75,9 @@ export function openLog(log: Blackbox): FlightLog {
     missions: readMissions(log, waypoints, flight.gps.positions),
     armedFrom,
     rollAt: flight.attitude.rollAt,
+    horizon: missing.has('ARTIFICIAL_HORIZON')
+      ? null
+      : { rollAt: attitude.rollAt, pitchAt: (time) => -attitude.pitchAt(time) },
     headingAt: missing.has('HEADING') ? null : flight.attitude.yawAt,
     gyro: readGyro(log),
     sticksAt: readSticks(log),
