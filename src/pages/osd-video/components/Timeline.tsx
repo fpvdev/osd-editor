@@ -24,8 +24,8 @@ const MIN_NAMED = 3
 const LETTER = 7
 const GAP = 6
 
-/** Pixels from the beginning of a mode to its name, so that a handle fits before the name. */
-const NAME_OFFSET = 5
+/** Pixels that a handle of the chosen time takes before a name. */
+const HANDLE_WIDTH = 5
 /** Pixels around a handle of the chosen time where a name does not fit. */
 const HANDLE_GAP = 4
 
@@ -53,15 +53,23 @@ function useWidth() {
 function fittingNames(modes: ModeSpan[], width: number, duration: number, range: Range) {
   const totals = new Map<string, number>()
   const placeOf = (time: number) => (time / duration) * width
-  const leftOf = ({ from }: ModeSpan) => placeOf(from) + NAME_OFFSET
-  const rightOf = (mode: ModeSpan) => leftOf(mode) + nameWidth(mode)
 
-  const isAtHandle = (mode: ModeSpan) =>
-    [range.from, range.to]
-      .map(placeOf)
-      .some(
-        (place) => place > leftOf(mode) - HANDLE_GAP && place < rightOf(mode) + HANDLE_GAP - GAP,
-      )
+  // At the ends the handles stand outside of the timeline.
+  const handles = [range.from, range.to].filter((time) => time > 0 && time < duration).map(placeOf)
+
+  const placeName = (mode: ModeSpan) => {
+    const start = placeOf(mode.from)
+    const hasHandle = handles.some((place) => place > start - HANDLE_WIDTH && place <= start + 1)
+    const offset = hasHandle ? HANDLE_WIDTH : 0
+    const left = start + offset
+
+    return { mode, offset, left, right: left + nameWidth(mode) }
+  }
+
+  type PlacedName = ReturnType<typeof placeName>
+
+  const isAtHandle = ({ left, right }: PlacedName) =>
+    handles.some((place) => place > left - HANDLE_GAP && place < right + HANDLE_GAP - GAP)
 
   for (const { name, from, to } of modes) {
     totals.set(name, (totals.get(name) ?? 0) + to - from)
@@ -71,14 +79,11 @@ function fittingNames(modes: ModeSpan[], width: number, duration: number, range:
     (a, b) => totals.get(a.name)! - totals.get(b.name)! || b.to - b.from - (a.to - a.from),
   )
 
-  return ordered.reduce<ModeSpan[]>((fitting, mode) => {
-    const isFree = fitting.every(
-      (other) => leftOf(mode) >= rightOf(other) || leftOf(other) >= rightOf(mode),
-    )
+  return ordered.map(placeName).reduce<PlacedName[]>((fitting, name) => {
+    const isFree = fitting.every((other) => name.left >= other.right || other.left >= name.right)
+    const isFitting = isFree && name.right <= width && !isAtHandle(name)
 
-    const isFitting = isFree && rightOf(mode) <= width && !isAtHandle(mode)
-
-    return isFitting ? [...fitting, mode] : fitting
+    return isFitting ? [...fitting, name] : fitting
   }, [])
 }
 
@@ -144,17 +149,17 @@ export function Timeline({ modes, time, duration, chosenTime, onSeek }: Timeline
           key={row.place}
           className={cn('pointer-events-none absolute inset-x-1.5 h-3', row.place)}
         >
-          {fittingNames(row.modes, width, duration, range).map((mode) => (
+          {fittingNames(row.modes, width, duration, range).map(({ mode, offset }) => (
             <button
               key={mode.from}
               type="button"
               aria-label={`Go to ${mode.name} at ${formatTime(mode.from, 1)}`}
               className={cn(
-                'pointer-events-auto absolute rounded-sm text-[10px] leading-3 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-ring',
+                'pointer-events-auto absolute rounded-sm text-[10px] leading-3 transition-[margin] hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-ring',
                 MODE_COLORS[mode.kind],
                 brightnessOf(mode),
               )}
-              style={{ left: percentOf(mode.from, duration), marginLeft: NAME_OFFSET }}
+              style={{ left: percentOf(mode.from, duration), marginLeft: offset }}
               onClick={() => onSeek(mode.from > 0 ? mode.from + SHOWN_AFTER : 0)}
             >
               {mode.name}
