@@ -43,6 +43,8 @@ const SHADOW = 'rgb(0 0 0 / 60%)'
 /** Seconds. */
 const TRAIL = 1.5
 const TRAIL_STEPS = 60
+/** Right behind the stick. */
+const TRAIL_OPACITY = 0.9
 
 const translucent = (color: string, percent: number) =>
   `color-mix(in srgb, ${color} ${percent}%, transparent)`
@@ -102,14 +104,12 @@ function placeDot({ x, y }: StickPosition, style: StickStyle) {
 
 type Place = ReturnType<typeof placeDot>
 
-/** The older parts are thinner and darker. Without transparency no seams are seen between them. */
-function paintTrail(context: OsdContext, places: Place[], color: string) {
+/** Each part replaces what is under it, so that the colors do not add up where the parts meet. */
+function paintParts(context: OsdContext, places: Place[]) {
   const middles = places.slice(1).map(({ left, top }, i) => ({
     left: (left + places[i].left) / 2,
     top: (top + places[i].top) / 2,
   }))
-
-  context.lineCap = 'round'
 
   for (const [i, { left, top }] of middles.slice(1).entries()) {
     const part = (i + 1) / middles.length
@@ -118,9 +118,42 @@ function paintTrail(context: OsdContext, places: Place[], color: string) {
     context.beginPath()
     context.moveTo(middles[i].left, middles[i].top)
     context.quadraticCurveTo(corner.left, corner.top, left, top)
-    context.strokeStyle = `color-mix(in srgb, ${color} ${30 + 60 * part}%, black)`
     context.lineWidth = 2 + part * DOT
+
+    context.globalCompositeOperation = 'destination-out'
+    context.globalAlpha = 1
     context.stroke()
+
+    context.globalCompositeOperation = 'source-over'
+    context.globalAlpha = part * TRAIL_OPACITY
+    context.stroke()
+  }
+}
+
+/** The older parts are thinner and more transparent. They need a canvas without the frame. */
+function createTrailPainter(color: string) {
+  const canvas = new OffscreenCanvas(1, 1)
+  const trail = canvas.getContext('2d')!
+
+  return (context: OsdContext, places: Place[]) => {
+    const { a: scaleX, d: scaleY, e: x, f: y } = context.getTransform()
+    const left = Math.floor(x - (SIZE / 2) * scaleX)
+    const top = Math.floor(y - (SIZE / 2) * scaleY)
+
+    // This clears the canvas too.
+    canvas.width = Math.ceil(SIZE * scaleX) + 1
+    canvas.height = Math.ceil(SIZE * scaleY) + 1
+
+    // Both have the same pixels, so the trail stays sharp.
+    trail.setTransform(scaleX, 0, 0, scaleY, x - left, y - top)
+    trail.lineCap = 'round'
+    trail.strokeStyle = color
+    paintParts(trail, places)
+
+    context.save()
+    context.resetTransform()
+    context.drawImage(canvas, left, top)
+    context.restore()
   }
 }
 
@@ -138,36 +171,32 @@ function paintDot(context: OsdContext, { left, top }: Place, color: string, hasE
 }
 
 /** Draws a stick with its center at the origin. */
-export function paintStick(
-  context: OsdContext,
-  look: StickLook,
-  size: number,
-  positionAt: (time: number) => StickPosition,
-  time: number,
-) {
+export function createStickPainter(look: StickLook, size: number) {
   const { style, hasTrail, hasShadow, color } = look
   const isCross = style === 'cross'
-  const placeAt = (moment: number) => placeDot(positionAt(moment), style)
+  const paintTrail = createTrailPainter(color)
 
-  context.save()
-  context.scale(size / SIZE, size / SIZE)
+  return (context: OsdContext, positionAt: (time: number) => StickPosition, time: number) => {
+    const placeAt = (moment: number) => placeDot(positionAt(moment), style)
 
-  if (!isCross) {
-    paintFrame(context, look)
-  }
+    context.save()
+    context.scale(size / SIZE, size / SIZE)
 
-  paintLines(context, look)
+    if (!isCross) {
+      paintFrame(context, look)
+    }
 
-  if (hasTrail) {
-    paintTrail(
-      context,
-      Array.from({ length: TRAIL_STEPS + 1 }, (_, i) =>
+    paintLines(context, look)
+
+    if (hasTrail) {
+      const places = Array.from({ length: TRAIL_STEPS + 1 }, (_, i) =>
         placeAt(time - TRAIL * (1 - i / TRAIL_STEPS)),
-      ),
-      color,
-    )
-  }
+      )
 
-  paintDot(context, placeAt(time), color, hasShadow || !isCross)
-  context.restore()
+      paintTrail(context, places)
+    }
+
+    paintDot(context, placeAt(time), color, hasShadow || !isCross)
+    context.restore()
+  }
 }

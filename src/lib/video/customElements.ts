@@ -7,7 +7,7 @@ import { RADIO_MODES, type RadioMode } from '../osd/sticks'
 import type { Changes, Values } from '../values'
 
 import type { Overlay } from './overlay'
-import { paintStick, STICK_STYLES } from './paintStick'
+import { createStickPainter, STICK_STYLES } from './paintStick'
 
 /** Marks what no firmware knows, so it is kept next to the text of a layout. */
 const PREFIX = 'CUSTOM_'
@@ -318,6 +318,7 @@ export function createOverlays(
   const { rows, columns, mode, ...look } = readLook(values, display)
   const width = columns * display.cellWidth
   const height = rows * display.cellHeight
+  const paintStick = createStickPainter(look, height)
 
   return SIDES.flatMap((side) => {
     const { isEnabled, x, y } = readStick(values, side, display)
@@ -333,7 +334,7 @@ export function createOverlays(
       area: { x: display.isStretched ? Math.floor(x * STRETCH) : x, y, columns, rows },
       paint: (context, time) => {
         context.translate(width / 2, height / 2)
-        paintStick(context, look, height, positionAt, time)
+        paintStick(context, positionAt, time)
       },
     }
 
