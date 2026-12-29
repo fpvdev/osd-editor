@@ -1,14 +1,25 @@
-import type { Size } from './frame'
+import type { Rect, Size } from './frame'
 import type { SaveJob } from './output'
 import { framesBefore, momentsOf, placePieces, type Piece } from './pieces'
 import { createFrameEncoder } from './prores/encodeFrame'
+import { createSlicePool, THREADS } from './prores/slicePool'
 import { VideoWriter } from './writeVideo'
 
 /** How long the page can wait for the next frame. */
 const BUDGET_MS = 30
 
+/** Frames that are encoded at the same time. */
+const MAX_WAITING = 3 * THREADS
+
 /** Has whole numbers for the usual frame rates. */
 const TIMESCALE = 60_000
+
+interface WaitingFrame {
+  /** Seconds of the saved video. */
+  time: number
+  /** Null when it looks like the previous one. */
+  data: Promise<Uint8Array> | null
+}
 
 interface ExportOsdOptions extends SaveJob {
   /** They follow each other in the saved video. */
@@ -40,34 +51,32 @@ export async function exportOsd(options: ExportOsdOptions) {
   const canvas = new OffscreenCanvas(size.width, size.height)
   // Reading is slower without the graphics card, although the option promises the opposite.
   const context = canvas.getContext('2d', { willReadFrequently: false })!
-  const encoder = createFrameEncoder(size)
+  const pool = createSlicePool()
+  const encoder = createFrameEncoder(size, pool.encodeSlices)
   const writer = new VideoWriter(output, { ...size, timescale, sample: 'ap4h' }, null)
+  const waiting: WaitingFrame[] = []
   let restedAt = performance.now()
 
-  await writer.start()
+  const encodeArea = (area: Rect) => {
+    const { left, top, width, height } = encoder.alignArea(area)
+    const { data } = context.getImageData(left, top, width, height)
 
-  for (const piece of placed) {
-    const { composer, from, start } = piece
-    let isFirst = true
+    return encoder.encode({ left, top, width, height, pixels: data })
+  }
 
-    for (const time of momentsOf(piece, framerate)) {
-      const writtenTime = start + time - from
+  /** Writes the frames that came first, until only so many wait. */
+  const writeUntil = async (count: number) => {
+    while (waiting.length > count) {
+      const { time, data } = waiting.shift()!
 
-      const changed =
-        composer.drawAlone(context, time) ?? (isFirst ? { left: 0, top: 0, ...size } : null)
-
-      if (changed) {
-        const area = encoder.alignArea(changed)
-        const { data } = context.getImageData(area.left, area.top, area.width, area.height)
-
-        await writer.addVideo(encoder.encode({ ...area, pixels: data }), writtenTime, true)
-        isFirst = false
+      if (data) {
+        await writer.addVideo(await data, time, true)
       } else {
-        writer.repeatVideo(writtenTime)
+        writer.repeatVideo(time)
       }
 
       if (performance.now() - restedAt > BUDGET_MS) {
-        onProgress(writtenTime / duration, canvas)
+        onProgress(time / duration, canvas)
         await rest()
         restedAt = performance.now()
       }
@@ -76,6 +85,29 @@ export async function exportOsd(options: ExportOsdOptions) {
     }
   }
 
-  // The last frame lasts as long as the others.
-  await writer.finish(framerate === null ? duration : framesBefore(duration, framerate) / framerate)
+  try {
+    await writer.start()
+
+    for (const piece of placed) {
+      const { composer, from, start } = piece
+      let isFirst = true
+
+      for (const time of momentsOf(piece, framerate)) {
+        const changed =
+          composer.drawAlone(context, time) ?? (isFirst ? { left: 0, top: 0, ...size } : null)
+
+        waiting.push({ time: start + time - from, data: changed && encodeArea(changed) })
+        isFirst = false
+        await writeUntil(MAX_WAITING)
+      }
+    }
+
+    await writeUntil(0)
+    // The last frame lasts as long as the others.
+    await writer.finish(
+      framerate === null ? duration : framesBefore(duration, framerate) / framerate,
+    )
+  } finally {
+    pool.stop()
+  }
 }

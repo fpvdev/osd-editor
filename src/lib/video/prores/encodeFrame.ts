@@ -5,7 +5,9 @@
 import { bytesOf, joinBytes, letters, u16, u32, u8 } from '../boxes'
 import type { Rect, Size } from '../frame'
 
-import { encodeSlice, MACROBLOCK } from './slice'
+import type { Patch, Slice } from './readSlice'
+import { MACROBLOCK } from './slice'
+import type { EncodeSlices } from './slicePool'
 
 /** Macroblocks in a slice. The end of a row has shorter ones. */
 const LONGEST_SLICE = 8
@@ -18,11 +20,6 @@ const VERSION = 1
 const FULL_COLORS = 3 << 6
 const BT709 = 1
 const ALPHA_8_BITS = 1
-
-/** The limits of video levels with 10 bits, where 512 is in the middle. */
-const BLACK = 64 - 512
-const LUMA_RANGE = 876
-const COLOR_RANGE = 896
 
 function sliceWidths(columns: number) {
   const widths: number[] = []
@@ -38,51 +35,6 @@ function sliceWidths(columns: number) {
   }
 
   return widths
-}
-
-/** Converts pixels to brightness and colors of BT.709. Outside of the picture they are clear. */
-function readSlice(
-  pixels: Uint8ClampedArray,
-  size: Size,
-  left: number,
-  top: number,
-  count: number,
-) {
-  const width = count * MACROBLOCK
-  const planes = [0, 1, 2].map(() => new Float32Array(width * MACROBLOCK))
-  const alpha = new Uint8Array(width * MACROBLOCK)
-  const [luma, blue, red] = planes
-
-  luma.fill(BLACK)
-
-  for (let y = 0; y < Math.min(MACROBLOCK, size.height - top); y++) {
-    for (let x = 0; x < Math.min(width, size.width - left); x++) {
-      const from = ((top + y) * size.width + left + x) * 4
-      const to = y * width + x
-
-      if (pixels[from + 3] === 0) {
-        continue
-      }
-
-      const r = pixels[from] / 255
-      const g = pixels[from + 1] / 255
-      const b = pixels[from + 2] / 255
-      const brightness = 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-      luma[to] = BLACK + LUMA_RANGE * brightness
-      blue[to] = (COLOR_RANGE * (b - brightness)) / 1.8556
-      red[to] = (COLOR_RANGE * (r - brightness)) / 1.5748
-      alpha[to] = pixels[from + 3]
-    }
-  }
-
-  return { macroblocks: count, planes, alpha }
-}
-
-interface Slice {
-  left: number
-  top: number
-  macroblocks: number
 }
 
 function joinFrame({ width, height }: Size, slices: Uint8Array[]) {
@@ -108,13 +60,8 @@ function joinFrame({ width, height }: Size, slices: Uint8Array[]) {
   ])
 }
 
-/** The pixels of an area of the picture. */
-export interface Patch extends Rect {
-  pixels: Uint8ClampedArray
-}
-
 /** Encodes a picture that changes little by little. Only slices that have changed are encoded. */
-export function createFrameEncoder(size: Size) {
+export function createFrameEncoder(size: Size, encodeSlices: EncodeSlices) {
   const { width, height } = size
   const slices: Slice[] = []
 
@@ -127,9 +74,10 @@ export function createFrameEncoder(size: Size) {
     }
   }
 
-  const picture = new Uint8ClampedArray(width * height * 4)
-  const shown = new Uint32Array(picture.buffer)
+  const shown = new Uint32Array(width * height)
   const encoded: Uint8Array[] = []
+  let isFirst = true
+  let previous: Promise<unknown> = Promise.resolve()
 
   /** Copies the pixels of a slice from the patch and tells whether they are new. */
   const copySlice = ({ left, top, macroblocks }: Slice, patch: Patch, pixels: Uint32Array) => {
@@ -176,20 +124,33 @@ export function createFrameEncoder(size: Size) {
       }
     },
 
-    encode: (patch: Patch) => {
+    /** Gives the frames in the order of the patches. Takes the pixels away from the patch. */
+    encode: (patch: Patch): Promise<Uint8Array> => {
       const pixels = new Uint32Array(patch.pixels.buffer, patch.pixels.byteOffset)
 
-      for (const [i, slice] of slices.entries()) {
-        const hasChanged = isInside(slice, patch) && copySlice(slice, patch, pixels)
+      const changed = [...slices.keys()].filter((i) => {
+        const hasChanged = isInside(slices[i], patch) && copySlice(slices[i], patch, pixels)
 
-        if (hasChanged || !encoded[i]) {
-          encoded[i] = encodeSlice(
-            readSlice(picture, size, slice.left, slice.top, slice.macroblocks),
-          )
-        }
-      }
+        return hasChanged || isFirst
+      })
 
-      return joinFrame(size, encoded)
+      const parts = encodeSlices(
+        patch,
+        changed.map((i) => slices[i]),
+      )
+
+      const frame = Promise.all([parts, previous]).then(([newSlices]) => {
+        changed.forEach((i, part) => (encoded[i] = newSlices[part]))
+
+        return joinFrame(size, encoded)
+      })
+
+      isFirst = false
+      previous = frame
+      // After an error nobody waits for the rest.
+      frame.catch(() => {})
+
+      return frame
     },
   }
 }
